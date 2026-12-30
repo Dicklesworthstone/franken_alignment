@@ -31,10 +31,10 @@ and only then presents the process-local credential capability. Source freshness
 therefore cannot be replaced by a credential, and a fresh credential cannot renew
 or repair stale evidence.
 
-Regression source pairs otherwise identical reviewed/two-key dispatched actions:
-one publishes with a credential bound to the live owner; one uses the legacy
-method and is refused without execution; one receives a credential from another
-durable owner and is refused by issuer binding. A separate control confirms that
+Tests pair otherwise identical reviewed/two-key dispatched actions: one
+publishes with a credential bound to the live owner; one uses the legacy method
+and is refused without execution; one receives a credential from another durable
+owner and is refused by issuer binding. A separate control confirms that
 reconciliation after a terminal receipt needs no credential. The registered-file
 case exercises durable source refresh plus credentialed first publication.
 

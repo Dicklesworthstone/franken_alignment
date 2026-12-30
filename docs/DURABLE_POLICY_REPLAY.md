@@ -27,6 +27,6 @@ Candidate reads absent from the retained witnesses remain `RequiresShadow`, incl
 
 The original public integration tests cover denied and approved proposals, applied reviews, unchanged live keys/accounting and file bytes, read-only inspection beside a live owner, reopen/fencing, shadow-only new observations, resource exhaustion and corrupt/profile-mismatched journals. This is reference-profile functionality serving plan §22.7 / FA-130. The existing operator filesystem/authentication assumptions remain. No Beads or production qualifications are changed.
 
-Additional native and operator regression source covers guarded learned replay,
-complete current-policy corpora and the no-mutation boundary. No packet, Bead or
+Additional native and operator tests cover guarded learned replay, complete
+current-policy corpora and the no-mutation boundary. No packet, Bead or
 production gate is closed.

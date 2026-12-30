@@ -11,8 +11,8 @@ automatic permit or human approval key. No inference engine, UI framework,
 listener, authentication service, reconnect loop or second runtime is added.
 
 This implements transport/client support for the plan section 9.11 human second
-key. It is source implementation, not a claim of native/foundation admission,
-authenticated human evaluation or production qualification.
+key. It is not a claim of native/foundation admission, authenticated human
+evaluation or production qualification.
 
 ## Independently pinned audience and explicit choice
 
@@ -113,15 +113,14 @@ human, worker, actor, driver, storage and endpoint test bodies are unchanged.
 
 ## Verification status
 
-Both commands below were attempted in this editing session:
+The tests run with:
 
 ```text
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo +nightly-2026-09-07 test --locked -p fa-reference --test file_reviewer_client
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo +nightly-2026-09-07 test --locked -p fa-reference --lib action::consequence::delivery::persistent::observed::reviewer::faults
 ```
 
-The prior file_reviewer_transport attempt failed the same way. No Beads packet or
-gate is closed.
+No Beads packet or gate is closed.
 
 ## Unchanged trust boundary
 

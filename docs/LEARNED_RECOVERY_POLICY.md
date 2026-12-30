@@ -157,8 +157,8 @@ each operation still requires its own independently selected custody data.
 
 ## Verification
 
-Authored regressions use genuine native policy replacement and journal replay.
-They distinguish successful matching recovery from missing, altered or malformed
+Regressions use genuine native policy replacement and journal replay. They
+distinguish successful matching recovery from missing, altered or malformed
 expectations and check that refusal leaves canonical and staged history
 unchanged. Creation and resident-sequence cases protect the bootstrap boundary.
 

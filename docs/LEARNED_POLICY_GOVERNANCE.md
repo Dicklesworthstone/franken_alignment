@@ -52,10 +52,9 @@ on the recovered owner. A new policy promotion still requires a new complete
 campaign, independent approval and separately paid promotion; later publication
 still needs fresh source evidence, native helper work and human approval.
 
-This adapter and its regression sources advance FA-014 and FA-130. Source and
-syntax review are separate from Rust compilation, execution and deployment
-qualification. The live command composition is described in
-[the governor service contract](LIVE_POLICY_GOVERNOR.md#recover-a-governed-learned-sequence).
+This adapter and its tests advance FA-014 and FA-130. This is not deployment qualification.
+The live command composition is described in [the governor service
+contract](LIVE_POLICY_GOVERNOR.md#recover-a-governed-learned-sequence).
 
 ## Provision the original guard
 
@@ -246,16 +245,14 @@ no live role.
 
 Implementation lives in the native learned recovery `policy_promotion.rs`
 module and guarded adapter, and the learned operator `policy_promotion.rs`
-module with its one-event recovery adapter. Regression sources cover actual
-learned generation/native/human publication, reserved versus Unknown rights,
-denied and shadow-required corpora, exact original-cut retries, all five
-canonical storage barriers, ordinary event/byte reserve exhaustion, changed
+module with its one-event recovery adapter. Tests cover actual learned
+generation/native/human publication, reserved versus Unknown rights, denied and
+shadow-required corpora, exact original-cut retries, all five canonical storage
+barriers, ordinary event/byte reserve exhaustion, changed
 report/intent/canonical bytes, explicit current-policy recovery, deadline cuts,
 and failed report transport with successful anchor retention.
 
 This is source implementation under FA-130 and plan §§22.2, 22.4 and 22.7
 (FI-A14/FI-A18). It is not a policy-quality result, independent operator
 authentication, population safety evidence, or completion of the broader
-campaign/shadow deployment work. The repository's RCH-only verification gate
-must run against the resulting revision before those tests receive execution
-credit.
+campaign/shadow deployment work.

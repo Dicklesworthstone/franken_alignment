@@ -159,8 +159,7 @@ bytes unchanged.
 The predictor is always installed by the original learned recipe. Separate
 prediction enables, supplied captures, mixed source modes, topology and the
 separate held-out publication contract refuse this composition. Original
-nonpredictive recovery remains unchanged. The six predictive accounting
-regression definitions are source evidence only.
+nonpredictive recovery remains unchanged.
 
 For a topology-protected predictive history, use the
 [sealed predictive mediated accounted cursor](MEDIATED_LEARNED_ANDON.md#retain-required-prediction-with-topology-and-accounting).
@@ -209,6 +208,3 @@ independent assessment fixtures. They pair successful accounted reconstruction a
 role use with incorrect history/configuration/floor and terminal-control refusals. These
 tests do not establish empirical detector quality, cross-hardware numerical identity or
 production qualification.
-
-Exact scoped source checks and attempt results are recorded with the
-implementation; source review is not execution evidence.

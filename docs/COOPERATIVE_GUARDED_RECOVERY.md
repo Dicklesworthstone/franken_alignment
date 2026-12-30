@@ -78,8 +78,8 @@ replacement barriers, post-application unwinds, reserve preservation and full
 unreserved journals. Three compile-fail examples protect owner/role withholding
 and one-use finalization. Existing test bodies and assertion semantics are intact.
 
-Hash/whitespace checks do not qualify Rust behavior, crash resilience or
-production readiness. The tests run with:
+The tests do not establish crash resilience or production readiness. The
+tests run with:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference guarded

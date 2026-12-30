@@ -227,14 +227,14 @@ The configured operator remains responsible for complete recovery custody.
 
 ## Verification status
 
-Eight regression functions plus one synthetic helper entry point are authored in
+Eight regression functions plus one synthetic helper entry point live in
 `workflow/continuation/checkpoint/tests.rs`. They use the actual top-level command,
 helper processes and separate reviewer sockets to cover creation and two later
 publications, exact paired archives, cumulative charges/work, receipt-only access
 without live assets, final source loss, export races, exact exhaustion, forbidden
-counter overrides, mixed history, newer canonical history, pre-creation refusal
-and human rejection. Synthetic ballots are plumbing controls, not model-quality
-or reviewer-authentication evidence. Existing test assertions are unchanged.
+counter overrides, mixed history, newer canonical history, pre-creation refusal and
+human rejection. Synthetic ballots are plumbing controls, not model-quality or
+reviewer-authentication evidence. Existing test assertions are unchanged.
 
 On 2026-10-23 all eight regressions and their helper entry point pass with the
 qualified nightly's official Cranelift backend in a disposable scoped harness.
@@ -242,9 +242,7 @@ Only unrelated libtest registration is changed; the original test bodies,
 assertions, fixtures and production logic remain intact. Four new learned
 terminal-checkpoint regressions also pass, including paired exports, all
 predictor modes, output races and report failure. The complete unmodified
-operator test source passes the standard compiler check. Full-harness code
-generation hit the host memory limit, while the full standard xtask gate still
-refuses the existing dependency graph.
+operator test source passes the standard compiler check.
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference \

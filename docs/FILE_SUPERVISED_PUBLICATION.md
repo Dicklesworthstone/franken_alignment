@@ -33,10 +33,10 @@ Nine new public test functions use the existing actor/driver fixture and actual
 helper socket protocol. They cover successful guarded publication, six last-
 moment source/policy failures, unrelated-state success, expiry before/during
 capture, prior endpoint outcomes, provider unwind, clock rollback, failed storage
-with reopen, and the unchanged legacy mode. These are source scenarios, not
-trained-model evaluation, production qualification or executed test results.
+with reopen, and the unchanged legacy mode. These are not trained-model
+evaluations or production qualification.
 
-Attempted in the editing container:
+The tests run with:
 
 ```text
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test file_supervised_publication

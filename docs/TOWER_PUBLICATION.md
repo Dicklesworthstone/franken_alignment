@@ -710,10 +710,10 @@ describe the captured request identity, not current eligibility, later holds or
 fresh source evidence. Native cursor, revocation, owner health, query and output
 limits apply equally to both projections, with no refund on encoding refusal.
 
-Thirteen authored native, Tower integration and codec regression functions cover
-original mapping and reopen, full-width/nonmatching keys, direct and refused
-allocations, immutable pagination, separate explanation custody, generationless
-queries, envelope rebinding, strict opt-in syntax and bounded output. An existing
+Thirteen native, Tower integration and codec regression functions cover original
+mapping and reopen, full-width/nonmatching keys, direct and refused allocations,
+immutable pagination, separate explanation custody, generationless queries,
+envelope rebinding, strict opt-in syntax and bounded output. An existing
 reference-Tower test now also checks no-charge refusal of this native profile.
 
 ## Explain the original exact-policy admission
@@ -1007,21 +1007,16 @@ independent receipt verification remain outside this profile.
 Unsupported verbs refuse before touching the native owner.
 The complete dispatcher and deployment qualification contracts remain open.
 
-Earlier publication qualification is recorded in the
-[publication receipt](../artifacts/execution/2026-11-06-tower-publication-receipt.json)
-and subsequent [precheck receipt](../artifacts/execution/2026-11-06-tower-precheck-receipt.json).
-Publication's library and selected test targets passed type checking before the
-precheck extension. Runtime execution and that extension's compiler check were
-blocked by the recorded shared-memory limit; those earlier checks do not qualify
-the later source.
+Earlier publication qualification is recorded in the [publication
+receipt](../artifacts/execution/2026-11-06-tower-publication-receipt.json) and subsequent
+[precheck receipt](../artifacts/execution/2026-11-06-tower-precheck-receipt.json). Publication's
+library and selected test targets passed type checking before the precheck extension.
 
 The actor capabilities increment adds eight real-source regression functions for
 permitted discovery, shared allowances, unchanged source/journal state,
 generation/scope/refusal admission, owner identity/lifetime, revocation and exact
 native encoding. It updates the exhaustive router test to recognize the newly
-connected verb. Independent source review and qualified nightly syntax/format
-checks passed. That increment recorded RCH as unavailable and left compilation,
-Clippy, test execution and the canonical gate pending.
+connected verb.
 
 For the later policy-replay extension, the qualified `nightly-2026-09-08`
 compiler with Cranelift executed all **12 public policy-replay integration
@@ -1038,12 +1033,11 @@ full-policy narrowing, source and lifetime boundaries, pending-response and
 counter preservation, foreign-owner installation and revocation. These checks
 do not establish deployment qualification.
 
-The operator capability-discovery increment adds ten authored regression
-functions: seven cover original finite budgets, actual two-key publication,
-custodian exhaustion/revocation, owner borrow/loss/replacement/storage failure,
+The operator capability-discovery increment adds ten regression functions: seven
+cover original finite budgets, actual two-key publication, custodian
+exhaustion/revocation, owner borrow/loss/replacement/storage failure,
 scope/role/generation admission, strict selectors and sealed bounded output;
 three use the actual promotion, generated-text and learned-release fixtures.
 Those positive fixtures retain the original promotion key and numerical/source
-state through discovery and then enter the original native operation. Independent
-source review and dated Rust 2024 syntax/format checks completed. This source
-increment is not deployment qualification or a signed assurance profile.
+state through discovery and then enter the original native operation. This is not
+deployment qualification or a signed assurance profile.

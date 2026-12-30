@@ -38,7 +38,7 @@ Execution is bounded per call, not by a lifetime work ledger. A probe comparison
 
 ## Qualification and change record
 
-The first increment adds eight unit tests and the sparse fork/rebase implementation. Source tests cover sibling isolation, late invalid edits, parent-relative expected values, signed zero, full small-image rebase equivalence, retained provenance, dropped owners, foreign same-number experiments, scoped edits, nonfinite values and lifetime limits.
+The first increment adds eight unit tests and the sparse fork/rebase implementation. Tests cover sibling isolation, late invalid edits, parent-relative expected values, signed zero, full small-image rebase equivalence, retained provenance, dropped owners, foreign same-number experiments, scoped edits, nonfinite values and lifetime limits.
 
 The second increment connects actual paired buffer writes and exact probe consumers and adds twelve public integration tests. These pair successful altered/control writes and exact sign comparison with a late candidate-buffer failure, dropped plans, unchanged controls, mixed-width no-rounding rules, imported-image rebase equivalence, foreign bases/probes, overlapping destination identities, padded partial-window writes, bounds and unchanged live effect reservations. The integration corpus constructs captures through the actual existing tensor APIs. It does not substitute a success callback for capture, restoration or scoring.
 

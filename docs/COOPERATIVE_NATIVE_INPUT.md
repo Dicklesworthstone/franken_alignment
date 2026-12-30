@@ -172,7 +172,3 @@ these synthetic cases establishes the bounded composition and its causal
 refusal boundaries. It does not establish trained detector quality, empirical
 alignment, process independence, operating-system containment, production-sized
 model support, a latency SLO or complete workspace qualification.
-
-Those historical results do not qualify the later in-process changes. The seven
-new in-process regressions and adjusted token-frontier tests have source review
-only.

@@ -92,17 +92,15 @@ The separate original `FileEvidenceSource` path for committee input remains
 mandatory; a producer packet does not replace that source or either approval key.
 Protect complete input data from actor access as described in the producer docs.
 
-Eight authored regression tests cover explicit schema selection, unchanged legacy
-recipes, complete original lane retention, early missing-input refusal, the
-nonempty structured requirement, ten post-dispatch unchanged/mutated cases,
-comparison budget and freshness, source-free receipt recovery and exact retries,
-and unrelated structured updates alongside opaque model-epoch changes. Existing
+Eight regression tests cover explicit schema selection, unchanged legacy recipes,
+complete original lane retention, early missing-input refusal, the nonempty
+structured requirement, ten post-dispatch unchanged/mutated cases, comparison
+budget and freshness, source-free receipt recovery and exact retries, and
+unrelated structured updates alongside opaque model-epoch changes. Existing
 structured tests are unchanged apart from registering this new test module.
 
-That work therefore supplied no compilation, formatting, Clippy or Rust execution
-evidence. Later exact-source standard-backend results and the still-open complete
-gate are recorded in [implementation status](../IMPLEMENTATION_STATUS.md). The
-tests run with:
+Exact-source results are recorded in [implementation
+status](../IMPLEMENTATION_STATUS.md). The tests run with:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --example supervise_publication

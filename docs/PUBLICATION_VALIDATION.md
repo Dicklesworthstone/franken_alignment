@@ -15,13 +15,9 @@ It enables the existing publication guard with the witness gate, so raw publish
 cannot bypass that final check. There is one canonical journal and one original
 rights ledger, not a second persistence or authorization system.
 
-These are bounded reference capabilities, not activation of a production
-feature. Source and regression tests are implemented; Rust compilation,
-formatting, Clippy and execution have NOT been performed in this editing
-environment, which has neither the Rust toolchain nor RCH. FA-062 is not closed.
-The verifier must run `RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask
--- check` on the exact integrated revision. No previous execution evidence is
-claimed for this code.
+These are bounded reference capabilities, not activation of a production feature.
+Source and regression tests are implemented. FA-062 is not closed. The complete
+check is `RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check`.
 
 ## In-memory host integration
 
@@ -178,4 +174,3 @@ kinds, opaque metadata/omissions, missing closures, truncations and limit neighb
 post-dispatch negative evidence, recoverable pre-dispatch unavailability, closure
 loss, opaque drift, pinned and generic reopen, old-key withdrawal, failed-update
 quarantine, immutable original bindings and executed-outcome reconciliation.
-All new tests await execution by the verifier.

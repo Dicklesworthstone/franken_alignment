@@ -92,7 +92,7 @@ publication remain mandatory. Cancellation is not proof of external nonexecution
 and never refunds an unknown effect. Historical input/results remain private
 operator evidence, not current eligibility or an actor-facing source channel.
 
-## Authored verification and limits
+## Tests and limits
 
 Sixteen regression functions use actual local Unix sockets, the existing client,
 original tiny-model generation, learned compression, and real journal replacement.

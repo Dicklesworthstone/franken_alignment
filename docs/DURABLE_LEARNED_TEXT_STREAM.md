@@ -76,7 +76,7 @@ cancelled or nonexecuted finish does not declare a completed audience stream.
 Completed message and finish replays add no new logical generation step or RNG
 draw. The ordinary journal replay DOES recompute historical numerical work.
 
-## Authored checks and bounded claims
+## Tests and bounded claims
 
 Eleven new integration test functions use the original nonzero-attention
 fixture, byte BPE, fitted codec, monitored generation, real canonical files,
@@ -89,9 +89,8 @@ cuts; unknown charges and positive sealing/retry; and missing/changed final
 publication evidence with a nearby successful control. Existing source,
 publication, stream and durable-text tests are not modified or weakened.
 
-Selected-source and Git hash checks are not a complete checkout, runtime
-evidence, detector qualification or production approval. No Bead or roadmap
-packet is closed.
+The tests are not detector qualification or production approval. No Bead or
+roadmap packet is closed.
 
 This profile still owns ONE generation/message and its finish, not multi-turn
 conversation generation or native CLI wiring. Its helper ballots in tests are

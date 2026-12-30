@@ -2,9 +2,6 @@
 
 ## Historical source status
 
-2026-09-23 UTC: source implementation, not execution qualification. No broader
-bead is closed; previous execution receipts do not qualify these additions.
-
 The record above describes the original 2026-09-23 attempt. Current targeted
 execution for the Unicode extension is recorded at the end of this document;
 it does not erase that failed attempt or qualify the complete workspace.
@@ -54,7 +51,7 @@ Model-dependent monitor validation still follows loading, and startup computes
 no tokens or votes. A monitor hold, missing reviewed terminal token, truncation
 or exhausted generation budget cannot turn a partial `allow` into a verdict.
 
-## Authored regression coverage
+## Tests
 
 The eight tests use the original native decoder with explicitly synthetic
 input-sensitive weights. An independently written JSON fixture preserves the

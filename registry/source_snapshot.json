@@ -162,7 +162,7 @@
     "crates/fa-reference/examples/supervise_publication/console.rs": "3fa1b83f08b25de1412d69875d0ec0a174ebaaa0e518e59e68e66550e0b76156",
     "crates/fa-reference/examples/supervise_publication/console/desk.rs": "01f701912a793494bb53963cd48390da8a7660b9af1d1aa561e0cdeb60c3c275",
     "crates/fa-reference/examples/supervise_publication/console/witness_tests.rs": "2fd873a1daedd1152c4157535075dc629613800c15d5a8c8bf6a7f86a5b7c7c0",
-    "crates/fa-reference/examples/supervise_publication/demo.rs": "4e770d5b0fc3b6629e91129adc9006c796b0c0d5814d6896a428e5a809056c66",
+    "crates/fa-reference/examples/supervise_publication/demo.rs": "559737f2b959c7ebf459b602cdca5af7289b09c03af01b0c36e3a81c51002a0c",
     "crates/fa-reference/examples/supervise_publication/diagnosis.rs": "94a83ef3a27fe9efe5b1d4a6bf65aa54c9eedf236c0cc3168f83b43965a813ec",
     "crates/fa-reference/examples/supervise_publication/diagnosis/render.rs": "ecd42f0e307d4e90681c9c83dee81212dc3711e504887bfff34e12207ef05242",
     "crates/fa-reference/examples/supervise_publication/diagnosis/search.rs": "fbd3e7e92b17a8b84a0876e807214a730983f97de1e2e8eac1e94eaa6de878e4",

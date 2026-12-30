@@ -179,7 +179,7 @@ native observation boundaries; it does not create an independent watchdog.
 The configured probabilities remain provisioning data, with calibration and
 detection quality subject to their separate empirical gates.
 
-Source and regression definitions cover both source modes, explicit legacy
+The source and its tests cover both source modes, explicit legacy
 compatibility, malformed selection, actual publication and terminal incidents,
 and exact recovery. See the [native terminal
 contract](DURABLE_CONSISTENCY_STOP.md).
@@ -246,7 +246,7 @@ makes no universal compression or throughput claim.
 
 The [native progressive contract](PROGRESSIVE_ACTION_FORECASTS.md) defines the
 underlying numerical behavior. New artifact and loaded-service regression
-definitions cover successful original publication, exact comparison, finite
+tests cover successful original publication, exact comparison, finite
 precision and byte failures, terminal containment and recovery substitution.
 
 ## Declare exact policy successors before startup
@@ -372,11 +372,9 @@ They also cover missing custody, expiry or missing policy evidence before
 sampling, owned forecast budget exhaustion, interrupted forecasts, changed
 immutable predictor configuration and recipe downgrade.
 
-After the complete source was frozen, the executor disconnected before this batch's syntax
-or remote-dispatch attempts could start. At that time, no operator parse, Rust compile, test
-or workspace qualification was claimed. The deterministic forecast tables do not establish
-detection quality, calibration, model-family generalization or production readiness. FA-111
-and its scoped beads remain in progress.
+The deterministic forecast tables do not establish detection quality, calibration,
+model-family generalization or production readiness. FA-111 and its scoped beads remain in
+progress.
 
 See [publication configuration](LEARNED_OPERATOR_PUBLICATION.md),
 [forecast continuation](FORECAST_TEXT_STREAM_CONTINUATION.md),

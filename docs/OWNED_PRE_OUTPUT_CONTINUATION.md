@@ -71,5 +71,4 @@ original continuation checks through a defaulted prediction type. Added native
 end-to-end tests and two compile-fail boundaries. No new dependency, executor,
 CLI verb, journal event or configuration encoding is introduced.
 
-No Bead is closed and no historical receipt or concurrent source review
-qualifies this increment.
+No Bead is closed.

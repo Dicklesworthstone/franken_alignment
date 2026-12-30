@@ -48,8 +48,8 @@ use, foreign owners/codecs, training overlap, one-less source budgets, missing
 residuals, changed input/epochs and held numerical owners. Two compile-fail
 examples reject planner extraction and permit conversion.
 
-No production, restart, detector or Beads qualification follows from source
-review or historical execution receipts.
+No production, restart, detector or Beads qualification follows from these
+tests.
 
 ## Source-bound adaptive congress rounds
 

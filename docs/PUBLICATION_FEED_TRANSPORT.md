@@ -80,6 +80,5 @@ replay/encoding/allocation are extra work, not the reverse-index comparison budg
 `tests/file_publication_feed.rs` adds ten regressions for canonical packets,
 size/sequence neighbors, selective successful publication, post-dispatch changes,
 rolling overlap/equivocation, unavailable windows and repair, stalled leases,
-failed final writes, caught clock unwind and full-batch capacity. Compilation,
-formatting, Clippy and exact-revision execution remain outstanding. FA-061/062
+failed final writes, caught clock unwind and full-batch capacity. FA-061/062
 remain open; no production activation or authentication claim.

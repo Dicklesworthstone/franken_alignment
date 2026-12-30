@@ -177,9 +177,9 @@ too: a journal that used an old certificate for a new effect after replacement
 fails closed instead of acquiring invented certification.
 
 This composition follows plan sections 8.7, 15.2, 16.4 and 22.7 and the existing
-FA-073/FA-130 contracts. Authored positive and causal-negative regressions cover
-original generated publication, paid governance, exact recovery and separate
-role custody.
+FA-073/FA-130 contracts. Positive and causal-negative regressions cover original
+generated publication, paid governance, exact recovery and separate role
+custody.
 
 ## Replay, publication and Stop
 
@@ -535,29 +535,28 @@ owned by the original service; reconnecting a client does not replenish them.
 
 This composition serves FA-073/134, plan sections 8.8, 15.2, 15.6 and 17.1,
 and FI-A02/A06. It changes no journal, wire format, source checker or policy
-reducer. Its new regression definitions and execution status are recorded in
+reducer. Its new tests and execution status are recorded in
 `IMPLEMENTATION_STATUS.md`.
 
 ## Verification status
 
-Thirteen regression definitions use the original native numerical and mediation
+Thirteen regression tests use the original native numerical and mediation
 machinery. They cover successful generated publication and withdrawal after
 human approval, uncertified and bypass graphs, pending numerical recovery,
 complete contract/floor mismatches, equal-counter forks, cancellation, terminal
 Unknown liabilities and every original initial/recovery storage barrier. Two
-compile-fail examples guard early roles and inner-cursor escape. Source review
-and Rust grammar checks are distinct from execution. Eleven additional library
-regression definitions cover the combined evaluated owner: plain/simple-checked
-and marginal/joint pending recovery, actual native publication and post-human
-topology withdrawal, delayed labels of an original Hold, exact
-marginal-evaluator-only recovery, complete bootstrap capacity, contract and
-floor refusals, cancellation, all original storage barriers and a real charged
-Unknown through terminal Stop and exact retry. Two further compile-fail examples
-prevent inner-cursor and premature-evaluator escape. Nine service regression
-definitions additionally exercise actual numerical generation, helper
-subprocesses and actor/reviewer sockets across Message, anchored continuation
-and Finish; pending resumption with approval/rejection; post-human source
-mutation; source-free receipt recovery; exact-cut and deadline refusals;
+compile-fail examples guard early roles and inner-cursor escape. Eleven
+additional library regression tests cover the combined evaluated owner:
+plain/simple-checked and marginal/joint pending recovery, actual native
+publication and post-human topology withdrawal, delayed labels of an original
+Hold, exact marginal-evaluator-only recovery, complete bootstrap capacity,
+contract and floor refusals, cancellation, all original storage barriers and a
+real charged Unknown through terminal Stop and exact retry. Two further
+compile-fail examples prevent inner-cursor and premature-evaluator escape. Nine
+service regression tests additionally exercise actual numerical generation,
+helper subprocesses and actor/reviewer sockets across Message, anchored
+continuation and Finish; pending resumption with approval/rejection; post-human
+source mutation; source-free receipt recovery; exact-cut and deadline refusals;
 corrected startup; terminal retention and poisoned persistence. These fixtures
 establish no deployment isolation or detector effectiveness claim. No production
 qualification or Beads gate is closed by this increment.

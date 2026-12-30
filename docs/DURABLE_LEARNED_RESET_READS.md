@@ -51,12 +51,12 @@ the original writable recovery, containment and endpoint protocols.
 ## Implementation and verification status
 
 Added the bounded original-replay reader, immutable projection and seven runtime
-regression sources plus a compile-fail authority boundary. The sources cover live
+regression tests plus a compile-fail authority boundary. The tests cover live
 writer inspection, intent-only and interrupted cuts, all five completion-storage
 faults, exact recipe and witness verification, corrupt suffixes, full journals,
 recorded native failure, and unchanged outstanding effect accounting.
 
-Source checks and synthetic fixtures are not runtime, detector,
-journal-authenticity or release qualification. This path performs synchronous
-whole-history numerical replay with its original resource limits; it does not
-claim low latency, process isolation or cross-host floating-point fidelity.
+Synthetic fixtures are not detector, journal-authenticity or release
+qualification. This path performs synchronous whole-history numerical replay
+with its original resource limits; it does not claim low latency, process
+isolation or cross-host floating-point fidelity.

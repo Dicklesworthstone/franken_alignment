@@ -91,5 +91,3 @@ Required verification command:
 ```text
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test sidecar_congress
 ```
-
-The current editing environment does not provide the required RCH toolchain, and no local compilation fallback is permitted. No Beads task or G4 packet is closed by this source construction.

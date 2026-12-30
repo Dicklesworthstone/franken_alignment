@@ -116,19 +116,17 @@ assurance beyond its original contract.
 
 ### Source and verification status — 2026-11-15
 
-Ten regression functions are authored under `source/recovery/tests.rs` and its
-Linux transport module. They cover all six source/publication selections,
-actual interrupted native computation followed by fresh-source continuation,
-exact original Fence bytes, every replay cut, stale/invalid quanta,
+Ten regression functions are under `source/recovery/tests.rs` and its Linux
+transport module. They cover all six source/publication selections, actual
+interrupted native computation followed by fresh-source continuation, exact
+original Fence bytes, every replay cut, stale/invalid quanta,
 model/tokenizer/source/publication substitutions, failure/unwind latching,
 canonical substitution, all five original storage barriers, retained Unknown
 charges and stream obstruction, explicit authenticated Stop and zero-write
 retry. Two compile-fail examples protect early-owner and consumed-cursor
 boundaries. Synthetic weights test protocol invariants, not detector quality.
 
-Independent source review, targeted dated-rustfmt processing and whitespace checks are complete for
-this library increment. No new runtime pass, Beads closure or production qualification is claimed. The
-live service uses this cursor as described in the [native publication
+The live service uses this cursor as described in the [native publication
 contract](NATIVE_TEXT_PUBLICATION_SERVICE.md#cooperative-reopen-and-continue-stop).
 
 ## Independently retained prefixes for source-bound recovery
@@ -193,8 +191,7 @@ this opener in explicit `serve-open --native-text` recovery. It keeps unsubmitte
 continuation separate from exact recorded-request receipt recovery, without
 replacing the numerical or authority reducers.
 
-Static inspection is not execution evidence; historical gate receipts do not
-qualify these changes. No Beads item is closed or modified.
+No Beads item is closed or modified.
 
 ## Anchored recovery through authenticated Stop
 

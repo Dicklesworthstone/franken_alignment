@@ -5,7 +5,7 @@ and shared coordinator for mixed ordinary/learned rosters. It removes only the
 outer command name: `create|recover|resume` and every profile or option reach the
 coordinator unchanged, before shared live-service option processing.
 
-Unqualified source implementing the operator consumer of FA-014, plan
+Reference implementation of the operator consumer of FA-014, plan
 16.4/16.5/16.9 and FI-A02. The `shutdown_fleet` example drives the existing
 registered-domain coordinator and cooperative recovery/resolution. It does not
 introduce another stop reducer, rights ledger, runtime or journal format.

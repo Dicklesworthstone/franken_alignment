@@ -122,7 +122,7 @@ history anchor and single original recovery Fence remain authoritative. The
 resident integration uses this existing API; no sibling recovery implementation
 or weaker implicit guard selection is introduced.
 
-Nine additional authored regression functions exercise all six original native
+Nine additional regression functions exercise all six original native
 publication/reserve selections, actual interrupted inference and post-recovery
 publication, revoked old governor/approval handles, complete policy and campaign
 mismatch, cumulative campaign exhaustion and Unknown effect liability. The
@@ -131,6 +131,4 @@ cancellation, authenticated Ready Stop and each of the five original storage
 barriers for both live and terminal finalizers. Test-only fault injection passes
 directly to the original Store; it exposes no production owner or role.
 
-Independent source review and installed-nightly syntax/format checks do not
-establish runtime behavior. The scoped Bead and all parent acceptance remain
-open.
+The scoped Bead and all parent acceptance remain open.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-30 · The guides say what is there today
+
+Hundreds of guides still said that their code had never been run. All of it has been, so they no longer say so. The README shows
+what the demo prints, once when you approve a message and once when a helper stops it before you are even asked.
+
 ## 2026-12-30 · A long run no longer slows the gate down
 
 The gate checks every step against its written history. Until now it went through the whole history again each time, so the

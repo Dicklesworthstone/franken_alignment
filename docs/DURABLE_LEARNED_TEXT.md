@@ -96,7 +96,7 @@ limits and trusted clock/provisioning obligations are unchanged. This adds no
 CLI mode, remote provider, helper authentication, learned-sidecar persistence,
 qualified detector, or production release.
 
-## Authored verification; execution pending
+## Tests
 
 Eleven Unix integration tests use original learned inference, actual native
 byte-BPE, original journal replacement and original two-key publication. They

@@ -57,10 +57,9 @@ and concurrent writer progress. Positive controls require the original denied
 payload to be repaired hypothetically while the actual attempt remains denied.
 No successful counterfactual becomes a permit or predicts helper approval.
 
-These are unqualified sources. Required targeted and full-gate RCH dispatches
-must execute before qualification; there is no local compiler fallback. This
-implements plan 11.3, 12.5, 17.7 and 17.9 experiment/evidence semantics and serves
-FI-A16 and FI-I11. No new dependency, runtime, journal format or authority path.
+This implements plan 11.3, 12.5, 17.7 and 17.9 experiment/evidence semantics and
+serves FI-A16 and FI-I11. No new dependency, runtime, journal format or authority
+path.
 
 ## Learned histories
 

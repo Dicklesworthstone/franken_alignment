@@ -266,12 +266,11 @@ resident reset uses the explicit sequence contract above.
 
 ## Verification boundary
 
-Regression definitions cover actual Message/reset/fresh Message/Finish, bounded
-replay, wrong backend, stale/revoked custody, Unknown accounting, recovery
-pause and driver helper/key cleanup. Client tests reject forged phases and
-acknowledgments over authenticated transport. Native command regression
-definitions exercise original receipt capture, fresh reset selection, Message
-publication and preserved independent accounting with late labels and
-interrupted final evaluation; source checks do not qualify their runtime
-behavior. Events and final reset/storage work remain synchronous; event quanta
-are not wall-time interruption guarantees.
+Tests cover actual Message/reset/fresh Message/Finish, bounded replay, wrong
+backend, stale/revoked custody, Unknown accounting, recovery pause and driver
+helper/key cleanup. Client tests reject forged phases and acknowledgments over
+authenticated transport. Native command tests exercise original receipt
+capture, fresh reset selection, Message publication and preserved independent
+accounting with late labels and interrupted final evaluation. Events and final
+reset/storage work remain synchronous; event quanta are not wall-time
+interruption guarantees.

@@ -66,7 +66,7 @@ reads and recovery never silently advance the custodian's anchor. The shared
 verification helper is private to the guarded implementation; it exposes no
 mutable machine, hydrated recipe or role bypass.
 
-## Authored verification
+## Tests
 
 Nine integration tests use actual original decoder/codec/probe calls and real
 local journals. They cover atomic initial bootstrap, every identity/governor
@@ -82,11 +82,11 @@ Eight additional integration tests cover read-only inspection alongside a live
 writer, unchanged staging files and source counters, actual same-path valid
 forks with equal counters, truncated history with deliberately older floors,
 foreign anchors, exact recipe/guard/floor refusal, corruption in an unanchored
-suffix, pending numerical intents, explicit anchor advancement and inspection
-of an already executed effect. Both valid fork histories are produced through
-the original public APIs and independently replayed before the divergent anchor
-is rejected. The original nine tests are unchanged. There are seventeen authored
-integration tests in this series plus one compile-fail boundary preventing a
-historical snapshot from becoming a permit.
+suffix, pending numerical intents, explicit anchor advancement and inspection of
+an already executed effect. Both valid fork histories are produced through the
+original public APIs and independently replayed before the divergent anchor is
+rejected. The original nine tests are unchanged. There are seventeen integration
+tests in this series plus one compile-fail boundary preventing a historical
+snapshot from becoming a permit.
 
 No Bead or release gate is closed.

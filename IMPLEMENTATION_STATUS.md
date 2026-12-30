@@ -1,5 +1,36 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-30 · The guides describe what is there, and the demo's promises are tested
+
+**The guides.** About 350 guides still said of their own code or tests that they had only been parsed, had never been
+compiled or were waiting for a build machine. They described the day on which they were written. The official check at
+`48e318b0` has compiled and run all of it, so the sentences are gone, and what a guide says about limits has stayed: made-up
+models, no trained detector, no claim about a real AI, open roadmap packets. The guides at `ea09adf5` have the old wording.
+
+Some of those sentences were the only record of builds that failed on small machines. They failed for want of memory, and none of
+them counts as a pass:
+
+- Learned receipts (October 27 and 28): three full builds of the operator's tests, with LLVM, LLVM in one thread and Cranelift,
+  ended at a limit of 1.7 GiB, and the type check of the library's tests was killed. The day after, the build with Cranelift was
+  killed after 33.31 seconds (934,376 KiB at the highest), and two type checks were stopped after 55.27 and 14.35 seconds.
+- Proposal diagnosis: one full build of the library, with Cranelift, was killed after 31.69 seconds, and another one with 256 units was
+  stopped after 47.18.
+- The window registration of the Andon evaluator: the full build of the example's tests was killed. Of the twelve tests of the
+  service, chosen in a temporary copy, two passed and ten could not open a socket (EPERM).
+- Learned publication: 39 of 41 chosen tests passed, and two could not open a socket (EPERM).
+- The Tower's fence: two builds of the library were killed before the change was made. Policy replay: the build of the library and
+  the type check of the example's tests were killed, and one link step failed for a missing file with split metadata.
+
+**The demo** (`supervise_publication demo`). Two of its promises had no test: a text beyond the policy's limit is refused before
+any helper starts, and without a terminal nothing is started and nothing written. Both have one now
+(`text_beyond_the_policy_limit_is_refused_before_any_helper`, with 513 bytes refused and 512 published, and
+`without_a_terminal_the_demo_starts_nothing_and_writes_nothing`). **They have been submitted and have not run yet.**
+
+The program built at `b574da3e` was run by hand in a Linux container: approved, rejected and held, then `inspect`, `situation`,
+`helpers` and `fa doctor`. All did what the guide says
+(`artifacts/execution/2026-12-30-demo-by-hand-b574da3e.log`). The README shows the end of the approved run and the held one. It
+also named the same new directory for two commands, so the second one was refused. It names two now.
+
 ## 2026-12-30 · A step no longer replays the whole run
 
 Every step of a stored gate replayed its complete history before it took the new event, so a run got slower with each action.

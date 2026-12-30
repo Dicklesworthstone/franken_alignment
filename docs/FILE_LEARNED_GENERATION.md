@@ -70,7 +70,7 @@ per accepted step; no throughput, small-checkpoint or peak-memory claim follows.
 
 ## Validation status
 
-Seven Rust tests and two compile-fail boundaries are authored. The tests use the
+There are seven Rust tests and two compile-fail boundaries. The tests use the
 actual tiny decoder, fitted codec, original learned monitors and real temporary
 files. They cover every prompt/sample/terminal cut, exact continuation and spent
 budgets, exclusive ownership, stale requests, independent recipe/floor/state
@@ -105,8 +105,8 @@ beginning; no partly checked numerical state is saved or treated as authority.
 The original whole-replay budget is checked before computation and is not reset
 per quantum. Replaying is additional work, not an independent new observation.
 
-Five additional authored tests pair segmented recovery with continued original
-numerical execution, retain the lock and staging until success, check cancellation
-and empty-prefix semantics, reject a changed canonical image, and exercise exact
+Five additional tests pair segmented recovery with continued original numerical
+execution, retain the lock and staging until success, check cancellation and
+empty-prefix semantics, reject a changed canonical image, and exercise exact
 whole-replay bounds plus each one-less case. Two further compile-fail boundaries
 reject partial-generation access and cloning the recovering owner.

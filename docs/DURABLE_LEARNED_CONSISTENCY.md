@@ -100,8 +100,8 @@ generation recipe. Those stronger compositions remain separate integration work.
 
 ## Regression coverage and validation status
 
-Ten authored regression functions exercise the actual decoder, learned fitter,
-source checker and original file owner. Scenarios include complete congress/human
+Ten regression functions exercise the actual decoder, learned fitter, source
+checker and original file owner. Scenarios include complete congress/human
 publication, a consumed proposal refusal followed by recovery and lifetime-budget
 exhaustion, pending-forecast recovery, missing residuals and terminal containment,
 external-request routing, all five deterministic Store barriers, input/witness
@@ -110,10 +110,3 @@ regressions and likelihood arithmetic are unchanged. Additional controls inject
 all five Store failures into the original atomic two-key publication completion,
 verify same-cut read-only inspection under the poisoned writer's lock, refuse
 missing evidence, and preserve pending external-request identity without fencing.
-
-The authoring environment has no `rch`, Cargo or Rust compiler. Required RCH
-check/test/fmt/Clippy commands were attempted but stopped before execution with
-exit 127. Compilation, tests, formatting and linting are **not verified**. Local
-base-blob, selected-context patch and whitespace checks are separate from Rust
-validation. No bead, calibration, source-authentication or qualification gate is
-closed by this change.

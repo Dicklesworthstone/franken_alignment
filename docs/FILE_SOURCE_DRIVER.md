@@ -118,5 +118,5 @@ RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test file
 This remains the synchronous Unix reference profile. Whole-history replay/write
 cost, native capture and journal limits, operator clock/producer fidelity,
 plaintext storage and absent independent anti-rollback/authentication remain
-unchanged. These source tests do not establish trained-helper reliability,
-production throughput, wall-clock bounds or hostile-host protection.
+unchanged. These tests do not establish trained-helper reliability, production
+throughput, wall-clock bounds or hostile-host protection.

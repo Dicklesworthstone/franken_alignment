@@ -91,5 +91,4 @@ option. Guarded single-new-request recovery retains its `--precheck-profile`
 support described above. Creation continues to refuse credibility activation;
 guarded reopening applies the original option only to new work. No continuous
 watcher, OS-containment proof, new authority, journal format, effect adapter or
-executor is added. The recovered-precheck sources and regressions have been
-reviewed and syntax-checked.
+executor is added.

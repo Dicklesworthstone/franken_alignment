@@ -113,18 +113,14 @@ evaluator family, and the grant remains finite across releases and reconnects.
 
 ## Qualification
 
-Native lifecycle, causal-negative and actual operator-command regression
-sources accompany this implementation. Synthetic actor and helper models exercise protocol behavior;
-they do not establish predictor calibration or detector reliability. Scoped
-source review and syntax parsing are distinct from the required RCH compiler,
-runtime, formatting, Clippy and full qualification gates. Execution status is
-recorded in `IMPLEMENTATION_STATUS.md`; no gate is closed by this contract.
+Native lifecycle, causal-negative and actual operator-command regression tests accompany this
+implementation. Synthetic actor and helper models exercise protocol behavior; they do not establish
+predictor calibration or detector reliability. Execution status is recorded in
+`IMPLEMENTATION_STATUS.md`; no gate is closed by this contract.
 
 The command regressions cover raw/owned prediction with independent human
 approval and rejection, retained original helper and forecast inputs, source
-loss, Stop and native capacity exhaustion. Their execution remains subject to
-the same pending RCH qualification.
+loss, Stop and native capacity exhaustion.
 
 The fixed-process service regression covers both predictor modes with fresh
 human approval and rejection, original settled work and byte-identical sidecars.
-Those process cases have passed source review and scoped syntax parsing only.

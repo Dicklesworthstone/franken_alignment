@@ -111,7 +111,5 @@ Seven additional real-file/operator tests cover both roster formats and exact
 resume, a valid same-counter fork, private/closed custody options, exact aggregate
 input-budget neighbors, lost stdout after export, late output collision and
 elapsed expiry after native acknowledgment. Prior fleet/operator assertions are
-unchanged. The combined feature adds fifteen authored Rust test functions; none
-has executed here. Targeted library/example tests and full xtask RCH dispatches
-stop at missing rch, before Cargo. Exact-revision central verification is still
-required; neither archive export nor a successful commit qualifies production.
+unchanged. The combined feature adds fifteen Rust test functions. Neither archive
+export nor a successful commit qualifies production.

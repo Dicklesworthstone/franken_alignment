@@ -99,6 +99,4 @@ missing/unstopped evidence with a reachable new member; every completion barrier
 before an unvisited tail; callback unwind after prior success; complete-roster,
 clock, quantum and spent-attempt admission; and original two-key reserved/sent/
 executed/expired receipt accounting. Existing batch/resume tests and admission
-are unchanged. The combined increment adds 15 authored Rust tests; none has run
-in this environment. Required target and full RCH attempts still stop before
-Cargo at the absent launcher.
+are unchanged. The combined increment adds 15 Rust tests.

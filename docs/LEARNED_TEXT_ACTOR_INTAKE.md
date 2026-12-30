@@ -1,8 +1,8 @@
 # Source-only learned-text actor intake
 
-Status: unqualified source integration. The consumer is the existing durable
-actor request book and its native/probe review-to-publication driver (plan
-sections 8, 9, 10.15 and 17). This adds no journal tag, dependency or authority.
+Status: reference implementation. The consumer is the existing durable actor
+request book and its native/probe review-to-publication driver (plan sections 8,
+9, 10.15 and 17). This adds no journal tag, dependency or authority.
 
 `into_learned_text_actor_gateway` retains the original weak actor gateway and
 separate supervisor. `LearnedTextProposal` contains destination, policy epoch,

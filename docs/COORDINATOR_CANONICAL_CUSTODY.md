@@ -63,8 +63,8 @@ no hard-real-time shutdown guarantee is added.
 
 ## Verification status
 
-Seven authored regression functions use the original native journals, fixed
-Store failure barriers and two-key effects. Coverage includes valid rollback and
+Seven regression functions use the original native journals, fixed Store failure
+barriers and two-key effects. Coverage includes valid rollback and
 equal-revision forks through seven new-work routes, all five intent/completion
 storage barriers, late coordinator replacement with each native liability class,
 passive finish/cancel for pending and recorded visits, missing coordinator data

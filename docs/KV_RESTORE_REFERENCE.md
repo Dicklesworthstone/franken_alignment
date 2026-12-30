@@ -52,8 +52,8 @@ The first increment adds two scalar unit tests and six public byte-write tests. 
 
 The second increment adds one sharing test, eight public image tests and one compile-fail permission-conversion doctest. They cover scalar-byte round trips after dropping the capture, old snapshots surviving new pages and source reuse, independent writable copies, every truncation and header-byte substitution of a selected image, nonfinite late values, explicit finite-tampering limitations, metadata and budget boundaries, empty prefixes, and exact source identities without fabricated capture receipts.
 
-The file consumer adds four source tests: a mixed-width dense round trip, empty-layout refusal, actual file read/write and no-overwrite behavior, and malformed-input/no-output plus bounded-read checks. Its filesystem tests create and remove only their own exclusively created temporary directories. They are test source, not a report of executed disk restoration.
+The file consumer adds four tests: a mixed-width dense round trip, empty-layout refusal, actual file read/write and no-overwrite behavior, and malformed-input/no-output plus bounded-read checks. Its filesystem tests create and remove only their own exclusively created temporary directories.
 
-No bead or production gate is closed. The changes add no dependencies and do not weaken prior assertions or execution gates. Source review checked each new method against the existing tensor/KV APIs; it is not a compiler or gate receipt.
+No bead or production gate is closed. The changes add no dependencies and do not weaken prior assertions or execution gates.
 
 This is scoped progress toward the data restoration/serialization obligations of FA-026, FA-085 and structural sharing in FA-090, serving FI-I03/FI-I05 and plan 10.6, 11.1, 11.2 and 11.7. It does not waive the native-host, complete mutable-state, durability, compatibility or executed-negative-test obligations of those packets.

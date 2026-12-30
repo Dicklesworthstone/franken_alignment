@@ -66,13 +66,13 @@ remain deployment assumptions, not consequences of this Rust wrapper.
 
 ## Qualification status
 
-Eight `generated_actor_` regressions are authored. They compare actor intake to
-the original reducer, exercise positive/negative snapshot consumption, incomplete
-and held output, policy refusal, the original two-key lifecycle through the
-retained supervisor, explicit finish, anchored reopen/weak ownership, and every
-existing Store replacement barrier. The numerical fixtures are synthetic weights
-run through the original implementation; the Store seam is not physical power
-loss. Compile-fail examples reject host access and arbitrary-message submission.
+There are eight `generated_actor_` regressions. They compare actor intake to the
+original reducer, exercise positive/negative snapshot consumption, incomplete and
+held output, policy refusal, the original two-key lifecycle through the retained
+supervisor, explicit finish, anchored reopen/weak ownership, and every existing
+Store replacement barrier. The numerical fixtures are synthetic weights run
+through the original implementation; the Store seam is not physical power loss.
+Compile-fail examples reject host access and arbitrary-message submission.
 
 The tests run with:
 

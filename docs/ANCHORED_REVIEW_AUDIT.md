@@ -64,11 +64,11 @@ fence, staged-file cleanup, live sampling budget or privileged role is acquired.
 
 ## Source status
 
-Six authored native regression functions cover three polling schedules, frozen
-cuts and genuine successors, insufficient pre-Finish anchors, a valid same-counter
-fork accepted by unanchored replay but rejected by anchored replay, invalid
-unanchored suffixes, foreign paths, rollback and every event-cut cancellation.
-The existing read-only extraction and authority tests are unchanged.
+Six native regression functions cover three polling schedules, frozen cuts and
+genuine successors, insufficient pre-Finish anchors, a valid same-counter fork
+accepted by unanchored replay but rejected by anchored replay, invalid unanchored
+suffixes, foreign paths, rollback and every event-cut cancellation. The existing
+read-only extraction and authority tests are unchanged.
 
 No bead is closed or existing execution receipt reused for this increment. The
 tests run with:
@@ -133,16 +133,15 @@ emitted before complete verification and rendering. A partial stdout write or
 flush failure is reported as output failure; it cannot rerun inference, dispatch
 an effect, mutate the journal, remove staging or retry recovery.
 
-Six additional authored operator regression functions use original loaded primary
-models, native helper inference, sidecar views and two-key publication. They
-cover ordinary/raw/owned forecast modes through the actual command router,
-missing live assets, unchanged staging and live state, a real native denial,
-checkpoint cancellation including Ready/pre-output, closed option/path admission,
-output failure and a valid changed generation recipe. A seventh unit regression
-checks exact/overflow output-buffer admission. Together with the six anchored
-reader tests, thirteen regression functions are new. These controlled tiny models
-do not establish learned detection quality, production containment or
-performance.
+Six additional operator regression functions use original loaded primary models,
+native helper inference, sidecar views and two-key publication. They cover
+ordinary/raw/owned forecast modes through the actual command router, missing live
+assets, unchanged staging and live state, a real native denial, checkpoint
+cancellation including Ready/pre-output, closed option/path admission, output
+failure and a valid changed generation recipe. A seventh unit regression checks
+exact/overflow output-buffer admission. Together with the six anchored reader
+tests, thirteen regression functions are new. These controlled tiny models do not
+establish learned detection quality, production containment or performance.
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --example supervise_publication audit
@@ -203,12 +202,11 @@ review APIs still return only applied-review records.
 
 ### Qualification of this increment
 
-Native regression sources exercise genuine learned generation and sidecar
+Native regression tests exercise genuine learned generation and sidecar
 refinement, original independent reviews, later two-key publication, frozen
-cuts, anchors, suffix rejection, cancellation and compatibility. Independent
-source review and content-hash checks do not qualify execution, detector
-quality, model alignment or production deployment. No packet or bead is closed
-by this increment.
+cuts, anchors, suffix rejection, cancellation and compatibility. They do not
+qualify detector quality, model alignment or production deployment. No packet
+or bead is closed by this increment.
 
 ## Live native refinement projection
 
@@ -269,6 +267,6 @@ nothing is emitted before the full suffix verifies and the report fits.
 Cancellation, wrong anchors/recipes, malformed history and output failure
 produce no live recovery, helper call, publication retry or journal write.
 
-The operator regression source exercises an actual native coarse refinement,
+The operator regression test exercises an actual native coarse refinement,
 later independent publication, the new report schema, original applied output,
 anchor/recipe refusal, cancellation and output failure.

@@ -411,5 +411,4 @@ test these contracts; they do not establish trained detector quality.
 The operator remains synchronous and cooperatively scheduled, not a new executor
 or hard real-time service. Clock checks do not preempt filesystem, kernel or
 evaluation work already entered. Source authenticity, deployment mediation and
-full assurance-profile qualification remain separate. Central Rust syntax checks
-passed for the latest increment.
+full assurance-profile qualification remain separate.

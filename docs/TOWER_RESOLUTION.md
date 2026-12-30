@@ -314,7 +314,6 @@ Raw histories report `NumericalReplayUnsupported` and refuse direct/cloned Resol
 before operation spending or admission-snapshot invalidation. Journal, forecast,
 authority and existing liability remain unchanged. The plain controls still
 reconcile a missing receipt to charged Unknown and preserve exact retry custody.
-This regression is authored and source-reviewed, with new execution pending.
 
 Four service/profile, three authenticated-client and one learned-startup
 regression functions additionally cover the explicit optional selection, a real
@@ -339,5 +338,5 @@ its cached result. The original driver recognizes an externally settled receipt
 before another clock/source callback. A separate native regression covers an
 owned learned consistency predictor's actual original forecast and receipt.
 
-The changes receive independent source review. It is not qualified for production. Source-manifest hashes
-identify submitted bytes. No full FA-138, production-activation or Bead acceptance gate is closed.
+It is not qualified for production. Source-manifest hashes identify submitted bytes. No full FA-138,
+production-activation or Bead acceptance gate is closed.

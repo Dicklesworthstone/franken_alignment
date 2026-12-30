@@ -150,11 +150,10 @@ the prior archive until the successor is acknowledged by its custodian. An
 exactly retained successor can feed another original recovery without resetting
 source spending. This API does not repair an unretained ordinary history suffix.
 
-Four authored regression functions exercise zero/spent work, repeated recovery
-and archive round trips with missing source files, stale ordinary/source cuts,
+Four regression functions exercise zero/spent work, repeated recovery and
+archive round trips with missing source files, stale ordinary/source cuts,
 owner/graph/availability/floor/work mismatches, stale or unwinding clocks, and a
-competing canonical image. Independent source review and syntax/format checking
-are separate from the pending remote compilation and runtime gate.
+competing canonical image.
 
 ## Terminal checkpoint successors
 
@@ -218,26 +217,26 @@ of the successor remains necessary; the adapter does not make exports atomic.
 
 ## Verification status
 
-The original five authored native regression functions cover exact history/work
-round trips, real mediated recovery and native retained-work resumption,
-acknowledged source loss, foreign/poisoned capture, changed expected input,
-bounded framing, every truncation, trailing data, fragmented/interrupted input
-and failed output. Five additional recovery regressions cover two serialized
-checkpoint-backed recoveries, revision/owner binding, stale versus current
-checkpoints after actual source work, foreign histories and invalid profiles,
-floors or budgets, and source loss after reinstatement with retained expenditure.
-Existing codecs, reducers and source/driver checks remain unchanged.
+The original five native regression functions cover exact history/work round
+trips, real mediated recovery and native retained-work resumption, acknowledged
+source loss, foreign/poisoned capture, changed expected input, bounded framing,
+every truncation, trailing data, fragmented/interrupted input and failed output.
+Five additional recovery regressions cover two serialized checkpoint-backed
+recoveries, revision/owner binding, stale versus current checkpoints after actual
+source work, foreign histories and invalid profiles, floors or budgets, and
+source loss after reinstatement with retained expenditure. Existing codecs,
+reducers and source/driver checks remain unchanged.
 
-The original results below are historical. Six public terminal regression
-functions in `tests/topology_terminal_checkpoint.rs` cover exact native
+Six public terminal regression functions in
+`tests/topology_terminal_checkpoint.rs` cover exact native
 admission/drain/combined cuts, missing live files, unchanged expenditure,
 nonterminal successors, equal-counter forks, binding and truthful Stop-only
 availability. They pass with the qualified nightly's official Cranelift backend.
-Five related internal tests remain authored; building the complete library test
+There are five related internal tests; building the complete library test
 harness was killed by SIGKILL on the shared host. Current execution evidence and
 qualification limits are recorded in IMPLEMENTATION_STATUS.md.
 
-The editing checkout is partial. No Beads, roadmap or production gate is closed.
+No Beads, roadmap or production gate is closed.
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference \

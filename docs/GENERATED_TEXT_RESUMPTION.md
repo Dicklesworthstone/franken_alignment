@@ -36,8 +36,8 @@ validation and its recovery fence. No ordinary caller-text deployment is upgrade
 
 ## Tests and qualification
 
-Seven authored native tests cover every prompt/sample/complete interruption cut,
-unchanged work against uninterrupted computation, exact intent/budget mismatches,
+Seven native tests cover every prompt/sample/complete interruption cut, unchanged
+work against uninterrupted computation, exact intent/budget mismatches,
 cancellation and token-limit refusal, previously submitted then cancelled output,
 superseding numerical work, all five last-token storage barriers followed by
 actual canonical recovery, and refusal to upgrade a caller-text deployment.

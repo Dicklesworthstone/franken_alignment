@@ -91,7 +91,7 @@ substitute for a missing query's evidence.
 
 ## Qualification and remaining integration
 
-Fourteen authored regression functions cover all six families across 48 closed
+Fourteen regression functions cover all six families across 48 closed
 frontiers, exact replacement and multiplicities, address identity, atomic
 refusal, product and sum overflow, missing thresholds, gaps/replay/unclosed
 input, bounds, deduplicated finding addresses, invalid historical prefixes and

@@ -88,7 +88,7 @@ order-only trace: replay still needs the original program, registrations and
 initial state. `stored_trace_bytes` and `unreduced_trace_bytes` compare these
 order encodings, not self-contained archives or total memory.
 
-## Authored controls and qualification
+## Tests and qualification
 
 The fourteen public tests in
 `crates/fa-reference/tests/quotient_replay.rs` cover complete populations,

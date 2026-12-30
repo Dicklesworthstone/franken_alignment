@@ -7,8 +7,7 @@ The consumer is a detached investigator asking which registered changes would
 resolve an archived exact-policy violation, without acquiring the controller's
 rights or pretending to know how helpers would judge the changed input.
 
-**Execution pending:** no configured RCH runner was available for this batch. No
-production admission or bead closure is claimed.
+No production admission or bead closure is claimed.
 
 Feature changes: `PolicyExperiment` adds paired baseline/intervention evaluation;
 `search_repairs` adds exhaustive finite-menu comparison and scoped minimality;
@@ -111,8 +110,7 @@ cargo run --locked -p fa-reference --example policy_counterfactual -- \
   observed-anchor.bin observed-decision.bin replacement-payload.bin
 ```
 
-Repository compilation still uses the required RCH route. The command above is
-the example's interface, not evidence of execution. Exit zero means comparison
+The command above is the example's interface. Exit zero means comparison
 completed, including a reported violation or unknown result. Output explicitly
 says `permission=not_issued`; malformed inputs or IO/verification failure exit 2.
 Neither payload bytes nor archived secrets are dumped into the report.
@@ -371,5 +369,5 @@ or representative task selection. The comparison preserves original ballots and
 their mandatory, exact-policy and contradiction floors; it does not predict new
 helper judgments, dispatch effects, or qualify live policy promotion. This
 advances the finite experiment and unresolved-outcome work in plan §§12.1–12.2,
-13.4 and 13.6. Native-ballot and exhaustive small-oracle regression source is
-included; execution evidence is recorded separately by the central verifier.
+13.4 and 13.6. Native-ballot and exhaustive small-oracle regression tests are
+included.

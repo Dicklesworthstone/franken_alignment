@@ -42,7 +42,6 @@ terminal stopping; capture quota and invalidation through host mutation. Permitt
 controls accompany refusals. One compile-fail example rejects conversion of an
 intake report into a FilePermit. Helper responses remain synthetic fixtures.
 
-This source is pending qualification; no Beads or production gate is closed.
 Existing source/authority reducers and prior test bodies are preserved. The
 operator-owned synchronous Unix storage, clock and producer-trust limits remain
 unchanged.

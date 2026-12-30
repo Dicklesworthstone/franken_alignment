@@ -34,13 +34,13 @@ continues to require the independently supplied exact `FileLearnedConfig`.
 
 ## Verification boundary
 
-Seven authored regression functions cover original capture/reconstruction,
-historical retries, foreign/recovered brands, pending-token and pause barriers,
-corrupt comparison bytes in otherwise valid journal framing, and the exact
-checkpoint-count boundary, original two-key publication, and failures at all
-five canonical storage barriers. The existing numerical tests and fixtures are reused
-without changing their assertions. These synthetic controls do not qualify a
-trained detector or registered restart grade.
+Seven regression functions cover original capture/reconstruction, historical retries,
+foreign/recovered brands, pending-token and pause barriers, corrupt comparison bytes
+in otherwise valid journal framing, and the exact checkpoint-count boundary, original
+two-key publication, and failures at all five canonical storage barriers. The
+existing numerical tests and fixtures are reused without changing their assertions.
+These synthetic controls do not qualify a trained detector or registered restart
+grade.
 
 The capture increment is followed by the write-ahead reset path below; neither
 has runtime qualification.

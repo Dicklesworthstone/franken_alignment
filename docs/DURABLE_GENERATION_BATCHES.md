@@ -81,18 +81,17 @@ not bypassed. No input source or clock callback is invoked or renewed here.
 
 ## Regression and execution status
 
-Eight `generation_batch_` tests are authored using the unchanged synthetic-weight
-fixture and real journal files. They compare every original event and full
-numerical state with the unchanged single-step path for multiple batch sizes;
-exercise stale/terminal retries, source interruption, recovery pause, native
+Eight `generation_batch_` tests use the unchanged synthetic-weight fixture and
+real journal files. They compare every original event and full numerical state
+with the unchanged single-step path for multiple batch sizes; exercise
+stale/terminal retries, source interruption, recovery pause, native
 holds/stops/refusals, spent budgets, initial/later slot limits, middle-witness
 corruption, all five Store failure barriers, and a late exact-byte-limit refusal.
 The directory-sync fault must expose ALL three requested transitions; a naive
 loop around single-step publication would expose only the first and fail.
 
-Source/blob and whitespace checks are not execution qualification; synthetic
-weights and Store fault seams do not establish trained model behavior, physical
-power-loss durability or production deployment safety.
+Synthetic weights and Store fault seams do not establish trained model
+behavior, physical power-loss durability or production deployment safety.
 
 ```
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference generation_batch_

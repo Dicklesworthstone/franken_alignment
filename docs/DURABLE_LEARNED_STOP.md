@@ -62,7 +62,7 @@ nonexecution result can release its charge; sealing an already executed effect
 cannot undo its publication. The journal remains the local publication sink,
 not a remote-transaction or hardware-crash proof.
 
-## Authored verification
+## Tests
 
 Ten new integration tests use original tiny-model inference, learned compression,
 exact probes and real local journals. They cover first-image configuration and

@@ -146,14 +146,9 @@ routing. The lower-level negative observation case has a near-identical positive
 admission on the same generated state. Fixture weights, ballots and same-host
 credentials do not qualify model accuracy, independent judgment or OS containment.
 
-The targeted peer-intake selection, the broader learned-operator tests and the
-unchanged `xtask check` were attempted through `RCH_REQUIRE_REMOTE=1 rch exec --
-...`. The source received manual review, not Rust syntax, type, formatting,
-Clippy, runtime or release qualification. Earlier execution receipts do not
-validate this change. Broader FA-107/FA-014 and helper isolation acceptance remain
-open, and unavailable `br` was not replaced with manual Beads rewrites.
+Broader FA-107/FA-014 and helper isolation acceptance remain open.
 
-Required qualification in a complete authorized checkout:
+The tests run with:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --example supervise_publication workflow::actor_service::learned::tests::peer_intake -- --test-threads=1

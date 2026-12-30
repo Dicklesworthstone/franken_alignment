@@ -203,12 +203,12 @@ command, identity and invocation-lifetime requirements.
 
 ## Verification boundary
 
-Nine authored public integration functions use actual fixture learned actor
-generation and preloaded native helper models. They cover exact packet and
-output preservation, cumulative reservations/polls/history, repeated no-I/O idle
-polls, fresh human approval and rejection, wrong or foreign round custody,
-source loss and changed input, stale predecessor, Stop/cancellation/handoff,
-finite grant exhaustion and an expired fixed successor window.
+Nine public integration functions use actual fixture learned actor generation
+and preloaded native helper models. They cover exact packet and output
+preservation, cumulative reservations/polls/history, repeated no-I/O idle polls,
+fresh human approval and rejection, wrong or foreign round custody, source loss
+and changed input, stale predecessor, Stop/cancellation/handoff, finite grant
+exhaustion and an expired fixed successor window.
 
 Six additional service regression functions cover the retained native wrapper
 through authenticated Next/Convene and fresh human approval, grant absence and
@@ -221,6 +221,4 @@ Existing closed historical command regressions preserve
 receipt observation without live mutation admission.
 
 Synthetic model weights and controlled ballots do not establish detector
-reliability, hostile-process isolation or production qualification. Independent
-source review covers the exact implementation and tests. The fixed-wait changes
-and regressions passed scoped syntax parsing and whitespace checks.
+reliability, hostile-process isolation or production qualification.

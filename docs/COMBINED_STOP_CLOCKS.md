@@ -42,11 +42,11 @@ acknowledgment. The cumulative-budget case retains the original Ready and
 before-clock cuts and adds the exact post-clock one-short/sufficient neighbors.
 These clarify the existing checkpoints; no deadline or production guard changes.
 
-Four authored regression functions use the original native file owners and
-operator paths for ordinary, base-guarded and topology-mediated recovery. They
-cover slow acquisition with exact full-capacity successful controls and clock-free
-retries; both acquisition deadline boundaries; explicit native clock refusal and
-unwind; original infallible byte/result equivalence; wrong intents and canonical
+Four regression functions use the original native file owners and operator paths
+for ordinary, base-guarded and topology-mediated recovery. They cover slow
+acquisition with exact full-capacity successful controls and clock-free retries;
+both acquisition deadline boundaries; explicit native clock refusal and unwind;
+original infallible byte/result equivalence; wrong intents and canonical
 replacement during acquisition. Existing assertions remain unchanged. FA-014
 remains open.
 

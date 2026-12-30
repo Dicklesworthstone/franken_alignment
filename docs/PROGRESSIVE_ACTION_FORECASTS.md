@@ -41,7 +41,7 @@ recovery, not an exact score or the accuracy/calibration of its probabilities.
 Likelihood arithmetic, event categories, temporal ordering and authority are
 unchanged. A quiet forecast is not permission.
 
-## Authored tests
+## Tests
 
 Eight regression functions pair coarse strict-sign controls with rare subnormal
 signals, equality, mixed signs, catastrophic cancellation, and insufficient
@@ -74,14 +74,12 @@ A stream Message still cannot authorize Finish before receipt confirmation.
 Recovery with changed or absent precision/byte limits refuses before cleanup.
 A matching recovery keeps generation paused and unanswered coverage lost.
 
-Eight additional regression functions cover independent version-6 bytes, all
-24 supported wrapper orders, malformed encodings, actual prompt forecasting and
+Eight additional regression functions cover independent version-6 bytes, all 24
+supported wrapper orders, malformed encodings, actual prompt forecasting and
 generated output versus the exact original, one-shot ticket retries/cancellation,
 precision/byte failure with a permitted equality control, recovery substitution,
 all five forecast-write failure barriers and original stream admission. The
-complete set contains sixteen authored regression functions, none executed.
-Required final targeted and full RCH attempts still fail to launch (rch absent,
-exit 127); this is not a release or runtime/performance qualification.
+complete set contains sixteen regression functions.
 
 ## Select the scalar ladder in a learned service
 

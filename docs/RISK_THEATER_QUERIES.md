@@ -288,18 +288,17 @@ semantic predicates and cannot detect an omission shared by their supplied input
 
 ## Verification boundary
 
-The 2026-12-10 terminal-history increment adds public regression definitions for
-exact withdrawal/restoration, forbidden reopening and replacement incident or
-closure identities, latest-disposition selection, historical causal conflicts,
+The 2026-12-10 terminal-history increment adds public regression tests for exact
+withdrawal/restoration, forbidden reopening and replacement incident or closure
+identities, latest-disposition selection, historical causal conflicts,
 unaffected positive proofs, atomic refusal and accepted-history replay. The
 offline Andon oracle independently folds the original identities and checks
-planted replacements and false completeness claims. Source review, Rust grammar
-parsing and whitespace checks were performed.
+planted replacements and false completeness claims.
 
-Nine new public coverage-correction regression definitions exercise first, middle
-and latest transition withdrawal/restoration, unrelated-family findings, stale
-forks, immutable identities, refused-boundary rollback and accepted-history
-replay. They accompany the predecessor-provenance change dated 2026-11-27.
+Nine new public coverage-correction regression tests exercise first, middle and
+latest transition withdrawal/restoration, unrelated-family findings, stale forks,
+immutable identities, refused-boundary rollback and accepted-history replay. They
+accompany the predecessor-provenance change dated 2026-11-27.
 
 The base and extended query targets contain 55 public regressions over all six
 predicates, including eight cases for delayed independent roster resolution.
@@ -314,7 +313,7 @@ all ten passed along with all 26 base-query, 29 extended-query and four Tower
 findings tests on the complete `fa-reference` crate using standard LLVM
 `nightly-2026-09-08`. The source cut was `60d6d3e1` plus the three Rust files in
 the Andon repair, including the concurrent main additions and indexed standing
-maintenance. Independent source review and whitespace checks passed.
+maintenance.
 
 The local canonical gate previously stopped at `source_snapshot` because the
 checked-in source inventory and digests differ from current source/build inputs,

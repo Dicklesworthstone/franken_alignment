@@ -1,6 +1,6 @@
 # Operator topology inputs for publication
 
-## October 12, 2026: original graph input bridge (unqualified source)
+## October 12, 2026: original graph input bridge
 
 `perimeter_inventory::topology::LoadedAuthorityTopology` reads the explicit
 `fa.authority-topology/1` document and a separate original version-one perimeter
@@ -46,16 +46,14 @@ scope's closed `effect` purpose.
 
 ## Verification boundary
 
-Twelve public integration tests are authored for original-graph/result parity,
-bypass versus disconnected sinks, missing family routes and a repaired positive,
-metadata-only substitutions, strict malformed inputs, original binding and
-provenance checks, parallel channels, exact/one-short checker work, full byte
-ceilings, collection limits, lifetime source limits and nonbrokered declarations.
-One compile-fail example forbids conversion of the loaded declaration to a permit.
+Twelve public integration tests cover original-graph/result parity, bypass versus
+disconnected sinks, missing family routes and a repaired positive, metadata-only
+substitutions, strict malformed inputs, original binding and provenance checks,
+parallel channels, exact/one-short checker work, full byte ceilings, collection
+limits, lifetime source limits and nonbrokered declarations. One compile-fail
+example forbids conversion of the loaded declaration to a permit.
 
-Local checks confirmed only fixture JSON syntax, selected-source whitespace and
-the exact unchanged parent-file preimage. No bead is closed and no production or
-operating-system containment is claimed.
+No bead is closed and no production or operating-system containment is claimed.
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test authority_topology_input

@@ -37,14 +37,14 @@ the suffix or protection against jointly rolling back the journal and its anchor
 This read does not fsync or acknowledge a new canonical image and does not issue
 a successor custody anchor. Cooperative event limits are not hard time bounds.
 
-Four regression functions are authored using the original loaded numerical,
-forecast, native review, human approval, request book and publication owners.
-They compare returned observations against the live wire; exercise denied and
-confirmed messages in all three modes; exhaust ordinary and terminal event slots;
-retain Pending/Cancelled/Dispatching/published-unreconciled states; and reject
-partial replay, busy writers, bad selection, unmet floors and canonical changes.
-The test fixture receives an explicit optional configuration to exercise real
-small journal limits; existing callers and assertions retain their old behavior.
+Four regression functions use the original loaded numerical, forecast, native
+review, human approval, request book and publication owners. They compare
+returned observations against the live wire; exercise denied and confirmed
+messages in all three modes; exhaust ordinary and terminal event slots; retain
+Pending/Cancelled/Dispatching/published-unreconciled states; and reject partial
+replay, busy writers, bad selection, unmet floors and canonical changes. The test
+fixture receives an explicit optional configuration to exercise real small
+journal limits; existing callers and assertions retain their old behavior.
 
 No production or performance qualification is claimed. The following executable
 integration consumes this same finalizer.

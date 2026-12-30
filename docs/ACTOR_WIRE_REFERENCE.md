@@ -22,7 +22,7 @@ The host can integrate `feed`, `pending_output`, `acknowledge_written` and `ackn
 
 After a disconnection, consume the channel with `into_wire` and create a new channel for the same authorized peer. This preserves the role-bound ticket table while discarding transport fragments. Never concatenate a new connection's bytes onto an old partial command, or send an old partial response suffix as a new full reply. A client that lost an acknowledgment polls its retained request or retries the exact same submission. A transport reconnect does not restore a spent permit or reset the port's lifetime request capacity. Connection count, rate, scheduling deadlines, peer identity and actual OS containment remain host responsibilities.
 
-## Implemented verification source, not execution evidence
+## Implemented verification source
 
 Public tests compare manual request/response goldens, all 256 byte values, maximum payload size and full-width u64 values; reject ambiguous and privilege-bearing schemas; exercise exact retries and reconnect ticket recovery; and drive the actual reference congress, permit, dispatch and endpoint to one publication. They check that a review/permit remains Pending, dispatch becomes Unknown, a real endpoint receipt establishes Executed, and forbidden private strings never enter wire replies. A compile-fail example excludes broker access through the wire handle.
 

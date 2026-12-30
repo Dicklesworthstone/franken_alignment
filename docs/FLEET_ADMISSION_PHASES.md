@@ -113,6 +113,4 @@ drain controls, mixed interrupted resume at the visit ceiling, cancellation,
 full-roster admission and failed intent writes. Five operator regressions cover
 actual phase routing and clock-free resume, active-drain refusal, closed options,
 every elapsed checkpoint, and independent custody surviving lost stdout. The
-combined increment contains nineteen authored regression functions. None has
-executed in this environment. Targeted native/example and unchanged xtask RCH
-launches still require exact-revision execution; FA-014 remains open.
+combined increment contains nineteen regression functions. FA-014 remains open.

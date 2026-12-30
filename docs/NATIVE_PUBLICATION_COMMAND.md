@@ -111,7 +111,7 @@ journal-backed publication profile, not a remote package registry.
 
 ## Validation limits
 
-Eleven regression functions are authored: eight workflow/route cases and three
+Eleven regression functions cover the command: eight workflow/route cases and three
 recipe cases. They cover actual synthetic-weight inference, complete source-linked
 publication with separate approval versus rejection, monitor hold and token-limit
 non-disclosure, missing source, exact post-read lease expiry versus a one-tick-inside

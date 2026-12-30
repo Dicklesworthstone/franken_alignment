@@ -13,9 +13,8 @@ consumer is `oversight::consistency`. No Cargo dependency, crypto primitive,
 runtime, inference host or storage backend was added. This is safe std-only
 reference code, not production admission or execution of a real actor model.
 
-No bead or production packet is closed, and historical source receipts do not
-qualify these files. A separate executed Python arithmetic check is scoped
-below; it is not Rust execution.
+No bead or production packet is closed. A separate executed Python arithmetic
+check is scoped below; it is not Rust execution.
 
 ## A forecast fixed before its outcome
 

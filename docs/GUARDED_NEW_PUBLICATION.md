@@ -10,7 +10,7 @@ supervise_publication submit CONFIG SUBMIT_JSON --guarded RECOVERY_PROFILE --rev
 
 The existing optional `--credibility-activation EVIDENCE_FILE` retains its native
 new-request semantics. Exact old request retries do not read that file. This is
-unqualified reference source, not a production activation or remote adapter.
+reference code, not a production activation or remote adapter.
 
 ## Independent intent and history
 
@@ -133,7 +133,7 @@ provenance, peer authentication, protected configuration/custody directories,
 advisory-lock cooperation and independent anti-rollback remain assumptions.
 No added runtime, dependency, journal format or actor verb is introduced.
 
-## Regression sources and qualification
+## Tests and qualification
 
 Eleven new regression functions reuse the original continuation fixture and its
 real helper-process, reviewer-socket, actor-wire and native journal pathways.
@@ -146,8 +146,6 @@ irrecoverable liabilities; actual command publication/receipt retry; and combine
 export/output failure. Original continuation and qualification tests are retained.
 Synthetic helper ballots establish enforcement cases, not statistical calibration.
 
-Exact upstream blob identity, selected-file patch application and whitespace
-checks do not establish type correctness, runtime safety or release
-qualification. No Beads acceptance or full FA-014 prerequisite is closed. This
-scoped integration serves plan 8, 16.4/16.5/16.9 and 17.1, and FI-A02, on the
+No Beads acceptance or full FA-014 prerequisite is closed. This scoped
+integration serves plan 8, 16.4/16.5/16.9 and 17.1, and FI-A02, on the
 original implementation boundaries.

@@ -51,12 +51,12 @@ a joint-validation claim. The new event is bootstrap work, not recovery-tail wor
 ## Validation and changelog
 
 2026-09-21: add durable native joint bootstrap, strict codec, preview/history APIs,
-and nine authored Rust regressions. The scenarios include the native complementary
-helper counterexample: marginally qualified 10-to-5 weights can newly pass two
-violations at hold allowance 5, while the paired allowance-0 policy still publishes
-with both fresh keys. Other cases cover replay, unknown charges, pending cases,
-finite budgets, legacy bytes, historical retry and all five injected storage
-barriers. Synthetic cases establish intended protocol behavior, not detector skill.
+and nine Rust regressions. The scenarios include the native complementary helper
+counterexample: marginally qualified 10-to-5 weights can newly pass two violations
+at hold allowance 5, while the paired allowance-0 policy still publishes with both
+fresh keys. Other cases cover replay, unknown charges, pending cases, finite
+budgets, legacy bytes, historical retry and all five injected storage barriers.
+Synthetic cases establish intended protocol behavior, not detector skill.
 
 ## Pinned startup, recovery and evaluator custody
 
@@ -89,8 +89,8 @@ Read-only inspection checks the same exact configuration and reconstructs both
 marginal evidence and joint promotion history without issuing roles, changing the
 journal, or requiring the writer lock. It is historical evidence only.
 
-The startup/recovery increment adds six authored Rust tests (fifteen in total).
-They cover one-image creation, read-only inspection beside a locked owner, exact
+The startup/recovery increment adds six Rust tests (fifteen in total). They
+cover one-image creation, read-only inspection beside a locked owner, exact
 configuration/guard/floor mismatches with untouched staging files, refusal to
 substitute marginal and joint openers, independent role and ticket freshness,
 censor resolution followed by real two-key publication, and all five injected

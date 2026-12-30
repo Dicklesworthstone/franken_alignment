@@ -80,7 +80,7 @@ permit or policy-promotion operation. A later live source hold remains untouched
 The original verifier is required even for an empty saved prefix. A caught unwind
 latches the campaign; an interrupted case cannot be silently retried or replaced.
 
-## Authored verification
+## Tests
 
 The first eight integration tests use the original small deterministic decoder,
 fitted KV codec and probes. They cover both directions of disagreement, both-held cases,

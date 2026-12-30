@@ -260,13 +260,12 @@ experimental state to replace a live actor. Distinct seeds remain one source
 lineage; they do not provide independent-task counts, confidence intervals,
 population escape rates or a claim that the edit isolated the sole latent cause.
 
-Eight operator regression sources exercise public command dispatch with real
+Eight operator regression tests exercise public command dispatch with real
 file-backed nonzero attention, paired original-generator comparisons and sham
 controls, explicit checkpoint-source intake, closed argument/schedule admission,
 span and lineage boundaries, all complete campaign budget boundaries, censored
 and failed denominators, deadline interruption and lost output. They preserve an
-original live store byte-for-byte. No roadmap packet or bead is closed by source
-review.
+original live store byte-for-byte.
 
 ## Version 2: treatment, sham and declared irrelevant-edit control
 
@@ -373,8 +372,8 @@ Rendering/output failure performs no inference retry. A new invocation creates
 a new experiment with new incurred work; it does not resume a partial schedule.
 
 Version-1 single-edit parsing and reports retain their original closed schemas.
-Six additional operator regression definitions exercise actual file-backed
-controlled inference, independent original role comparisons, closed version-2
-input and budget boundaries, censored/admission-failed results, cancellation and
-output failure. Independent source review does not qualify FA-032, no-egress
-isolation, any Bead or a production gate.
+Six additional operator regression tests exercise actual file-backed controlled
+inference, independent original role comparisons, closed version-2 input and
+budget boundaries, censored/admission-failed results, cancellation and output
+failure. This does not qualify FA-032, no-egress isolation, any Bead or a
+production gate.

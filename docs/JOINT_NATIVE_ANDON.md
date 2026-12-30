@@ -1,8 +1,7 @@
 # Joint promotion checks with native Andon accounting
 
 Plan section 9.9; FI-A07/FI-A08/FI-A13/FI-A18. This integrates the original joint
-congress replay with the native evaluation/accounting journal. No execution gate
-or credibility-ledger packet is closed by this source change.
+congress replay with the native evaluation/accounting journal.
 
 ## One native evaluation owner
 
@@ -45,13 +44,13 @@ for an acknowledged promotion; exact operation retries do not reweight again.
 
 ## Verification and boundaries
 
-Seven authored regressions use actual native review/evaluator/file-owner APIs.
-A paired two-helper case admits a candidate under one unchanged hold threshold
-and rejects it under another where the same weights would introduce an escape.
-Tests also cover retained false-stop incidents and full receipts, post-restart
-censor resolution with fresh roles/time, every joint contract field, marginal and
-mixed activation refusal, bounded reconciled recovery, original bootstrap and
-promotion storage barriers, and joint-work exhaustion. Existing tests are unchanged.
+Seven regressions use actual native review/evaluator/file-owner APIs. A paired
+two-helper case admits a candidate under one unchanged hold threshold and rejects it
+under another where the same weights would introduce an escape. Tests also cover
+retained false-stop incidents and full receipts, post-restart censor resolution with
+fresh roles/time, every joint contract field, marginal and mixed activation refusal,
+bounded reconciled recovery, original bootstrap and promotion storage barriers, and
+joint-work exhaustion. Existing tests are unchanged.
 
 This worktree contains selected upstream source and additions, not a complete
 workspace checkout. Source/hash/patch checks do not establish runtime
@@ -116,11 +115,10 @@ output adds only actual promotion generation/revision and joint-qualification
 metadata; no private helper/evaluator evidence is rendered. Output or independent
 retention failures cannot undo the promotion or trigger automatic retries.
 
-Seven additional authored operator regressions cover exact /1 versus /2 selection
+Seven additional operator regressions cover exact /1 versus /2 selection
 with/without the live reserve, actual source-captured reviews and independent
 labels, qualified and common-mode-unsafe candidates, stale requests, missing/slow
 clocks, retained output failure, strict documents, exact replay and actual command
 routing. Existing sixteen native operator tests and live workflow assertions are
-unchanged. Both executable consumers' required tests and unchanged xtask were
-attempted through remote-only RCH. Numerical, checked, multi-client and
-signed-evaluator compositions are not added here.
+unchanged. Numerical, checked, multi-client and signed-evaluator compositions are
+not added here.

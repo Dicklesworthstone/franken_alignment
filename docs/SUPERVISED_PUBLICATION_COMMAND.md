@@ -218,10 +218,10 @@ source-free exact recovery, changed-request refusal, strict configuration negati
 terminal escaping and failed-display/no-default-decision checks. They are not
 trained model or human-authentication evidence.
 
-The attempted command was:
+The tests run with:
 
 ```text
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --example supervise_publication
 ```
 
-No Beads task, production gate or earlier execution claim is changed.
+No Beads task, production gate is changed.

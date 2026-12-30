@@ -36,7 +36,7 @@ receipt, and unresolved charges remain until the original endpoint settles them.
 ## Implementation status and changelog
 
 2026-09-21: add native one-image composition, exact pinned recovery and read-only
-inspection. Five authored Rust regressions cover all four supported compositions,
+inspection. Five Rust regressions cover all four supported compositions,
 configuration/absence mismatches before cleanup, invalid configuration before
 storage, all five original I/O barriers for creation and recovery, and paired
 original two-key publication versus post-dispatch whole-input loss. The latter

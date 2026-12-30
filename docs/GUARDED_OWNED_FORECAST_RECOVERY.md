@@ -96,4 +96,3 @@ independent model judgment.
 This is an explicit guarded entry point, not an automatic upgrade of the older
 basic recovery API or a claim to authenticate external requirements. Existing
 raw-predictive, sampled-decoder and supplied-capture paths are left unchanged.
-The execution gate stays open.

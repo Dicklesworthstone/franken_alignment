@@ -116,7 +116,7 @@ The synthesis exhaustive test compares all 4,096 four-node directed graphs under
 nine cost vectors (36,864 cases) against independent subset enumeration. Two
 compile-fail examples exclude conversion of certificates or plans into permits.
 
-Tests: `tests/perimeter_coverage.rs`. The synthesis test and full-workspace commands were also attempted.
+Tests: `tests/perimeter_coverage.rs`.
 
 A separately executed Python model matched a brute-force subset oracle in 36,864
 exhaustive cases (9,216 planned, 9,216 unreachable, 18,432 impossible) and 3,000

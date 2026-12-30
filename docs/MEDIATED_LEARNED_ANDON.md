@@ -325,5 +325,5 @@ certification, helper review and human approval. See the
 
 The graph remains an operator-declared model. This composition does not establish
 operating-system containment, authenticated completeness of that model, detector
-quality or production qualification. Required compilation and runtime evidence
-are recorded separately in `IMPLEMENTATION_STATUS.md`.
+quality or production qualification. Compilation and runtime evidence are
+recorded separately in `IMPLEMENTATION_STATUS.md`.

@@ -4,16 +4,14 @@
 
 Source implemented on September 9, 2026 in the existing std-only `fa-reference` crate. It connects exact policy evaluation, round, empirical reducer, action authority, supplied actor-state checkpoints and portable decision replay. It is not a production congress, inference host, effect broker, durable decision closure or admitted foundation integration.
 
-**Verification is pending for all four implementation batches.** No configured RCH runner was available in these sessions. Existing execution receipts in `IMPLEMENTATION_STATUS.md` describe their own frozen source, not these additions. No bead is closed and no executed-reference or production-admission status is promoted here.
-
 ## Feature change log
 
 | Batch | Source progress | Verification status |
 |---|---|---|
-| Initial congress integration, through `3e5e6828` | Consequence lattice, capped congress evaluation, hold/deny/narrow/suspend enforcement and post-dispatch containment | Source and regression tests only; execution pending |
-| Containment and bound sessions, starting at `c47f6d0` | Supplied actor-state restoration, monotone revocation, abandoned-continuation cancellation, repeated-incident suspension, immutable action/policy/issuer-bound congress sessions | Source and regression tests only; execution pending |
-| Evidence-backed exact policy control, starting at `398b448` | Bounded policy DAG, automatically captured positive/negative witnesses, enforced proposal/review/authorization/dispatch, immutable policy-evidence reviews, historical policy retention, fenced policy replacement integrated with checkpoint containment | Source and regression tests only; execution pending |
-| Detached decision replay, starting at `57ba52d` | Accepted commit/reveal transcript replay; policy-observation reconstruction; pre-vote context anchors; independently recomputed decisions and tallies; bounded canonical binary archives; normal-path replay enforcement and archive/receipt export | Source and regression tests only; execution pending |
+| Initial congress integration, through `3e5e6828` | Consequence lattice, capped congress evaluation, hold/deny/narrow/suspend enforcement and post-dispatch containment | Source and regression tests |
+| Containment and bound sessions, starting at `c47f6d0` | Supplied actor-state restoration, monotone revocation, abandoned-continuation cancellation, repeated-incident suspension, immutable action/policy/issuer-bound congress sessions | Source and regression tests |
+| Evidence-backed exact policy control, starting at `398b448` | Bounded policy DAG, automatically captured positive/negative witnesses, enforced proposal/review/authorization/dispatch, immutable policy-evidence reviews, historical policy retention, fenced policy replacement integrated with checkpoint containment | Source and regression tests |
+| Detached decision replay, starting at `57ba52d` | Accepted commit/reveal transcript replay; policy-observation reconstruction; pre-vote context anchors; independently recomputed decisions and tallies; bounded canonical binary archives; normal-path replay enforcement and archive/receipt export | Source and regression tests |
 
 The earlier `action.rs` implementation remains in place. No dependency, runtime, inference backend or cryptographic library was added.
 
@@ -158,7 +156,7 @@ The initial 27 tests remain. The second batch adds 21 test functions: three acto
 
 [Bound-session tests](../crates/fa-reference/tests/bound_congress_session.rs) pair successful approval and dispatch with cross-issuer and cross-context commitments/reviews, missing reveals, stale reviews after reset, revocation during voting, bad reveals and exact-disqualifier dominance. A narrowing scenario refunds an outside reservation while preserving a new allowed review/dispatch path.
 
-The initial [congress-to-dispatch integration tests](../crates/fa-reference/tests/consequence_review_to_dispatch.rs) and the independent lattice oracle remain applicable. No production guarantee or executed qualification follows from this test source alone.
+The initial [congress-to-dispatch integration tests](../crates/fa-reference/tests/consequence_review_to_dispatch.rs) and the independent lattice oracle remain applicable.
 
 ## Founding and roadmap relationship
 

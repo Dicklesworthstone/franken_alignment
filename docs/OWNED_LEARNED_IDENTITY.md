@@ -64,21 +64,21 @@ a new numerical identity witness format or a new proof of remote provenance.
 
 ## Verification status
 
-Six integration regressions and one compile-fail boundary are authored. They
+There are six integration regressions and one compile-fail boundary. They
 compare actual anchor execution with the original standalone engine, check
 subsequent live sampler/cache behavior against an untouched control, distinguish
 two different parameter sets with identical labels and passport, exercise exact
 versus one-less aggregate budgets, reject stale/absent/invalid source admission,
-and retain a real monitor hold despite successful diagnostic measurements.
-A detached probe remains historical if the live actor advances.
+and retain a real monitor hold despite successful diagnostic measurements. A
+detached probe remains historical if the live actor advances.
 
 The fixture uses real tiny-model inference with synthetic coefficients and
-registered intervals. It is not trained-detector or passport qualification.
-Ten further real-journal regression functions exercise actual identity through
+registered intervals. It is not trained-detector or passport qualification. Ten
+further real-journal regression functions exercise actual identity through
 sidecar/congress/two-key publication, a same-label changed-parameter mismatch,
 independently observed manifest mismatch, exact setup budgets, source/basis loss,
 foreign custody, receipt-time expiry with a timely control, fresh measurement
 while paused after recovery, failed persistence after anchor inference, and a
-caught post-inference clock unwind. There are sixteen authored regression
-functions and two compile-fail examples across both increments. Original identity
-runner bodies, matching rules and journal formats are unchanged.
+caught post-inference clock unwind. There are sixteen regression functions and
+two compile-fail examples across both increments. Original identity runner
+bodies, matching rules and journal formats are unchanged.

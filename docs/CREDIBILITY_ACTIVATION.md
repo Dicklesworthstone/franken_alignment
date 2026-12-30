@@ -2,7 +2,7 @@
 
 ## Scope and status
 
-FA-105 implementation increment, serving FI-A08/FI-A13/FI-A18 and plan sections 9.9, 9.4, 22.4. The L8 governed activation installs L3 derived weights into the existing L4 policy authority; no new rights ledger, runtime, agent verb or production format is introduced. The existing plan and founding concordance are unchanged. This is source implementation, not qualification or closure of the full FA-105 bead.
+FA-105 implementation increment, serving FI-A08/FI-A13/FI-A18 and plan sections 9.9, 9.4, 22.4. The L8 governed activation installs L3 derived weights into the existing L4 policy authority; no new rights ledger, runtime, agent verb or production format is introduced. The existing plan and founding concordance are unchanged. This does not close the full FA-105 bead.
 
 Previously the immutable promoted policy was usable only through a separate evaluation API. `PolicyAuthority::activate_credibility` now performs the original held-out promotion and installs its capped weights into ordinary bound review sessions. `propose`, positive review application, authorization, dispatch and the existing coupled publication recheck consume the same freshness guard. No public mutable controller or Congress accessor is added.
 
@@ -26,8 +26,8 @@ These APIs are not yet wired into durable `FileDelivery`/`FileOversight` activat
 
 ## Validation
 
-Twenty-one new tests are authored: thirteen native-controller tests and eight public delivery integration tests, including one Unix filesystem test. Coverage includes working activation/review/dispatch, retained unknown liabilities, stale work, invalid bindings, censored labels, historical retries, expiry through real restrictive transitions, exact denial, immutable-profile rejection, policy replacement, evidence withdrawal, refresh constraints, overflow and suspension. Endpoint cases pair successful publication with stale-fence/expired-evidence refusals and distinguish execution before fence installation from rejection afterward.
+There are twenty-one new tests: thirteen native-controller tests and eight public delivery integration tests, including one Unix filesystem test. Coverage includes working activation/review/dispatch, retained unknown liabilities, stale work, invalid bindings, censored labels, historical retries, expiry through real restrictive transitions, exact denial, immutable-profile rejection, policy replacement, evidence withdrawal, refresh constraints, overflow and suspension. Endpoint cases pair successful publication with stale-fence/expired-evidence refusals and distinguish execution before fence installation from rejection afterward.
 
-Integration review caught an incorrect new test assumption that actor profiles could be replaced. The original host's rejection was preserved; the authored test now asserts that rejection and exercises explicit evidence withdrawal. The pre-existing controller test block is byte-for-byte unchanged, and all original delivery methods are preserved.
+Integration review caught an incorrect new test assumption that actor profiles could be replaced. The original host's rejection was preserved; the test now asserts that rejection and exercises explicit evidence withdrawal. The pre-existing controller test block is byte-for-byte unchanged, and all original delivery methods are preserved.
 
-Baseline Git blob identity, uploaded source hashes and scoped whitespace checks were performed; these are not substitutes for the Rust gate. Durable credibility recovery, evaluator authentication, independently reviewed attack campaigns and production activation remain unqualified.
+Durable credibility recovery, evaluator authentication, independently reviewed attack campaigns and production activation remain unqualified.

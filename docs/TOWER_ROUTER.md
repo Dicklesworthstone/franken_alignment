@@ -171,20 +171,19 @@ decoys cannot replace native results, compare occupied/unoccupied-route refusals
 preserve admission and read allowances, retain routes after revocation/owner
 drop, and prohibit branch/foreign-tenant live mounts.
 
-The initial single-owner increment received independent source review and
-syntax/format checks. On 2026-11-15, local `cargo check` typechecked the router
-integration target and the publication example, and all twelve router tests
-executed successfully (12 passed, 0 failed). The installed dated toolchain was
-`nightly-2026-08-31`; Cranelift, single backend concurrency and unused-function
-code-generation hints kept the executable build within this workspace's
-resources. No repository compiler profile, admission gate or test assertion was
-relaxed. Commands, captured test output and limitations are recorded in
+The initial single-owner increment received independent review. On 2026-11-15,
+local `cargo check` typechecked the router integration target and the
+publication example, and all twelve router tests executed successfully (12
+passed, 0 failed). The installed dated toolchain was `nightly-2026-08-31`;
+Cranelift, single backend concurrency and unused-function code-generation hints
+kept the executable build within this workspace's resources. No repository
+compiler profile, admission gate or test assertion was relaxed. Commands,
+captured test output and limitations are recorded in
 `artifacts/execution/2026-11-15-router-stop-verification.log`.
 
 That execution covered `8a1abac` plus this multi-owner router increment. The
-subsequent native-precheck and service-composition commits on main were preserved;
-the execution workspace became unavailable before the combined final tree could be
-rerun. Existing dispatcher and deployment acceptance stays open.
+subsequent native-precheck and service-composition commits on main were preserved.
+Existing dispatcher and deployment acceptance stays open.
 
 The multi-owner increment adds six integration functions in
 `tests/tower_router/multiple.rs`: two original source-backed publications using

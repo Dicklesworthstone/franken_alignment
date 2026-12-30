@@ -75,7 +75,7 @@ all configured effect keys. A native Allow is not a permit, nor proof of an
 executed effect. Recovery never resumes a driver, reinstates old keys or refunds
 unknown external effects. No new journal tag, wire format or dependency is added.
 
-## Authored regression coverage
+## Tests
 
 Eight integration functions use the original history-sensitive actor fixture,
 fitted learned codec, exact probes, byte-BPE native-model fixture and real Unix

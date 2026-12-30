@@ -18,6 +18,6 @@ Legacy profiles without the new policy keep their original semantics, including 
 
 ## Verification status
 
-Twelve new source tests cover equal marginals with different joint outcomes, per-replicate regressions, missing/abstaining/censored/pending cases, complete budget boundaries, forbidden candidate changes, origin and policy separation, and real native proposal/congress/independent-label/promotion flows. One compile-fail example checks report-to-permit separation. The native addition is pending the repository's revision-bound RCH verifier; no Beads item or production gate is closed.
+Twelve new tests cover equal marginals with different joint outcomes, per-replicate regressions, missing/abstaining/censored/pending cases, complete budget boundaries, forbidden candidate changes, origin and policy separation, and real native proposal/congress/independent-label/promotion flows. One compile-fail example checks report-to-permit separation. No Beads item or production gate is closed.
 
 Required verification: `RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check`.

@@ -43,11 +43,10 @@ are not wall-clock bounds, throughput measurements or proof of containment.
 This extends the FA-072/FA-073 mediation/recovery work (plan 15.2/15.6/17.1,
 FI-A02/FI-A06); it does not claim deployment or production qualification.
 
-Eight actual-journal regression functions and two compile-fail examples are
-authored for bounded replay, exact binding, cancellation, old-role rejection,
-anchored forks and invalid suffixes, interruption, canonical replacement races,
-and all five native storage barriers. No bead is closed on authored tests
-alone.
+Eight actual-journal regression functions and two compile-fail examples cover
+bounded replay, exact binding, cancellation, old-role rejection, anchored forks
+and invalid suffixes, interruption, canonical replacement races, and all five
+native storage barriers.
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference action::consequence::delivery::persistent::observed::guarded::recovery::mediated

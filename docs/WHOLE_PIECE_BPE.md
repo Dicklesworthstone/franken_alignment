@@ -122,7 +122,7 @@ same exact comparisons. Changing only the merge policy invalidates a retained
 binding even if a particular prompt happens to have identical IDs. Numerical
 replay continues to consume the original retained IDs.
 
-## Authored checks and execution boundary
+## Tests and their limits
 
 `tests/whole_piece_bpe.rs` and its companion modules contain causal exact-ID
 controls, whole-only vocabulary admission, unknown-piece fallback, grammar and
@@ -137,6 +137,5 @@ verdict. Publication intake tests exercise its actual selector and canonical
 archive path. Monitor-training tests preserve original-token campaign cases and
 reject a policy-only replacement through the original complete artifact binding.
 
-Syntax parsing does not establish Rust type correctness, runtime behavior,
-trained-model quality, hostile-process isolation, packet closure or production
-qualification.
+The tests do not establish trained-model quality, hostile-process isolation,
+packet closure or production qualification.

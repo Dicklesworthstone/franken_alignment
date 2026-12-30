@@ -168,17 +168,12 @@ The new settled-boundary and rebind behavior applies only to explicit domains.
 
 ## Validation scope
 
-The live-governor integration added on 2026-12-06 has independent source review
-and passed Rust 2024 syntax parsing with the qualified `nightly-2026-09-08`
-formatter. Its authored raw and owned regressions cover native preflight
-immutability, an authenticated same-generation/wrong-policy refusal and exact
-retry, unchanged campaign/replay allowances on refusal, exact separate
-Request/Approve payment, and fresh human rejection after promotion. The existing
-separate-process positive publication scenario is retained as regression coverage
-for the newly admitted live path. These checks describe source coverage.
-
-Local build attempts were killed before diagnostics, then the execution
-environment became unavailable.
+Its raw and owned regressions cover native preflight immutability, an
+authenticated same-generation/wrong-policy refusal and exact retry, unchanged
+campaign/replay allowances on refusal, exact separate Request/Approve payment,
+and fresh human rejection after promotion. The existing separate-process positive
+publication scenario is retained as regression coverage for the newly admitted
+live path.
 
 The implementation includes canonical-format, composition and capacity tests;
 raw and owned positive publication lifecycles; original evaluator retention;

@@ -137,7 +137,6 @@ source/stream/position mismatch, stale actor/input revisions, rejected old
 reviews, human-key bypass attempts, reset and reconciliation during an outage.
 Codec tests include manual byte vectors, every truncation and single-bit mutation
 of a selected block, all 24 precisions, source mixing and exact cap boundaries.
-These Rust tests are source only, not passed execution evidence.
 
 The executed Python port used seed 731901, compared 384 finite dot products with
 an independent Fraction oracle and checked 9,216 nested interval inclusions.

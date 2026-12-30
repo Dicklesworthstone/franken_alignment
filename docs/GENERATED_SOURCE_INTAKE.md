@@ -51,12 +51,12 @@ publication checks remain mandatory.
 
 ## Validation scope
 
-Eight `generated_source_` regression functions are authored using public APIs,
-actual temporary source/journal files, synthetic weights and the original native
-numerical implementation. They cover the full reference two-key publication
-lifecycle, malformed fixed/JSON input, recorded retries/conflicts/poll/cancel,
-source loss and incomplete-observation repair, exact lease expiry, foreign
-owners, reentrant actor access, a real create-new staging conflict, and channel
+Eight `generated_source_` regression functions use public APIs, actual temporary
+source/journal files, synthetic weights and the original native numerical
+implementation. They cover the full reference two-key publication lifecycle,
+malformed fixed/JSON input, recorded retries/conflicts/poll/cancel, source loss
+and incomplete-observation repair, exact lease expiry, foreign owners, reentrant
+actor access, a real create-new staging conflict, and channel
 newline/write/flush boundaries. The staging test is one real filesystem failure;
 it is not an all-barrier or hardware power-loss campaign. The congress test uses
 explicit reference ballots, not independently authenticated helper inference.

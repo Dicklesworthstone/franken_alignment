@@ -84,8 +84,6 @@ Unix symlink refusal. Together with the core increment this is twenty-three new
 Rust test functions and one compile-fail example. Synthetic positive controls
 exercise accepted publication; negative cases retain the causal distinction.
 
-The required RCH command was attempted and failed with rch absent (exit 127).
-No Rust compilation, formatting, Clippy or test execution occurred. Python source
-hash/format-string checks are not Rust execution evidence. Original test bodies,
-model/sampler/monitor implementations, dependencies, journal formats, historical
-verification and Beads states remain unchanged. No production gate is closed.
+Original test bodies, model/sampler/monitor implementations, dependencies,
+journal formats, historical verification and Beads states remain unchanged. No
+production gate is closed.

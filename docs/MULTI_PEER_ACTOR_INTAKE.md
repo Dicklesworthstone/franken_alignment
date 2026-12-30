@@ -69,10 +69,10 @@ operator assumption. No grant, wire format, journal tag or dependency is added.
 
 ## Source and verification status
 
-Nine `pool_` Rust regressions are authored over actual Unix sockets, registered
-source files and original durable owners. Positive controls cover simultaneous
-intake, fair queue selection, tiny versus sufficient shared budgets, reconnect and
-exact retry. Negatives cover incomplete frames, blocked output, cross-session poll,
+Nine `pool_` Rust regressions use actual Unix sockets, registered source files and
+original durable owners. Positive controls cover simultaneous intake, fair queue
+selection, tiny versus sufficient shared budgets, reconnect and exact retry.
+Negatives cover incomplete frames, blocked output, cross-session poll,
 cancellation, foreign owners, zero/invalid budgets, constructor limits, revoked
 peers and a real staging-file collision that must stop later peers. These are
 same-process Unix sockets, not an isolated hostile-process deployment.
@@ -82,9 +82,6 @@ The tests run with:
 ```
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference pool_
 ```
-
-The Beads CLI is unavailable; no bead or execution gate is closed and no historical
-qualification is claimed for this addition.
 
 ## Generated text and observation-only servicing
 
@@ -128,12 +125,11 @@ afterward. The review uses an actual helper socket but does not execute helper
 inference; the publication control supplies explicit reference ballots. Synthetic
 weights and same-process sockets do not qualify a trained model or OS isolation.
 
-There are now FIFTEEN authored regression functions for these two source additions
-(nine initial pool tests, two observation tests, four generated-pool tests), plus
-the authored no-authority compile-fail example. No historical receipt is reused as
-qualification; no Beads state or production gate is closed. The existing
-single-peer publication CLI, runtime/dependency admission and deployment isolation
-are not changed here.
+There are now FIFTEEN regression functions for these two source additions (nine
+initial pool tests, two observation tests, four generated-pool tests), plus the
+no-authority compile-fail example. No Beads state or production gate is closed.
+The existing single-peer publication CLI, runtime/dependency admission and
+deployment isolation are not changed here.
 
 The 2026-10-25 continuation exposed this propagation gap with the original real
 staging-file collision test after repairing its rooted policy fixture. The

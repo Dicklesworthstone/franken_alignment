@@ -12,6 +12,6 @@ The same atomic canonical replacement and ambiguity rules apply as elsewhere in 
 
 Credential rotation and revocation remain available during a registered evidence-source interruption because they create no source evidence and grant no action authority.
 
-Regression source covers old-permit invalidation, exact and conflicting retries, stale generations, terminal revocation with credentialless endpoint sealing/refund, complete authority reopen, and five storage barriers for both rotation and revocation.
+Tests cover old-permit invalidation, exact and conflicting retries, stale generations, terminal revocation with credentialless endpoint sealing/refund, complete authority reopen, and five storage barriers for both rotation and revocation.
 
 This remains trusted operator configuration and ordinary process-memory secret handling, not a cryptographic credential vault. Journal authenticity and anti-rollback storage remain separate requirements. No Beads or production-gate status is promoted.

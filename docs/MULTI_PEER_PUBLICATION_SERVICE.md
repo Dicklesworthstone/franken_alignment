@@ -85,15 +85,16 @@ The private intake reports never become actor responses.
 
 ## Validation status and boundaries
 
-Seven `multi_peer_` example regressions are authored. They exercise option bounds,
-whole-profile/cross-role preflight, partial socket-setup cleanup, an incomplete
-first frame alongside a permitted second admission, two full publication workflows
-in reverse profile order with separate approvals, source/helper-free replay of
-both exact requests, shared stop-socket lifetime, and an actual independent stop
-while all actors and source evidence are absent. The two-publication test checks
-original executions, exact final bytes, charged units and zero remaining reserves.
-It uses the existing synthetic helper executable and explicit reviewer choices,
-not trained detector inference or an independent human-identity evaluation.
+Seven `multi_peer_` example regressions cover the service. They exercise option
+bounds, whole-profile/cross-role preflight, partial socket-setup cleanup, an
+incomplete first frame alongside a permitted second admission, two full
+publication workflows in reverse profile order with separate approvals,
+source/helper-free replay of both exact requests, shared stop-socket lifetime, and
+an actual independent stop while all actors and source evidence are absent. The
+two-publication test checks original executions, exact final bytes, charged units
+and zero remaining reserves. It uses the existing synthetic helper executable and
+explicit reviewer choices, not trained detector inference or an independent
+human-identity evaluation.
 
 An additional `scoped_pool_` regression verifies unread-new-peer backpressure,
 concurrent owner cancellation, and later admission of the SAME queued frame

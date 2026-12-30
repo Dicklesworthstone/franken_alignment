@@ -239,7 +239,7 @@ key, live decoder owner, effect permit, or authenticated training provenance.
 
 ## Verification scope
 
-Twelve new example tests are authored. The principal positive creates actual
+There are twelve new example tests. The principal positive creates actual
 codec files from an imported two-layer GQA checkpoint, passes those same files
 through the existing probe-training command, and loads its resulting monitor
 with the actual publication operator parser. An independent original sampled

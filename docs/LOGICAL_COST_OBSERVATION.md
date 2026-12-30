@@ -190,10 +190,6 @@ cargo +nightly-2026-09-08 check -p fa-reference \
   --test file_cost --test tower_cost --test tower_operator_capabilities
 ```
 
-The executable test build was killed by SIGKILL during library code generation,
-before any test ran. The host then became unavailable again before broader
-checks could be confirmed.
-
 ## Implementation references
 
 - [Native Cost capability](../crates/fa-reference/src/action/consequence/delivery/persistent/requests/actor/cost.rs)

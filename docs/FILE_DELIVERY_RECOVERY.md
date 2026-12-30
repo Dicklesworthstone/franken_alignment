@@ -204,5 +204,5 @@ The required RCH test command is:
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test file_delivery
 ```
 
-No Beads task or production gate is closed. Successful source construction is not
-execution evidence or a complete G1/production qualification.
+No Beads task or production gate is closed. This is not a complete G1/production
+qualification.

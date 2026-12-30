@@ -210,7 +210,7 @@ formatting, Clippy or the full test suite. That guard and the lockfile are
 unchanged. These are scoped compilation and runtime results, not release or full
 FA-118/FA-020 qualification.
 
-### Prompt-checkpoint extension: verification pending
+### Prompt-checkpoint extension
 
 The five functions in
 `examples/supervise_publication/workflow/actor_service/learned/tests/checkpoint_prepare/identity.rs`
@@ -227,14 +227,13 @@ unique observer custody. Historical completed reports, prompt progress, sampled
 work, checkpoint custody and absence of effect authority remain explicit
 assertions. The expiry refusal is paired with a successful current result.
 
-Independent source/type/fixture review is complete; formatting and whitespace
-checks are separate source checks. The earlier thirteen-, 49- and 25-function
-results above retain their original scope.
+The earlier thirteen-, 49- and 25-function results above retain their
+original scope.
 
 The joint-preparation extension additionally exercises the complete
 `identity(joint(recipe))` selection with publication and credential guards,
 actual prepared-to-published baseline continuation, and fresh identity after
 real containment/reset and joint qualification. Missing or changed current
 manifests refuse before further actor inference even when preparation matched
-and a later joint campaign qualified. These new regression sources also await
-required RCH execution; the nine earlier preparation functions are unchanged.
+and a later joint campaign qualified. The nine earlier preparation functions
+are unchanged.

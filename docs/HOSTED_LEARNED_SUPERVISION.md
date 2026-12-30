@@ -89,8 +89,8 @@ Together with the thirteen broker reset tests, twenty new regression functions
 cover the paired reset and its supervision consumers. No executed test count is
 implied by that source inventory.
 
-Source review and synthetic-model controls are not detector, process-isolation or
-deployment qualification. This adds in-process supervision; it does not journal a
-learned reset or recover a lost broker process. Cumulative text-stream reset and
+Synthetic-model controls are not detector, process-isolation or deployment
+qualification. This adds in-process supervision; it does not journal a learned
+reset or recover a lost broker process. Cumulative text-stream reset and
 independent attestation of restart grade/pre-incident checkpoint selection remain
 outside this path.

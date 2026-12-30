@@ -115,7 +115,7 @@ write authority. The source identity is not authentication; a complete policy
 snapshot is not a complete external-world observation. Socket budgets do not
 bound synchronous file, journal or historical numerical replay latency.
 
-## Authored regression coverage and execution status
+## Tests
 
 Nineteen new regression functions cover bootstrap binding, original leases,
 reader/recovery rollback and equal-version substitution, refused-version floors,

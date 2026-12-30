@@ -255,7 +255,6 @@ native review, original issuer/scope and weak custody, entered storage failure,
 and terminal Stop. Synthetic model weights are controlled test inputs, not
 evidence of policy quality or detector effectiveness.
 
-These tests are source coverage unless an exact execution result is recorded in
-`IMPLEMENTATION_STATUS.md`. They do not establish production governor identity,
-administrative independence beyond the configured role admissions, cryptographic approval,
-anti-rollback storage, scientific policy efficacy or the full repository gate.
+They do not establish production governor identity, administrative independence beyond the
+configured role admissions, cryptographic approval, anti-rollback storage, scientific
+policy efficacy or the full repository gate.

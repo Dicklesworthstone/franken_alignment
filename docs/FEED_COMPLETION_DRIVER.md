@@ -55,5 +55,5 @@ separate-transition semantics. The new completion path is not a remote transacti
 tests: complete three-acquisition publication, post-dispatch changes with unrelated
 controls, same-permit retry after feed loss, late loss/settlement, gap repair,
 conflicting staged history, final expiry/policy drift, and caught provider unwind.
-Existing callback-only completion and ordinary feed tests are unchanged.
-Source/whitespace checks are not runtime evidence; FA-061 and FA-062 remain open.
+Existing callback-only completion and ordinary feed tests are unchanged. FA-061 and
+FA-062 remain open.

@@ -82,13 +82,12 @@ restriction. A later larger selection cannot restore an omitted version. Neither
 restriction nor a handoff refunds dispatched/Unknown work or renews the grant.
 See [native topology narrowing](SCOPED_AUTHORITY_NARROWING.md#native-topology-services).
 
-The resident narrowing regression definitions exercise Message/Message/Finish
-through the same listener and original finite grant. An exact retry at later
-handoffs returns the cached original acknowledgment; neither a new action nor
-Finish replenishes query or mutation allowances. A paired negative case retains
-only the first exact target version and requires an explicit refusal of the
-successor, keeping the confirmed first Message and its original charge. These
-are source scenarios awaiting required RCH compilation and execution.
+The resident narrowing regression tests exercise Message/Message/Finish through
+the same listener and original finite grant. An exact retry at later handoffs
+returns the cached original acknowledgment; neither a new action nor Finish
+replenishes query or mutation allowances. A paired negative case retains only
+the first exact target version and requires an explicit refusal of the
+successor, keeping the confirmed first Message and its original charge.
 
 Only confirmation of the selected current request's own Executed receipt can
 satisfy the resident handoff. An unrelated settlement cannot advance it. A
@@ -144,9 +143,9 @@ ancestors, future absent paths and existing hard-link aliases. Conflicts refuse
 before numerical assets or live custody are opened. Direct typed callers receive
 the same custody checks before clocks or owner work.
 
-Regression definitions cover full Message/Message/Finish publication, retained
-operator and per-entry disclosure limits, correct and stale recovered epochs,
-human rejection, Stop, deadline expiry, late topology loss and future custody
+Tests cover full Message/Message/Finish publication, retained operator and
+per-entry disclosure limits, correct and stale recovered epochs, human
+rejection, Stop, deadline expiry, late topology loss and future custody
 conflicts.
 
 ## Independent policy governance
@@ -220,13 +219,13 @@ Fresh governor, evaluator and human roles do not renew numerical, source or
 effect spending. A recovered Finish confirms the original published prefix
 without sampling again.
 
-The new service regression definitions cover governed topology creation,
-promotion and recovery. Dedicated evaluator regressions cover both marginal
-and joint accounting, original-listener retention across promotion, labels for
-old and current policy cases, source withdrawal before publication and refusal
-of overlapping evaluator/governor credentials.
+The new service regression tests cover governed topology creation, promotion
+and recovery. Dedicated evaluator regressions cover both marginal and joint
+accounting, original-listener retention across promotion, labels for old and
+current policy cases, source withdrawal before publication and refusal of
+overlapping evaluator/governor credentials.
 
-Additional regression definitions recover an actually promoted prefix with a live
+Additional regression tests recover an actually promoted prefix with a live
 independent governor and marginal/joint evaluators, exercise complete
 policy/campaign/floor refusals followed by exact correction, and acknowledge Stop
 with future source files unavailable.
@@ -370,7 +369,7 @@ and before live startup. Fresh activation during creation or
 retain their separate supported composition and cannot be selected with this
 held-out activation route.
 
-Additional regression definitions cover actual joint/feed Message prefixes,
+Additional regression tests cover actual joint/feed Message prefixes,
 qualified Finish with independent governor inspection and fresh human approval
 or rejection, source loss after activation or after the human decision, exact
 contract recovery, insufficient/stale capsules and custody conflicts.

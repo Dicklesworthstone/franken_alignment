@@ -574,7 +574,7 @@ that handoff and authenticated reconnects; neither renews authority.
 
 The [complete cancellation contract](SCOPED_REQUEST_CANCELLATION.md) includes
 request examples, exact predecessors, numerical replay limits and response
-schemas. Its regression sources include a real plain/checked service sequence
+schemas. Its regression tests include a real plain/checked service sequence
 where the first Authorized request is cancelled and the second publishes with
 the original source budget and actor connection.
 
@@ -638,11 +638,10 @@ credibility, credential, topology and final publication checks remain mandatory.
 
 The original grant and exact retry cache survive reconnects and request handoff without
 replenishment. See the [complete narrowing contract](SCOPED_AUTHORITY_NARROWING.md) for
-request examples, response schemas, finite work and the active-driver boundary. Authored
-learned native/process/raw-predictive/owned-predictive command regressions cover withdrawn
-human offers and actual publication, while excluded requests and exact/short replay
-allowances provide causal controls. Original plain/checked service regressions remain in
-place.
+request examples, response schemas, finite work and the active-driver boundary. Learned
+native/process/raw-predictive/owned-predictive command regressions cover withdrawn human
+offers and actual publication, while excluded requests and exact/short replay allowances
+provide causal controls. Original plain/checked service regressions remain in place.
 
 ## Explicitly continue an ordinary held review
 
@@ -1066,13 +1065,12 @@ larger reported total is valid but does not enlarge this work allowance. The
 existing client checks elapsed time and finite byte/I/O work at checkpoints;
 synchronous OS connection and output calls are not preempted by those checks.
 
-Nine additional authored client regressions cover linked native captures across
-live owner changes, full-width/direct identities, explicit v1/v2 selection,
+Nine additional client regressions cover linked native captures across live
+owner changes, full-width/direct identities, explicit v1/v2 selection,
 scope/generation/key substitution, nullable pairs and row closure, duplicate
 keys with atomic rejected-page handling, no follow-up after a damaged reply,
 independent limits, the actual 128-request plus direct-attempt boundary and
-closed final-flag grammar. Independent source review and syntax/format checks
-remain separate from the required runtime and full repository gates.
+closed final-flag grammar.
 
 ## Fence original admission
 
@@ -1145,45 +1143,39 @@ cannot obtain these reads by adding fields to a request. Opening an existing
 recorded request can provide historical operator reads without reacquiring
 source, launching helpers or repeating approval.
 
-These are cooperative operations on the original acknowledged state. Native
-synchronous source, journal and replay work is not preempted by this endpoint.
-The feature does not supply the full prospective `fa` CLI, a complete live
-publication-eligibility conjunction, ranked planning, general mutation commands
-or deployment qualification. Recorded-state `why-held` exposes only the explicitly described
-acknowledged facts. The policy-replay
-operator addition has nine authored regressions covering closed optional profile
-selection, authenticated reports, exact retries after owner advancement,
-cumulative reconnect work, kernel-identity rejection, absent disclosure,
-separation from publication permission, foreign-owner refusal and owner loss,
-explicit response bounds, complete large policy literals and multi-case traces.
-They use the original file owner and real Unix sockets. The live-service
-client adds five further regressions carrying genuine native reports through
-the strict response validator and actual operator command: original Known,
-cached-retry and exhausted replies are preserved, while wrong verbs, damaged
-envelopes and a corrupted first reply cannot trigger the next campaign. Larger
-complete reports preserve all cases, literals and traces across exact retries;
-the distinct parser-work limits and unchanged structural bounds remain enforced.
-The page addition has three further authored service tests for closed opt-in
-page allowances, original grants across reconnects and cached header retries,
-and legacy-grant refusal without campaign spending. Five authored client tests
-exercise real authenticated 20-case page traversal, local/native exhaustion,
-damaged-page suppression, output failure and preconnection request selection.
-The public consumer has separate native-response coverage for stable captures,
-atomic rejection, exact enumeration and strict trace/Knowledge semantics.
-The live-service executable's runtime qualification and full canonical gate remain
-separate from targeted public-library policy-replay verification.
+These are cooperative operations on the original acknowledged state. Native synchronous
+source, journal and replay work is not preempted by this endpoint. The feature does not
+supply the full prospective `fa` CLI, a complete live publication-eligibility conjunction,
+ranked planning, general mutation commands or deployment qualification. Recorded-state
+`why-held` exposes only the explicitly described acknowledged facts. The policy-replay
+operator addition has nine regressions covering closed optional profile selection,
+authenticated reports, exact retries after owner advancement, cumulative reconnect work,
+kernel-identity rejection, absent disclosure, separation from publication permission,
+foreign-owner refusal and owner loss, explicit response bounds, complete large policy
+literals and multi-case traces. They use the original file owner and real Unix sockets. The
+live-service client adds five further regressions carrying genuine native reports through
+the strict response validator and actual operator command: original Known, cached-retry and
+exhausted replies are preserved, while wrong verbs, damaged envelopes and a corrupted first
+reply cannot trigger the next campaign. Larger complete reports preserve all cases, literals
+and traces across exact retries; the distinct parser-work limits and unchanged structural
+bounds remain enforced. The page addition has three further service tests for closed opt-in
+page allowances, original grants across reconnects and cached header retries, and
+legacy-grant refusal without campaign spending. Five client tests exercise real
+authenticated 20-case page traversal, local/native exhaustion, damaged-page suppression,
+output failure and preconnection request selection. The public consumer has separate
+native-response coverage for stable captures, atomic rejection, exact enumeration and strict
+trace/Knowledge semantics. The live-service executable's runtime qualification and full
+canonical gate remain separate from targeted public-library policy-replay verification.
 
 The receipt-reconciliation addition has four service/profile, three client and
 one learned-startup regression functions covering real original receipts,
 explicit action selection, exact retries, stale and unknown outcomes, restricted
-authority and rejection of altered responses before later work. These new tests
-received source review.
+authority and rejection of altered responses before later work.
 
-The numerical resolution profile adds two authored profile/service regressions
-and a real learned generation/congress/human/client regression spanning both an
-executed original receipt and a charged missing receipt. Exact/short budgets,
-reconnects, cached results and the driver's settled-state handling are covered.
-Independent source review is complete; new compilation and execution are pending.
+The numerical resolution profile adds two profile/service regressions and a real
+learned generation/congress/human/client regression spanning both an executed
+original receipt and a charged missing receipt. Exact/short budgets, reconnects,
+cached results and the driver's settled-state handling are covered.
 
 The admission-fence integration adds four profile/service, three client, one learned
 socket and four original cleanup regression functions. The [fence

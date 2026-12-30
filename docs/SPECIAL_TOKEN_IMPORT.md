@@ -2,8 +2,8 @@
 
 ## Status
 
-2026-09-22: authored source extension and eleven Rust regression tests (seven
-importer cases, four native-evaluator integration cases). The tests run with:
+2026-09-22: source extension and eleven Rust regression tests (seven importer
+cases, four native-evaluator integration cases). The tests run with:
 
 ```
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference hf_special
@@ -65,7 +65,7 @@ existing independent byte/depth/item/string caps. Native version-two archives
 retain exact spelling semantics; unnamed tokenizers keep byte-identical v1 output.
 See NAMED_CONTROL_TOKENIZATION.md for the encoding and recognition contract.
 
-## Authored tests and explicit nonclaims
+## Tests and explicit nonclaims
 
 Importer tests compare appended and in-vocabulary controls, permuted ordinary IDs,
 raw Unicode special names, overlapping names, byte spans, actual BPE boundaries,

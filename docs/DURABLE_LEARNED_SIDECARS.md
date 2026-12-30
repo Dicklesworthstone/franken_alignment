@@ -142,8 +142,8 @@ Existing learned enable/step/resume/intent
 subtags 0–3 keep their encodings and meaning. Older readers reject an unfamiliar
 sidecar event instead of silently dropping its provenance requirement.
 
-Regression sources pair actual original learned generation, coarse payload
-replay and two-key publication with independent recipe mismatch, copied input,
+Tests pair actual original learned generation, coarse payload replay and
+two-key publication with independent recipe mismatch, copied input,
 stale/foreign handles, altered comparison bytes and all five original storage
 barriers. These use synthetic model and probe parameters, not trained-detector
 evidence. No empirical or production safety claim follows.
@@ -154,8 +154,4 @@ They also cover an actual member alarm, missing deadlines without refinement,
 source/input loss, stale or foreign calls, cancellation, poll limits, manual
 fallback refusal and all five original commitment-write barriers. Separate
 finish regressions exercise original transcript reconstruction and acknowledged
-old-or-new refinement outcomes. These remain authored source scenarios.
-
-Source review and exact GitHub file verification do not substitute for execution. No
-Bead, roadmap packet, restart qualification or release gate is closed by this
-addition.
+old-or-new refinement outcomes.

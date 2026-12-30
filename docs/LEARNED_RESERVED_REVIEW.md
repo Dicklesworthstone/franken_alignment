@@ -169,22 +169,20 @@ In resident sequences the operation grant stays finite across releases and
 reconnects; the next release still waits for confirmed publication and original
 cleanup. Historical receipt replay cannot recreate retained native custody.
 
-The resident regression sources force an actual initial Hold, attempt every
-fixed ID belonging to later releases through the authenticated operator, then
-open a permitted fresh round. They require the exact later Message/Message/Finish
+The resident regression tests force an actual initial Hold, attempt every fixed
+ID belonging to later releases through the authenticated operator, then open a
+permitted fresh round. They require the exact later Message/Message/Finish
 sequence, original numerical work and independent human decisions; the
-owned-forecast variant retains all three original forecasts. A paired Stop
-case requires no publication and no later release after the fresh review.
+owned-forecast variant retains all three original forecasts. A paired Stop case
+requires no publication and no later release after the fresh review.
 
 ## Verification boundary
 
-Regression sources use real source-only learned Message/Finish generation,
-original native evaluators and the existing independent publication keys.
-They exercise successful continuation together with exhausted reservations,
-stale or withdrawn input, foreign custody, bad source, invalid windows and
-human rejection. Separate service regressions exercise the actual command,
+The tests use real source-only learned Message/Finish generation, original
+native evaluators and the existing independent publication keys. They exercise
+successful continuation together with exhausted reservations, stale or
+withdrawn input, foreign custody, bad source, invalid windows and human
+rejection. Separate service regressions exercise the actual command,
 independent approval and rejection, immutable preprovisioned helpers, zero and
 partial funding, repeated Hold, source loss, Stop and deadline expiry. Their
-fixture models test protocol behavior, not detector accuracy. Source inspection
-and syntax parsing are separate from required RCH compilation, runtime
-execution, Clippy and full qualification.
+fixture models test protocol behavior, not detector accuracy.

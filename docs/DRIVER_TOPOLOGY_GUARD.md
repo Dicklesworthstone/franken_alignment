@@ -74,7 +74,7 @@ containment improvement, runtime speedup or learned-detection result is claimed.
 The work serves FA-072/FA-073, plan 15.2/15.6 and 17.1, and FI-A02/FI-A06. It
 changes no journal encoding, reducer, cut checker, executor or dependency.
 
-## Initial regression set and pending verification
+## Initial regression set
 
 Seven new regression functions drive actual Unix socket congress, original
 actor requests, both original approval keys and the journal-as-publication sink.
@@ -150,8 +150,8 @@ claim: trusted paths must still be outside actor write authority. Concurrent
 filesystem changes after the final observation remain outside this reference
 contract. Controlled callback faults in tests are not learned detector evidence.
 
-Seven additional publication-order regressions are authored: topology loss during
-policy acquisition for either file; inner versus outer policy failure; all five native
+Seven additional publication-order regressions cover: topology loss during policy
+acquisition for either file; inner versus outer policy failure; all five native
 source-persistence barriers; unchanged topology-first pre-publication capture;
 resolved/expired source-free priority; and an actual bounded policy file whose exact
 inputs pass the original socket review and two-key publication. The controlled callback

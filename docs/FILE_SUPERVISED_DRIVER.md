@@ -106,9 +106,9 @@ Unknown work retain the original guarded publication or query-only reconciliatio
 path, without a resend or automatic refund. The guard applies only to a native
 decoder contract; ordinary and learned driver lifecycles remain separate.
 
-Six driver reset regression definitions and three real-child scenarios cover
-those boundaries, including successful fresh publication after replay, rejection
-of old keys and preservation of unresolved charges.
+Six driver reset regression tests and three real-child scenarios cover those
+boundaries, including successful fresh publication after replay, rejection of
+old keys and preservation of unresolved charges.
 
 ## Reference and verification boundary
 

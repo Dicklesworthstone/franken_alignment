@@ -258,7 +258,4 @@ IDs, Unicode boundaries, empty input, literal controls, cursor partitioning,
 archive binding, malformed templates, and finite bounds. Caller regressions
 exercise worker configuration, monitor training and publication/recovery.
 
-All eighteen changed Rust sources passed nonmutating syntax parsing with rustfmt
-from the qualified nightly-2026-09-08 toolchain, with unchanged source bytes.
-Compilation, Clippy, runtime tests, packet closure and production qualification
-remain open.
+Packet closure and production qualification remain open.

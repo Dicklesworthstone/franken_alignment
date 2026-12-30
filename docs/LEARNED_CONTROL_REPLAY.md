@@ -1,10 +1,10 @@
 # Reusing learned history during ordinary control transactions
 
-Source implementation, not execution-qualified. This extends the existing
-acknowledged replay continuation under plan sections 6.3–6.5, 10.6 and 18.3.
-The consumer is the original FileOversight transaction path used by clock
-observations, actor intake, policy-source refresh, helper commit/reveal, human
-approval, dispatch, checked publication and reconciliation.
+This extends the existing acknowledged replay continuation under plan sections
+6.3–6.5, 10.6 and 18.3. The consumer is the original FileOversight transaction
+path used by clock observations, actor intake, policy-source refresh, helper
+commit/reveal, human approval, dispatch, checked publication and
+reconciliation.
 
 ## Existing cache, original reducer, original commit boundary
 

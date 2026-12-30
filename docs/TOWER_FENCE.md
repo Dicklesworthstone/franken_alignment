@@ -245,10 +245,10 @@ original response meanings.
 
 ## Regression scope and qualification
 
-The native regression sources cover reviewing and two-key-authorized work,
-actual dispatched and executed effects, independent endpoint drain, original
-retry results, every predecessor coordinate, foreign owners, grant revocation,
-owner loss, reopening, full ordinary capacity, unavailable source evidence and
+The native regression tests cover reviewing and two-key-authorized work, actual
+dispatched and executed effects, independent endpoint drain, original retry
+results, every predecessor coordinate, foreign owners, grant revocation, owner
+loss, reopening, full ordinary capacity, unavailable source evidence and
 storage failure. Learned warm/cold histories and a raw action predictor require
 their original independent numerical allowance and preserve their spent work.
 
@@ -257,18 +257,10 @@ JSON requests, preserve unknown charges, reject authority and registration
 mismatches, prevent actor intake through a control mount and reject response
 relabeling. Fixed wire vectors retain full-width identities and strict syntax.
 
-Live regression sources additionally cover the explicit closed profile,
-authenticated original liabilities and retries, strict client response
-correlation, rejected acknowledgments, actual learned generation/review with
-separate numerical allowance, and memoized cleanup after terminal/error ingress, successful drain,
-and failed or unwinding cleanup. These additions comprise twelve regression
-functions on top of the twenty-one native/Tower/codec functions and three
-compile-fail examples introduced with the core route.
-
-The new source received independent source review. Before these changes, two
-qualified-nightly baseline library checks were terminated by SIGKILL without
-compiler diagnostics. Consequently these new sources have **not** passed
-compilation, Rustfmt, Clippy, runtime tests or the remote canonical gate in
-this session. The source-snapshot inventory records exact authored bytes, not
-an execution claim. No production activation, dispatcher-bead closure or full
-FA-120 completion is claimed.
+Live regression tests additionally cover the explicit closed profile, authenticated original
+liabilities and retries, strict client response correlation, rejected acknowledgments, actual
+learned generation/review with separate numerical allowance, and memoized cleanup after
+terminal/error ingress, successful drain, and failed or unwinding cleanup. These additions
+comprise twelve regression functions on top of the twenty-one native/Tower/codec functions and
+three compile-fail examples introduced with the core route. No production activation,
+dispatcher-bead closure or full FA-120 completion is claimed.

@@ -54,8 +54,8 @@ error probabilities.
 
 2026-09-21: add the immutable native guard, original-reducer joint comparison,
 activation-history reports, and central rejection of an alternate weight setter.
-Ten authored Rust integration tests pair the complementary-helper regression
-with permitted original review/authorization/dispatch, capped influence, retained
+Ten Rust integration tests pair the complementary-helper regression with
+permitted original review/authorization/dispatch, capped influence, retained
 unknown charges, historical retry, late or missing evidence, duplicate roots,
 per-stratum limits, false-stop regressions and complete work-budget admission.
 Existing authority and credibility test bodies remain unchanged.
@@ -94,17 +94,17 @@ receipt-only settlement remain unchanged, including failed-loss recording rules.
 The new fixed-size credibility subtag is 6. Subtags 0 through 5 retain their
 original encodings. This increment also restores module, bootstrap and codec
 connections to the PREVIOUSLY implemented owned-round joint gate that the later
-integration commit had disconnected. Its existing source tests and guarded
+integration commit had disconnected. Its existing tests and guarded
 creation/recovery implementation are retained, not replaced by the held-out gate.
 
-Eight further tests are authored: five actual filesystem/two-key integration
-cases and three wire/storage-barrier cases. They pair rejected joint promotion
-with working publication, preserve reports and unknown charges through reopening,
+There are eight further tests: five actual filesystem/two-key integration cases
+and three wire/storage-barrier cases. They pair rejected joint promotion with
+working publication, preserve reports and unknown charges through reopening,
 require new qualification and both new keys, preserve newer approvals through
 historical retries, check exact pins before staging cleanup, and retain final
 policy revalidation. Codec vectors include all truncations and invalid fields;
-creation and recovery exercise all five existing injected storage barriers.
-The original joint-evaluation tests are reconnected, not counted as new tests.
+creation and recovery exercise all five existing injected storage barriers. The
+original joint-evaluation tests are reconnected, not counted as new tests.
 
 No bead, production activation, calibrated error-rate or authenticated
 evaluator claim was made. Supervisor selection was outside that increment.

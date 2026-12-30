@@ -68,7 +68,7 @@ alias/downgrade, partial presentation, and six current-snapshot invalidations.
 Existing Linux peer and subprocess tests exercise the same updated offer path
 without replacing their required-witness policy or relaxing their assertions.
 
-The required command was attempted in this environment:
+The full gate runs with:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check

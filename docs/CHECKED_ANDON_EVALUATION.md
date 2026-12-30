@@ -1,7 +1,7 @@
 # Checked publication and native evaluation continuity
 
-Plan §9.9 and §16–18; scoped continuation of credibility-ledger-dc0.4.
-This is source implementation, not execution qualification or bead closure.
+Plan §9.9 and §16–18; scoped continuation of credibility-ledger-dc0.4. This
+is a reference implementation and closes no bead.
 
 ## Bootstrap without an inferred reserve
 

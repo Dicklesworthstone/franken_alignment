@@ -87,5 +87,5 @@ Seven additional operator regression functions cover actual flag routing,
 selective drain at the visit ceiling, strict options and custody-value slots,
 unknown IDs before staged-file cleanup, missing unselected receipts, failed/slow
 clocks, active-drain and combined controls, and retained independent custody
-across lost stdout. Together with the native increment, fifteen regression
-functions are authored; none is claimed executed in this editing environment.
+across lost stdout. Together with the native increment, there are fifteen
+regression functions.

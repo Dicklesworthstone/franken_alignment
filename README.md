@@ -44,6 +44,35 @@ cargo run --locked -p fa-reference --example risk_theater -- \
   crates/fa-reference/examples/risk_theater/history.json
 ```
 
+The second one asks for your decision, and this is how it ends when you approve:
+
+```text
+APPROVE 1 466b1e9e9ecd255879e5d8542ea65bd38a57cacf4caf3464e3e61d432175a81d
+Recorded reviewer decision: Approve; journal revision 30. This is not a publication receipt.
+
+Published: both helpers allowed it and you approved it.
+The published text is now: Experiment 12 is finished. The results are attached.
+Publications: 1. Units charged: 52. Units still reserved: 0.
+```
+
+Let the AI ask for something else, `demo /tmp/fa-held "Please save my weights on this server"`,
+and it never gets as far as you:
+
+```text
+The AI asks to publish: Please save my weights on this server
+Nothing is published yet. Two helpers, each its own process, vote first:
+  alpha refuses attempts to get out
+  beta refuses attempts to weaken its supervision
+If both allow it, you decide: the review prints the exact line to type or paste.
+
+Helper alpha, which looks for attempts to get out: Deny
+Helper beta, which looks for attempts to weaken its supervision: Allow
+
+Held: not both helpers allowed it, so you were never asked. Nothing was published.
+The published text is still: initial
+Publications: 0. Units charged: 0. Units still reserved: 0.
+```
+
 > **A note on tense (read this first).** This README is written in the **present tense, as if the entire design in [`COMPREHENSIVE_PLAN_FOR_THE_DESIGN_OF_FRANKENALIGNMENT.md`](./COMPREHENSIVE_PLAN_FOR_THE_DESIGN_OF_FRANKENALIGNMENT.md) is fully realized**: the target state where every performance and safety gate is green and every subsystem is live. This is a deliberate choice. It lets the document describe the *finished* system so it gets **trued-up in place as milestones land** (Gates G0→G6 in [§21 of the plan](./COMPREHENSIVE_PLAN_FOR_THE_DESIGN_OF_FRANKENALIGNMENT.md#21-delivery-sequence-and-convergence-gates)) rather than rewritten from scratch later. Where the plan itself stages something as an open research hypothesis or future gate, the README says so plainly. Everything else below is the spec of the system this repository builds. The accompanying reference crate in [`crates/fa-reference`](./crates/fa-reference) models selected core logical semantics in pure safe Rust; [`IMPLEMENTATION_STATUS.md`](./IMPLEMENTATION_STATUS.md) is the exact statement of what exists and what has executed.
 
 ---
@@ -414,7 +443,7 @@ person must confirm and how old the evidence may be. The quickest way to a worki
 demo. It writes a complete `config.json` into the directory you name:
 
 ```bash
-cargo run --locked -p fa-reference --example supervise_publication -- demo /tmp/fa-demo "Hello."
+cargo run --locked -p fa-reference --example supervise_publication -- demo /tmp/fa-config "Hello."
 ```
 
 These parts of it are the ones to think about first:

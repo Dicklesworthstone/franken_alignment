@@ -118,8 +118,8 @@ RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --example p
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check
 ```
 
-Seven authored tests cover sealed binary observations/full-width counters, complete
-native updates and quiet heartbeats, exact retries and lost stdout, read-only
-inspection under a held writer lock with pending bytes, profile/floor mismatch,
-malformed input before cleanup, missing-store refusal and bounded non-symlink reads.
-No production qualification follows from these authored tests.
+Seven tests cover sealed binary observations/full-width counters, complete native
+updates and quiet heartbeats, exact retries and lost stdout, read-only inspection
+under a held writer lock with pending bytes, profile/floor mismatch, malformed input
+before cleanup, missing-store refusal and bounded non-symlink reads. No production
+qualification follows from these tests.

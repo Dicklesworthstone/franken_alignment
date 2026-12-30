@@ -197,8 +197,8 @@ round-robin work, exact event budgets, closed profile selection, output limits
 and every pre-output deadline checkpoint. Existing loaded mixed-fleet and
 raw/owned forecast tests also exercise comparisons without live assets, recipe
 substitution failure, and a real pending forecast with zero differing attempts.
-These are source regressions until execution is recorded for their revision;
-they do not establish detector calibration or fleet inventory authenticity.
+These tests do not establish detector calibration or fleet inventory
+authenticity.
 
 ## Verification status
 
@@ -209,10 +209,6 @@ deadline and output-boundary regressions. The scoped command harness preserves
 the original ordinary modules and excludes learned command arms. The complete
 supervisor production source also passed metadata type-checking.
 
-The private native replay regressions and loaded numerical fleet extensions
-remain authored tests beyond this execution selection. Compilation of the loaded
-numerical command tests was killed by the shared execution environment before
-runtime. Full workspace/source admission, RCH qualification, Clippy and deployment
-gates remain open. No bead or full FA-136 acceptance condition is closed. Fixture
-ballots and exact history checks do not establish detector calibration or
-inventory authenticity.
+Deployment gates remain open. No bead or full FA-136 acceptance condition is
+closed. Fixture ballots and exact history checks do not establish detector
+calibration or inventory authenticity.

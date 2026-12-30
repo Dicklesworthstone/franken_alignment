@@ -62,11 +62,11 @@ cancellation, an external effect journal or a sandbox. Operator-controlled file
 paths must remain stable; metadata/open races and source authenticity remain
 outside this example's regular-file checks.
 
-The five original example tests remain intact: complete greedy continuation,
-no token/logit emission on hold, full-run preflight with no work/output on refusal,
+The five original example tests remain intact: complete greedy continuation, no
+token/logit emission on hold, full-run preflight with no work/output on refusal,
 termination after a BrokenPipe and the original-ID request boundary. Four new
 example tests cover sampler-equivalent output without RNG disclosure, a generated
 sample held after a quiet prefix, sampled full-run admission, and a BrokenPipe
-after a committed draw with no automatic reroll. Their presence is test source,
-not a passing run. Synthetic weights and the broad quiet threshold are controls
-only; the example does not supply a trained or calibrated monitor.
+after a committed draw with no automatic reroll. Synthetic weights and the broad
+quiet threshold are controls only; the example does not supply a trained or
+calibrated monitor.

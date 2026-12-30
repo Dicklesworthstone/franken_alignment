@@ -164,9 +164,8 @@ bash: rch: command not found
 exit: 127
 ```
 
-No Beads packet, foundational admission or production gate is closed; this is an
-implementation-status increment, not execution qualification. Existing human,
-journal, endpoint and actor/helper tests and reducers are unchanged. Plaintext
-trusted storage, cooperative locking, host clock correctness, lack of independent
-anti-rollback protection and operator responsibility for actual human
+No Beads packet, foundational admission or production gate is closed. Existing
+human, journal, endpoint and actor/helper tests and reducers are unchanged.
+Plaintext trusted storage, cooperative locking, host clock correctness, lack of
+independent anti-rollback protection and operator responsibility for actual human
 authentication remain unchanged.

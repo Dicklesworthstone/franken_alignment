@@ -75,8 +75,7 @@ Seven wire/port/channel scenarios plus one four-stage subprocess scenario and it
 subprocess entry point accompany the nine durable-request core scenarios:
 seventeen scenarios, eighteen Rust test functions and one compile-fail example.
 Original tests and bootstrap/event bytes (other than the new request tag) are
-preserved. No bead or production gate is closed, and no historical execution
-evidence is promoted.
+preserved. No bead or production gate is closed.
 
 This is the existing narrow operator-controlled Unix file-publication profile.
 Reference ballots are trusted observations, not authenticated helper processes.

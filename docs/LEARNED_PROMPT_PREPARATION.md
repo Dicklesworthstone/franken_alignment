@@ -312,14 +312,12 @@ with no new crash-surviving work escrow or
 durable partial-token resume claim. The finite fixtures establish enforcement,
 not passport provenance, authenticated manifests or empirical detector quality.
 
-Regression sources in
+Regression tests in
 `examples/supervise_publication/workflow/actor_service/learned/tests/checkpoint_prepare.rs`
-exercise real prompt preparation, exact campaign guards, zero-event capture
-recovery, later native and human publication, closed admission, wrong boundaries,
-missing source evidence, and post-acknowledgment export/report failures. The
-predictive stream-reset tests use this same production command before narrowing
-and original reset. These additions require the repository's RCH verification
-gate; this implementation session did not execute Rust compilation or tests.
+exercise real prompt preparation, exact campaign guards, zero-event capture recovery, later
+native and human publication, closed admission, wrong boundaries, missing source evidence,
+and post-acknowledgment export/report failures. The predictive stream-reset tests use this
+same production command before narrowing and original reset.
 
 The six additional functions in `checkpoint_prepare/guarded.rs` pair actual
 prepared-to-published continuation with human rejection, absent/mismatched live
@@ -342,25 +340,17 @@ A separate correction preserves the recovery clock boundary: live identity
 status is unavailable until current time is observed, then the previous match
 is missing while its historical report remains available.
 
-Independent source/type/fixture review is complete. Qualified formatter and
-whitespace checks are recorded separately from execution. Earlier identity
-execution records do not qualify this new preparation integration.
-
-Seven further regression functions in `checkpoint_prepare/guarded/joint.rs`
-and `mediated_predictive_stream_reset/joint.rs` cover the joint extension. Actual
-operator commands prepare the guarded baseline and continue it through native
-and authenticated human Approve/Reject paths. Another fixture uses the actual
+Seven further regression functions in `checkpoint_prepare/guarded/joint.rs` and
+`mediated_predictive_stream_reset/joint.rs` cover the joint extension. Actual
+operator commands prepare the guarded baseline and continue it through native and
+authenticated human Approve/Reject paths. Another fixture uses the actual
 preparation, narrowing and reset commands, then drives one original recovered
 owner through bad/good joint qualification, fresh source and identity checks,
-owned prediction, native review and publication. That qualification segment is
-a direct lifecycle integration test, not a full requalification argv/peer test.
-The refusal cases preserve the original journal, numerical work and custody on
-joint regression or insufficient case/member limits, and separately exercise
-every policy field,
-missing current evidence and the sequence-zero activation boundary. These are
-regression sources awaiting required RCH compilation and execution; no earlier
-result qualifies this extension. Independent source review, qualified-nightly
-syntax parsing, new-module formatting and whitespace checks are complete.
+owned prediction, native review and publication. That qualification segment is a
+direct lifecycle integration test, not a full requalification argv/peer test. The
+refusal cases preserve the original journal, numerical work and custody on joint
+regression or insufficient case/member limits, and separately exercise every
+policy field, missing current evidence and the sequence-zero activation boundary.
 
 ### Ordinary-stream preparation extension (2026-11-21)
 

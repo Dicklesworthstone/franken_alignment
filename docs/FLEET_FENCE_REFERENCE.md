@@ -12,9 +12,8 @@ Distinct domains retain their independent funding.
 
 This is std-only, in-memory reference progress toward FA-120 and plan 8.11, 15.3
 and 15.4, grounded in FI-A02. It does not close the production packet or its
-FA-034/FA-041 prerequisites. Sixteen public integration tests are supplied in
-`tests/fleet_fences.rs` and `tests/fleet_oversight.rs`; they are source, not
-passing execution evidence. Beads remain open.
+FA-034/FA-041 prerequisites. Sixteen public integration tests are in
+`tests/fleet_fences.rs` and `tests/fleet_oversight.rs`. Beads remain open.
 
 ## Ordered issue, local enforcement, acknowledgment
 

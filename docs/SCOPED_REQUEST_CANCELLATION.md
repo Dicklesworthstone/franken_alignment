@@ -143,13 +143,12 @@ read live evidence, topology or inventory, start another generation, or acquire
 a publication key. Final history/source retention includes the acknowledged
 cancellation while preserving the original source expenditure.
 
-The live native workflow observes Cancelled during a held human review before
-applying a queued decision. A native resident sequence still requires its
-selected current request's Confirmed Executed receipt for handoff; cancellation
-does not authorize the next release. Receipt-only historical recovery remains
-observation-only. See the [native service contract](NATIVE_GENERATED_TOPOLOGY.md#cancel-pending-work-or-retain-an-unresolved-liability)
-for composition and the current pending qualification status in
-`IMPLEMENTATION_STATUS.md`.
+The live native workflow observes Cancelled during a held human review before applying a queued
+decision. A native resident sequence still requires its selected current request's Confirmed
+Executed receipt for handoff; cancellation does not authorize the next release. Receipt-only
+historical recovery remains observation-only. See the [native service
+contract](NATIVE_GENERATED_TOPOLOGY.md#cancel-pending-work-or-retain-an-unresolved-liability) for
+composition and the current qualification status in `IMPLEMENTATION_STATUS.md`.
 
 ### Explicit request and response
 

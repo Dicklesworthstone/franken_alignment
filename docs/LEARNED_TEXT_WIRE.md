@@ -36,9 +36,9 @@ and pauses generation; historical cancellation is observable without resuming
 that generation. Cancellation or transport EOF does not prove an unknown effect
 unexecuted, and a prior message key cannot become a stream-finish key.
 
-Authored regressions cover independent golden bytes, full-width identifiers,
-every descriptor truncation, suffixes, profile/key conflicts, actual generated
-content and charges, early finish, one-use observations, channel fragmentation,
+Tests cover independent golden bytes, full-width identifiers, every descriptor
+truncation, suffixes, profile/key conflicts, actual generated content and
+charges, early finish, one-use observations, channel fragmentation,
 consumed-prefix accounting, write/flush backpressure, fenced recovery and all
 five journal replacement fault barriers. They use the existing synthetic native
 model fixture; this is not a trained-detector effectiveness claim.

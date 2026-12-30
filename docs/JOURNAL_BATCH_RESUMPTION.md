@@ -72,12 +72,12 @@ multi-record disk atomicity is claimed.
 
 The implementation is isolated in the existing batch-recovery module. Existing
 inspection, single-record, grouped commit, replay and reserve bodies are unchanged.
-Eight authored original-file regression functions cover every complete prefix,
-a genesis batch, whole-group (not just remaining-group) limits, late invalid
-events, changed anchors/order/effects, uncertain write/sync and unwinding,
-every byte cut of an interrupted continuation, exact reserved capacity, and
-same-length corruption. Successful continuations are compared to the original
-single-record encoder and reducer; injected I/O failures are not power-cut tests.
+Eight original-file regression functions cover every complete prefix, a genesis
+batch, whole-group (not just remaining-group) limits, late invalid events, changed
+anchors/order/effects, uncertain write/sync and unwinding, every byte cut of an
+interrupted continuation, exact reserved capacity, and same-length corruption.
+Successful continuations are compared to the original single-record encoder and
+reducer; injected I/O failures are not power-cut tests.
 
 No packet or bead is closed, and no old execution receipt qualifies this
 source. The tests run with:
@@ -162,7 +162,7 @@ the SAME original writer: EINTR and short writes, errors after actual writes,
 synchronization failures and unwinds, one sync for a new suffix, and no sync for
 an already acknowledged group. One compile-fail example checks one-use handoff.
 Together with the eight synchronous and four previously prepared public tests,
-22 new regression functions are authored across these two source increments.
+22 regression functions are new across these two source increments.
 
 No performance or deployment qualification is claimed. Existing tests and
 the independent single-record encoder are unchanged.

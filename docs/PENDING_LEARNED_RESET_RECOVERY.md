@@ -84,7 +84,7 @@ previous Fence or Stop, changed predecessor, partial replay or missing intent
 refuses without exposing a role. Predictors remain outside the supported stream
 reset scope, and legacy `finish_pending_reset` still refuses stream operations.
 See [learned stream containment](LEARNED_STREAM_CONTAINMENT.md) for the complete
-API, numerical/accounting constraints and authored recovery coverage.
+API, numerical/accounting constraints and recovery coverage.
 
 Logical reset accounting describes the single journaled operation. Replaying
 history and repeating an unacknowledged recovery can do physical work again.
@@ -96,14 +96,14 @@ profiles still require their separately matched role-aware recovery paths.
 
 ## Verification status
 
-Nine regression functions and one compile-fail example are authored. They use
+Nine regression functions and one compile-fail example cover this path. They use
 original numerical/reset/review operations and real local journals. Coverage
 includes original-path parity and sampled continuation, fresh two-key publication,
 complete command matching, preserved ordinary-fence/stop barriers, actual audit
 refusal, all five original storage-failure seams, ambiguous-success retries,
 unknown/executed liabilities, exact versus one-less event capacity, incomplete
-replay, changed canonical bytes, and a corrupt completed-reset witness.
-The original checkpoint and reset test bodies are unchanged.
+replay, changed canonical bytes, and a corrupt completed-reset witness. The
+original checkpoint and reset test bodies are unchanged.
 
 No Bead, release gate, restart grade, or empirical detector claim is closed.
 

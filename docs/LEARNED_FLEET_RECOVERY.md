@@ -122,10 +122,6 @@ reachable control, selected recovery and passive quarantine. The complete
 `mediated_learned_receipts` target now has 34 functions. Existing fixtures,
 assertions and registrations remain intact; its parent adds only the new module.
 
-The 22 changed native Rust files pass syntax parsing with the available
-nightly-2026-08-31 rustfmt, and only the five new files were formatted. Independent
-source reviews found no substantive blocker.
-
 The tests run with:
 
 ```sh
@@ -318,7 +314,3 @@ through admission/passive/drain/passive, a source cut later than registration,
 unchanged actual source expenditure, independently counted five-file topology
 intake, nested authority aliases, missing members with selected retry, and
 closed paired v2 custody with positive controls.
-
-All 41 owned native/operator Rust files pass syntax parsing after integration
-with concurrent main work. Independent production and fixture reviews found
-no substantive blocker.

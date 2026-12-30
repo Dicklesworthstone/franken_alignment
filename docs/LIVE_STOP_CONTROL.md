@@ -146,5 +146,5 @@ command's existing distinction between `acknowledged` and `drained` remains
 material. Late deadlines, lost replies and independent output failures preserve
 the native history; selected history/source archives are attempted independently.
 See [authenticated recovery Stop](LEARNED_RECOVERY_STOP_PEER.md) for replay,
-source custody, exact retry and the pending execution gate. Earlier CLI recipe
-and credential preparation still precede socket creation.
+source custody, exact retry. Earlier CLI recipe and credential preparation still
+precede socket creation.

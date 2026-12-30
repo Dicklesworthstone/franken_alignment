@@ -72,18 +72,17 @@ peak resident memory. There is no persistence or new runtime in this adapter.
 
 ## Verification status
 
-Fifteen integration tests and two compile-fail examples are authored. Positive paths
-use the existing history-sensitive decoder, learned codec and exact probes.
-They exercise two-member computed abstention/refinement into two-key publication,
-an actual activation alarm, quiet siblings, exact schedule reservation, preflight
-refusals, source changes, stale/foreign calls, cancellation, expired workers,
-poll exhaustion, insufficient refined-input capacity and finite round horizons.
-Five added tests cover unequal member rosters, one-probe progress, deadline expiry
-after partial work, cancellation during a refined round, source loss between
-probes, and cancellation after judgment before commitment. Existing synchronous
-setups are adapted to multiple polls; the original refinement-to-publication
-control and numerical/authority algorithms are preserved.
+There are fifteen integration tests and two compile-fail examples. Positive paths
+use the existing history-sensitive decoder, learned codec and exact probes. They
+exercise two-member computed abstention/refinement into two-key publication, an
+actual activation alarm, quiet siblings, exact schedule reservation, preflight
+refusals, source changes, stale/foreign calls, cancellation, expired workers, poll
+exhaustion, insufficient refined-input capacity and finite round horizons. Five
+added tests cover unequal member rosters, one-probe progress, deadline expiry after
+partial work, cancellation during a refined round, source loss between probes, and
+cancellation after judgment before commitment. Existing synchronous setups are
+adapted to multiple polls; the original refinement-to-publication control and
+numerical/authority algorithms are preserved.
 
-Source checks and GitHub commits do not establish runtime correctness, detector
-quality or production readiness. No Bead, roadmap qualification or release gate
-is closed.
+They do not establish detector quality or production readiness. No Bead,
+roadmap qualification or release gate is closed.

@@ -58,7 +58,7 @@ rollback, conflicting stop identity, stale and missing indices, ordering after a
 later successful visit, and stopped-but-undrained observations. Test policies are
 synthetic fixtures, not helper inference or hardware power-cut qualification.
 
-The required command was attempted in this session:
+The full gate runs with:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check

@@ -43,12 +43,10 @@ changed. The new ceiling is session-only, is reset by the original completion or
 next admission, and is absent after reopening. Complete roster/clock/visit checks,
 original result rendering and all existing tests remain unchanged.
 
-Five authored regression functions cover exact and one-byte-short completion,
-fixed-overhead refusal before a missing domain, custody-conflict precedence,
-a mixed two-member fleet with successful larger-budget controls, cancellation
-and dropped reads, no-write refresh at exact capacity, independently anchored
+Five regression functions cover exact and one-byte-short completion,
+fixed-overhead refusal before a missing domain, custody-conflict precedence, a
+mixed two-member fleet with successful larger-budget controls, cancellation and
+dropped reads, no-write refresh at exact capacity, independently anchored
 successors, and all five acknowledgment write barriers. The fixtures execute
-original stop operations, not caller-asserted receipts. Source-only validation
-is not Rust execution: targeted tests and the unchanged xtask gate remain required
-through RCH against the exact published revision. FA-014 remains open; filesystem
-isolation and independent history custody remain assumptions.
+original stop operations, not caller-asserted receipts. FA-014 remains open;
+filesystem isolation and independent history custody remain assumptions.

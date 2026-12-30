@@ -95,24 +95,18 @@ This does not provide a new runtime, process launcher or remote source importer.
 
 ## Verification status
 
-Twenty-nine integration tests and five compile-fail examples are authored. The first
-twelve cover actual coarse abstention, refinement, alarm and quiet paths,
+Twenty-nine integration tests and five compile-fail examples cover the helpers. The
+first twelve cover actual coarse abstention, refinement, alarm and quiet paths,
 two-key publication, stale sources, exact and insufficient budgets, roster
 completeness, request binding and one-shot behavior. Ten transport tests cover
 fragmentation, Interrupted/WouldBlock, original frames, reveal ordering,
-cancellation, invalid requests, partial-write panic and real Unix-socket paths.
-The fragmentation control asserts zero-score admission and one-probe drive
-boundaries. Additional cancellation controls stop after a disclosed probe and
-after judgment but before commitment output, retaining work and missing votes.
-Seven cooperative tests add exact synchronous/stepped parity after disclosure,
-one-probe progress, the complete-roster barrier after an early alarm, stale
-revisions, cancellation before input and between probes, retained completed
-reports and exact submitted-byte binding. Missing helpers continue to hold
-original authorization. Socket controls run in one process and do not establish
-process isolation.
-Existing receiver, numerical, wire, congress and authority algorithms are unchanged.
-
-The required targeted and full RCH commands were attempted again on September
-27, 2026.
-
-The cooperative additions have source review only.
+cancellation, invalid requests, partial-write panic and real Unix-socket paths. The
+fragmentation control asserts zero-score admission and one-probe drive boundaries.
+Additional cancellation controls stop after a disclosed probe and after judgment but
+before commitment output, retaining work and missing votes. Seven cooperative tests
+add exact synchronous/stepped parity after disclosure, one-probe progress, the
+complete-roster barrier after an early alarm, stale revisions, cancellation before
+input and between probes, retained completed reports and exact submitted-byte
+binding. Missing helpers continue to hold original authorization. Socket controls
+run in one process and do not establish process isolation. Existing receiver,
+numerical, wire, congress and authority algorithms are unchanged.

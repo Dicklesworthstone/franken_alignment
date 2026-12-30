@@ -98,5 +98,4 @@ RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-journal
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check
 ```
 
-Full FA-014 acceptance and runtime qualification remain open. No roadmap or Beads
-completion status is changed by these source additions.
+Full FA-014 acceptance remains open.

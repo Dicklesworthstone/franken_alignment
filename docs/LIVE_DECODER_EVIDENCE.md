@@ -34,5 +34,4 @@ Six integration scenarios exercise actual numerical inference, owner identity,
 quiet and held paths, budget exhaustion, preflight refusal, admitted arithmetic
 failure and loss. Two internal lifecycle tests cover pre-execution invalidation
 and Drop during a prefix borrow; one compile-fail example distinguishes evidence
-from permits. No execution evidence, dependency admission, bead status, runtime,
-or detector qualification has been changed.
+from permits.

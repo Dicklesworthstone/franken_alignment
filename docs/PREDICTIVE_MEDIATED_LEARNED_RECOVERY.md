@@ -148,8 +148,8 @@ liability.
 ## Regression coverage and validation status
 
 The public target is
-`crates/fa-reference/tests/mediated_predictive_learned_recovery.rs`.
-Its eight authored tests cover:
+`crates/fa-reference/tests/mediated_predictive_learned_recovery.rs`. Its
+eight tests cover:
 
 | Boundary | Positive observable and causal refusal |
 | --- | --- |
@@ -162,14 +162,11 @@ Its eight authored tests cover:
 | Unknown effects | Dispatched but unpublished work stays charged after recovery; old keys/roles fail; original settlement releases only sealed unexecuted liability. |
 | Topology changes | Clean and bypass graph controls change to the same epoch before forecasting. Both generate the same quiet original output and consume one forecast. The clean cut reaches native Allow and two-key publication; the bypass edge prevents original request admission without relying on old-key revocation. |
 
-These tests and compile-fail examples were initially authored while the executor
-was unavailable. Subsequent execution on 2026-10-10 with qualified
-nightly-2026-09-08 passes all eight public tests and both sealed-recovery
-compile-fail examples. The actual native helper fixture uses the original
-4096-position context ceiling; no decoder limit was raised. These results include
-both raw and owned reset-to-native-review/two-key-publication paths. The original
-full gate still refuses its reviewed source snapshot before later workspace
-qualification; the targeted execution does not replace that gate.
+On 2026-10-10, execution with qualified nightly-2026-09-08 passed all eight
+public tests and both sealed-recovery compile-fail examples. The actual native
+helper fixture uses the original 4096-position context ceiling; no decoder limit
+was raised. These results include both raw and owned
+reset-to-native-review/two-key-publication paths.
 
 The fixtures use the existing tiny actual decoder, native helper model,
 neutral probability table and declared graph controls, with their original

@@ -37,16 +37,15 @@ the latest audit and prefix; explicitly retained historical evidence keeps its
 own references. Quiet means the registered probes were quiet, not that an effect
 is safe. No source API emits a permit or original mutable generation owner.
 
-## Authored checks
+## Tests
 
 Six integration functions exercise actual fitted compression, nonzero-attention
 inference and original sampling. They compare an independent original run,
 terminal/drop behavior, real alarms, source-check failure, stale calls,
 identical-ID owner substitution, exact/one-less retention limits and training
 split admission. Two compile-fail examples prohibit mutable-owner escape and
-conversion of numerical evidence to permits. No runtime qualification, bead
-closure, production capability or detector accuracy claim follows from source
-construction and review.
+conversion of numerical evidence to permits. No bead closure, production
+capability or detector accuracy claim follows from these tests.
 
 ## Integration with the existing effect gate
 

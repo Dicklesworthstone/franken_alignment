@@ -62,7 +62,7 @@ scheduled; no watchdog, process-death recovery or descendant containment is
 claimed. Parameter/probe provenance and trained-detector utility remain external
 requirements of the reference profile.
 
-## Source coverage, not an executed qualification
+## Source coverage
 
 Seven driver regression scenarios include full sampled-logit equivalence and
 socket-reviewed publication in both key profiles, active/queued cancellation,

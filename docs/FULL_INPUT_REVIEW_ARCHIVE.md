@@ -114,9 +114,8 @@ bound evidence or interpretation profiles, phase times, versions, lengths,
 member ordering, input revisions and omission completeness. A late congress
 decision remains replayable while its original application remains refused.
 
-The targeted command is
-`cargo test --locked -p fa-reference --test observed_review_portable`.
-Test definitions and these format contracts do not claim production
-authentication, native host capture qualification or completion of the full
-workspace release gate. Revision-bound execution evidence belongs in the
-integration record.
+The targeted command is `cargo test --locked -p fa-reference --test
+observed_review_portable`. The tests and these format contracts do not
+claim production authentication, native host capture qualification or
+completion of the full workspace release gate. Revision-bound execution
+evidence belongs in the integration record.

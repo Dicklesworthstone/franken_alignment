@@ -349,16 +349,15 @@ Only that request's single abandonment may extend the input cut. An unrelated
 event or a changed operation requires a different reviewed history. This command
 never resends the publication or probes its endpoint.
 
-The full-profile regression definitions exercise actual charged Unknown attempts
+The full-profile regression tests exercise actual charged Unknown attempts
 through the original sealed native cursors, with exact retries, changed-contract
 refusals and independently retained history/source custody. Numerical spending,
-effect charges and the unresolved outcome remain intact. These source tests
-require RCH execution before they can qualify the new command composition.
+effect charges and the unresolved outcome remain intact.
 
 ## Validation boundary
 
-The authored base and two-key regression cases exercise original dispatches,
-state and predecessor refusals, exact retries, retained execution, actor and
+The base and two-key regression cases exercise original dispatches, state
+and predecessor refusals, exact retries, retained execution, actor and
 stream behavior, canonical encoding/replay, ordinary capacity and all five
 native replacement fault barriers.
 
@@ -377,8 +376,5 @@ failure, output-file races, exact retry and recovery without live evidence/helpe
 inputs. Fault injection is not a physical power cut or proof about a remote
 endpoint.
 
-The preparation environment has no RCH executable or configured worker. The
-pinned nightly-2026-09-08 rustfmt parser provides syntax/format checking only; no
-local compilation fallback is used. FA-014 as a whole is not complete. The
-existing dependency admission guard is unchanged, and the scoped bead remains in
-progress.
+FA-014 as a whole is not complete. The existing dependency admission guard is
+unchanged, and the scoped bead remains in progress.

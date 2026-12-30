@@ -82,17 +82,17 @@ this is not trained-model evaluation or evidence of helper independence.
 The positive lifecycle asserts six concrete reader attempts: launch, completed
 review, human request, two dispatch reads, and first publication. Reconciliation
 then runs after the actual source file is removed, without a seventh read. This
-is a specified test assertion, not an executed counter or performance result.
+is a test assertion, not a performance result.
 
-Attempted in the editing container:
+The tests run with:
 
 ```text
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test file_supervised_file_evidence --test file_supervised_file_processes
 ```
 
-No local compiler fallback, dependency admission, Beads closure or
-production-gate activation occurred. Combined with the guarded-driver increment,
-there are twenty new test functions including one subprocess entry fixture.
+No dependency admission, Beads closure or production-gate activation occurred.
+Combined with the guarded-driver increment, there are twenty new test functions
+including one subprocess entry fixture.
 
 ## Unchanged assumptions
 

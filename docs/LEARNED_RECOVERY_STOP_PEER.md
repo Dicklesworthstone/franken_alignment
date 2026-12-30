@@ -61,9 +61,9 @@ remain open.
 
 The transport is implemented in
 `crates/fa-reference/src/action/consequence/delivery/persistent/observed/reviewer/peer/control/recovery.rs`.
-The original learned terminal handoff and five guarded wrappers provide the
-sealed factory; the existing Stop wire projects the native admission result.
-Nine authored regression functions under `control/recovery/tests/` cover:
+The original learned terminal handoff and five guarded wrappers provide the sealed factory; the
+existing Stop wire projects the native admission result. Nine regression functions under
+`control/recovery/tests/` cover:
 
 - Exact native Stop/Fence bytes with charged Unknown outcomes, pending numerics,
   staging retention before the request, and the original exclusive lock.
@@ -75,9 +75,7 @@ Nine authored regression functions under `control/recovery/tests/` cover:
   selection, with Unconfirmed results and preserved conservative liabilities.
 
 Three compile-fail examples express the forbidden owner/role/cursor escapes.
-The 13 changed native Rust files pass tree-sitter Rust syntax parsing and
-independent source review. This code does not close the scoped bead or any
-production acceptance gate.
+This code does not close the scoped bead or any production acceptance gate.
 
 ## Operator recovery integration · 2026-10-28
 

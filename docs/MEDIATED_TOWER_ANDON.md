@@ -153,11 +153,10 @@ same actual acknowledged cut, including labels or an acknowledged startup
 failure. Keep the previous pair until both new independent exports succeed.
 A poisoned writer cannot export stale source custody as a healthy successor.
 
-Native and actual command regression definitions exercise original delayed
-labels, independently held roles, wrong or incomplete source/history cuts,
-missing live inputs, preserved unknown liabilities and source work, terminal Stop
-and persistence failures. They require the same remote compilation and execution
-qualification described below.
+Native and actual command regression tests exercise original delayed labels,
+independently held roles, wrong or incomplete source/history cuts, missing live
+inputs, preserved unknown liabilities and source work, terminal Stop and
+persistence failures.
 
 The live publication path above still requires a genuinely new request and fresh
 source checks. The historical selection rejects operator, governor, precheck and

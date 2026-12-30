@@ -69,7 +69,5 @@ Existing packet and source tests are preserved without assertion changes.
 
 An independent Python differential model executed 4,608 interval cases (1,793
 admitted, 2,815 missing-predecessor refusals) and matched individual ingestion.
-Authored Rust passed lexical and delimiter/whitespace/declaration screens;
-uploaded source hashes match local files. Exact-revision remote verification
-remains required; no Bead closure, production activation or authenticated-source
-qualification is claimed.
+No Bead closure, production activation or authenticated-source qualification is
+claimed.

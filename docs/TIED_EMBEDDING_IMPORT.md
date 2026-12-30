@@ -2,9 +2,9 @@
 
 ## Status and capability changelog
 
-2026-09-22: unqualified source support for explicitly tied Llama input/output
-embeddings in memory, bounded-reader, regular-file and sharded imports. Sixteen
-tests cover it: nine single-file and seven shard tests. The tests run with:
+2026-09-22: reference support for explicitly tied Llama input/output embeddings
+in memory, bounded-reader, regular-file and sharded imports. Sixteen tests
+cover it: nine single-file and seven shard tests. The tests run with:
 
 ```
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference tied_

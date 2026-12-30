@@ -2,7 +2,7 @@
 
 Source implementation for FA-111, plan 10.15, 12.7 and 13.2. It reuses the
 original learned codec, source-checker, selective refinement monitor, exact
-linear-probe evaluator and registered probability table. Execution is unqualified.
+linear-probe evaluator and registered probability table.
 
 ## Distinct evidence; the same registered question
 
@@ -56,7 +56,7 @@ pair in an explicitly governed consumer; cloning a report grants no right to
 observe the same request twice. No source authenticity or model independence is
 established by local source checking.
 
-## Authored verification
+## Tests
 
 Seven regression functions use the original decoder, disjoint training/evaluation
 streams and fitted rank-one codec. They pair coarse decisions and missing
@@ -97,6 +97,6 @@ provides an explicit learned-source mode using its original pending slot,
 attempt chronology, exact lifetime evidence, proposal consumption, deadline and
 stop policy. Typed learned observations pass through the original congress and
 publication gates. See [the broker contract](LEARNED_CODE_BROKER.md) for source
-trust, refusal costs and the authored integration tests. Durable serialization
-and the external-key pre-output driver remain separate; this is not a claim
-that `FileOversight` can replay checked learned-code captures.
+trust, refusal costs and the integration tests. Durable serialization and the
+external-key pre-output driver remain separate; this is not a claim that
+`FileOversight` can replay checked learned-code captures.

@@ -44,8 +44,7 @@ independent numerical control with conserved work, and monitor holds across
 recovery. The tests run shared synthetic weights through the original decoder
 and assert `ab -> A -> Control`; no precomputed report supplies that result.
 
-Source and whitespace review do not qualify production execution, and previous
-receipts do not validate this change. No Beads item is closed.
+No Beads item is closed.
 
 ## Native executable consumer
 

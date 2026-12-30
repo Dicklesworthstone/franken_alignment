@@ -48,9 +48,7 @@ Seven new regressions exercise original proposal, commit/reveal, application,
 independent evaluator, canonical Store and replay. They cover order, wide costs,
 delayed/censored labels, missing-window corrected retry, all five original Store
 barriers, exact retries, pending/violation labels, and wire bounds/truncation.
-Existing assertions and encodings are unchanged. Required remote-only RCH tests
-and xtask are attempted separately; their actual result must accompany each
-commit.
+Existing assertions and encodings are unchanged.
 
 ## Reopen the standalone false-stop ledger in bounded steps
 

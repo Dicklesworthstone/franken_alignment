@@ -50,6 +50,3 @@ spawn failure; successful exit without a vote; callback unwinding; and a real
 occupied-staging-file failure after the child sends its commitment. The synthetic
 ballots are protocol controls, not evidence of helper-model safety or independence.
 One compile-fail example prevents worker replacement through the managed owner.
-
-Selected-source/hash/whitespace checks do not establish runtime correctness, a
-complete checkout, production qualification or bead completion.

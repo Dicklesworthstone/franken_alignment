@@ -64,12 +64,11 @@ This covers returned startup failures, not process termination or durability
 recovery after an unacknowledged write. It does not create mandatory archive
 selection for legacy callers or relax the original guarded-recovery contract.
 
-Six authored operator regression functions contain 22 scenario arms: all three
+Six operator regression functions contain 22 scenario arms: all three
 learned/predictor modes through missing-source, bad-predecessor and late-listener
 failures with successful corrected Message and Finish; competing archive paths;
 early custody admission; and corrected resident suffixes. They preserve the
 original four sampled draws and distinguish journal events from authority epochs.
-Independent source/API review is complete.
 
 ## Retain a recovery Fence before source binding
 
@@ -101,11 +100,9 @@ then still requires an explicitly newer graph and inventory, original finite
 source allowances, fresh source checks and independent publication approval.
 
 Five native unit regressions and one public regression across plain, raw
-predictive and owned predictive learned recovery are authored for this boundary.
-They include corrected source reinstatement, source/journal absence, stale or
-foreign history, graph/floor mismatches and all five storage barriers. A scoped
-Rust formatter parsed the new local files before the execution workspace
-disconnected. The source was preserved through GitHub after that disconnection.
+predictive and owned predictive learned recovery cover this boundary. They
+include corrected source reinstatement, source/journal absence, stale or foreign
+history, graph/floor mismatches and all five storage barriers.
 
 Four additional native regression functions cover exact/repeated capture,
 observer identity, stale or mismatched source custody and ambiguous persistence.

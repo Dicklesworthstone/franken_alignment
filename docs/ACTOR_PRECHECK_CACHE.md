@@ -137,9 +137,7 @@ handle the ability to issue a grant.
 Eight additional live-profile/service functions cover explicit limits and closed
 schemas, default/cached response parity, cumulative work across reconnects,
 fresh-source Submit after a warm cache, lease/clock/wall/stop retirement, invalid
-programmatic settings, kernel-peer refusal and retention-too-small fallback. Git
-whitespace checks and original-blob preservation checks passed. A separately
-constructed maximum-width cached-discovery JSON fixture is 714 bytes under the
-1,024-byte ceiling; that is not execution of the Rust codec. No performance,
-compilation, runtime pass, production qualification, signed E27 profile or complete
-FA-142 acceptance is claimed.
+programmatic settings, kernel-peer refusal and retention-too-small fallback. A
+separately constructed maximum-width cached-discovery JSON fixture is 714 bytes
+under the 1,024-byte ceiling. No performance, production qualification, signed E27
+profile or complete FA-142 acceptance is claimed.

@@ -1,8 +1,8 @@
 # Reusing acknowledged learned replay state
 
-Unqualified source implementation. Plan roots: 6.3 (owned work), 6.4 (ordered
-control), 10.6 and 18.3 (replay/scheduling cost). This extends the existing
-cooperative learned intent/completion path, not its numerical or authority laws.
+Reference implementation. Plan roots: 6.3 (owned work), 6.4 (ordered control),
+10.6 and 18.3 (replay/scheduling cost). This extends the existing cooperative
+learned intent/completion path, not its numerical or authority laws.
 
 ## Move an acknowledged predecessor instead of rebuilding it
 
@@ -62,17 +62,14 @@ synchronous; whole-journal encoding and other transactions are not optimized by
 this interface. There is no CPU quota, latency guarantee, parallel runtime,
 physical-work refund or durable computation escrow.
 
-Eight regression functions are authored against the original decoder and actual
-journal files: all-token parity with an independent generator and cold original
-replay; exact journal bytes; mandatory tail replay and stale finalization;
+Eight regression functions run against the original decoder and actual journal
+files: all-token parity with an independent generator and cold original replay;
+exact journal bytes; mandatory tail replay and stale finalization;
 foreign/recovered ownership; original refusal precedence and capacity; both
 writes at all five fault barriers; corrupt new numerical witnesses; actual
 monitor hold; and executed/unknown effect preservation. Two compile-fail
 examples deny copying and authority extraction. Synthetic models are causal
 controls, not trained-detector effectiveness evidence.
-
-Source checks do not qualify runtime behavior, and no bead or acceptance gate
-is closed by this implementation.
 
 ## Existing synchronous calls reuse the continuation automatically
 

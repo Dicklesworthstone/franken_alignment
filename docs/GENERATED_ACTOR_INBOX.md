@@ -53,9 +53,9 @@ claims that an old generation is eligible to resume or publish.
 
 ## Regression coverage and execution status
 
-Seven `generated_inbox_` functions are authored using actual Unix socket pairs,
-source/journal files and the unchanged synthetic-weight native-generator fixture:
-lost replies and ticket-preserving reconnect/revocation; observed FIFO ordering,
+Seven `generated_inbox_` functions use actual Unix socket pairs, source/journal
+files and the unchanged synthetic-weight native-generator fixture: lost replies
+and ticket-preserving reconnect/revocation; observed FIFO ordering,
 retries/conflicts and cancellation; malformed/fragmented input and missing-source
 repair; foreign owners and invalid/zero budgets; a real staging-file conflict
 without a candidate ticket; original two-key dispatch/publication/reconciliation;

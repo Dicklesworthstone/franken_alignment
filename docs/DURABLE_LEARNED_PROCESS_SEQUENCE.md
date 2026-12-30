@@ -89,4 +89,4 @@ Three additional regressions use real starts: successful first-round control
 versus a post-launch clock panic; the same panic during successor startup with
 retained children and prior outcome; and an unreturned pre-launch constructor
 that must not claim cleanup. Ten regression functions, one child entrypoint,
-and the compile-fail example are authored in this target.
+and the compile-fail example are in this target.

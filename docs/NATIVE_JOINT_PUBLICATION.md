@@ -28,13 +28,13 @@ helpers are currently qualified.
 
 ## Executable integration
 
-As of the 2026-09-26 source addition, native `serve-create-checked` and
-`serve-open-checked` accept the existing `fa.supervised-joint-publication/1`
-envelope as their witness profile. The private complete selection carries the
-joint policy to the corresponding original atomic constructor/opener; it cannot
-silently become a witness-only deployment. Existing capture/producer preparation,
-helper processes, independent human approval and final publication checks remain
-unchanged. Baseline creation is not a held-out qualification.
+Native `serve-create-checked` and `serve-open-checked` accept the existing
+`fa.supervised-joint-publication/1` envelope as their witness profile. The
+private complete selection carries the joint policy to the corresponding original
+atomic constructor/opener; it cannot silently become a witness-only deployment.
+Existing capture/producer preparation, helper processes, independent human
+approval and final publication checks remain unchanged. Baseline creation is not
+a held-out qualification.
 
 An already-qualified interrupted generation can use the existing explicit
 `--credibility-activation FILE` option with `serve-open[-checked]`. Fresh
@@ -46,14 +46,14 @@ predecessor requirements and limitations are in
 
 ## Source and acceptance
 
-Source is `crates/fa-reference/src/action/consequence/delivery/persistent/observed/stream/generated/checked/joint.rs`.
-The adjacent `joint/tests.rs` contains five authored test functions: continuation
-versus uninterrupted native computation across all three feed modes; changed
-joint/witness/reserve rejection without a recovery write; rejection of a valid
-checked-native image lacking the joint policy; invalid pre-store configuration
-with a valid control at the same destination; and exact-one-policy preflight.
-Numerical weights are explicitly synthetic fixtures. File operations are real
-when executed; neither fixture quality nor source inspection is live evidence.
+Source is
+`crates/fa-reference/src/action/consequence/delivery/persistent/observed/stream/generated/checked/joint.rs`.
+The adjacent `joint/tests.rs` contains five test functions: continuation versus uninterrupted native
+computation across all three feed modes; changed joint/witness/reserve rejection without a recovery
+write; rejection of a valid checked-native image lacking the joint policy; invalid pre-store
+configuration with a valid control at the same destination; and exact-one-policy preflight.
+Numerical weights are explicitly synthetic fixtures. File operations are real; fixture quality is
+not live evidence.
 
 This composes the existing contracts of plan sections 7.6, 8.3, 8.7, 9.7 and 11
 rather than changing their semantics. It adds no dependency, journal/wire
@@ -61,11 +61,10 @@ encoding, actor command, safety-policy relaxation or qualification claim.
 
 ## Execution status and change record
 
-Historical receipts do not validate this source; no bead is closed. The prior
-checked-native bootstrap on main is preserved, not replaced.
+No bead is closed. The prior checked-native bootstrap on main is preserved,
+not replaced.
 
-2026-09-26: executable composition and native requalification source added. Five
-executable regression functions plus a synthetic helper entrypoint and four new
-decoder/governance regressions are authored. No runtime result or production
-qualification follows from these source changes. The original joint evaluator,
-constructors and earlier test bodies are unchanged.
+2026-09-26: executable composition added. There are five executable regression
+functions plus a synthetic helper entrypoint, and four new decoder/governance
+regressions. No production qualification follows from these changes. The
+original joint evaluator, constructors and earlier test bodies are unchanged.

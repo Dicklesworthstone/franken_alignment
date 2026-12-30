@@ -55,6 +55,4 @@ Eight new helper-socket integration tests cover active-revision catch-up,
 post-dispatch phantoms, retained-permit retry, gap repair, lease expiry during
 capture, caught provider unwind, terminal precedence and native policy leases.
 Two missing `fn` keywords in earlier heartbeat regression declarations were also
-repaired without changing their assertions. Lexical/delimiter, declaration and
-authored whitespace screens passed; new-file blob hashes match local files.
-FA-061/062 remain open pending the exact integrated revision's required verifier.
+repaired without changing their assertions. FA-061/062 remain open.

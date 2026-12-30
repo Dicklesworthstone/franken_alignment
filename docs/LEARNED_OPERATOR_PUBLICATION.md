@@ -1,20 +1,19 @@
 # Operator command for learned K/V publication
 
-`create-learned-generated` connects explicitly imported model and tokenizer
-assets, a verified learned K/V fit archive, registered probes, native helper
-models, and independent human review to the original durable publication owner.
-Each message request generates complete text ending in an admitted control stop,
-runs the explicitly provisioned native sidecar congress, and publishes only through the
-existing two-key path. Recipe version 1 retains one coarse round. Version 2 can
-purchase retained exact residuals and run fresh reviews under a fixed bounded
-schedule when the original congress records uncertainty. Version 3 adds explicit
-single/sharded checkpoint sources with optional saved static LoRA adapters.
-Version 4 also permits finite continuation after a confirmed message, using the
-same admitted numerical owner and original remaining allowances.
-Version 5 requires independently provisioned raw-residual or owned-K/V forecasts
-before sampling each message, with a separate forecast for finish. See
-[required operator forecasts](LEARNED_OPERATOR_FORECASTS.md) for the artifact,
-runtime and recovery contract and its pending execution qualification.
+`create-learned-generated` connects explicitly imported model and tokenizer assets, a
+verified learned K/V fit archive, registered probes, native helper models, and
+independent human review to the original durable publication owner. Each message
+request generates complete text ending in an admitted control stop, runs the explicitly
+provisioned native sidecar congress, and publishes only through the existing two-key
+path. Recipe version 1 retains one coarse round. Version 2 can purchase retained exact
+residuals and run fresh reviews under a fixed bounded schedule when the original
+congress records uncertainty. Version 3 adds explicit single/sharded checkpoint sources
+with optional saved static LoRA adapters. Version 4 also permits finite continuation
+after a confirmed message, using the same admitted numerical owner and original
+remaining allowances. Version 5 requires independently provisioned raw-residual or
+owned-K/V forecasts before sampling each message, with a separate forecast for finish.
+See [required operator forecasts](LEARNED_OPERATOR_FORECASTS.md) for the artifact,
+runtime and recovery contract.
 
 Version 6 explicitly selects separately launched process reviewers using a fixed
 per-round program schedule. It retains finite continuation and supports either
@@ -127,13 +126,12 @@ new review/human approvals. Numerical spending and lifetime accounting survive;
 the explicitly restarted process receives a new finite service invocation.
 Pending old cases remain independently assessable after the new request ends.
 
-Predictors, joint recipes/accounting, topology, campaigns, checkpoints,
-credibility activation and offline/receipt-only modes require their separate
-complete compositions. Fresh resident evaluated creation is supported separately;
-resident evaluated recovery remains unsupported.
-See [live learned evaluation](LIVE_ANDON_EVALUATION.md#create-an-evaluated-learned-service)
-for exact profiles, custody checks, Stop/deadline behavior and pending execution
-qualification.
+Predictors, joint recipes/accounting, topology, campaigns, checkpoints, credibility
+activation and offline/receipt-only modes require their separate complete compositions.
+Fresh resident evaluated creation is supported separately; resident evaluated recovery
+remains unsupported. See [live learned
+evaluation](LIVE_ANDON_EVALUATION.md#create-an-evaluated-learned-service) for exact
+profiles, custody checks, Stop/deadline behavior.
 
 ### Enforce topology during learned publication
 
@@ -363,13 +361,13 @@ The logical reviewer/scope and the connection-time UID/GID, plus PID when select
 must match their independent profiles.
 
 Recovery checks the same deadline and stop admission before opening, between
-original journal events and once more before its fence. An authenticated peer
-can interrupt replay without changing the journal or staged files; this returns
-a recovery error and **does not apply or acknowledge a durable Stop**. The
+original journal events and once more before its fence. An authenticated peer can
+interrupt replay without changing the journal or staged files; this returns a
+recovery error and **does not apply or acknowledge a durable Stop**. The
 receipt-only `--resume` forms instead use an elapsed replay budget while retaining
 the original request deadline and terminal no-new-logical-clock behavior. See
 [cooperative recovery](COOPERATIVE_LEARNED_OPERATOR_RECOVERY.md) for the command
-contract, synchronous-operation limits and pending execution qualification.
+contract and synchronous-operation limits.
 
 The publication and receipt forms emit only the original actor-wire response;
 offline stop emits the original native stop report. A successful publication command
@@ -1019,27 +1017,13 @@ is implied by loading a checkpoint source or replaying a recorded receipt.
 
 The new live independent-evaluation composition has six substantive learned
 service regression functions, one independent-process harness and a shared
-evaluator deadline regression. Scoped qualified nightly-2026-09-08 Rust parsing,
-format and whitespace checks passed. The historical execution record below does
-not qualify this new selection.
+evaluator deadline regression.
 
 The accounted continuation increment adds nine substantive regressions and a
 separate evaluator subprocess entry. They exercise real command generation,
 Message/Finish, old pending labels, fresh human rejection, exact recovery
 requirements, all replay deadlines, authenticated Stop and retained cuts after
-post-fence refusal. Its source checks and remote gate attempt are recorded in
-`artifacts/execution/2026-11-23-accounted-learned-continuation-source-checks.log`.
-
-The last executed learned-command selection predates recipe version 5. It was
-independently reviewed and executed with qualified `nightly-2026-09-08`.
-All forty-one learned-command example tests
-compiled. Thirty-nine passed, including all four checkpoint-source tests and
-all three finite-continuation tests alongside the existing direct, admission,
-progressive review, trained-monitor, bound-artifact and explicit finish tests.
-Two actual Unix-listener tests failed at listener creation with environment
-EPERM: the complete peer publication test and authenticated stop during a
-partially computed refined round. Neither test is skipped, and their transport
-paths have not been replaced by a weaker fallback.
+post-fence refusal.
 
 The progressive positive executes actual coarse numerical uncertainty, pays for
 one retained exact K residual, invalidates the old input, runs fresh complete

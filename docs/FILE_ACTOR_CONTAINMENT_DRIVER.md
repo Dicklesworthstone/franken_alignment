@@ -50,13 +50,13 @@ new policy after restoring older actor memory. Some functions exercise paired ar
 The original driver/helper/human/endpoint assertions are unchanged.
 
 The process scenario launches the actual test executable, waits for a PID-bound
-marker written after reset has durably returned, then kills and waits for that
-owned process. It reconstructs a new file authority with no surviving controller,
+marker written after reset has durably returned, then kills and waits for that owned
+process. It reconstructs a new file authority with no surviving controller,
 checkpoint or approval objects. Dispatched-unexecuted and already-published arms
 must both recover actor memory and exactly one incident, preserve charges, forbid
 resend and support fresh reviewed/co-signed publication afterward. The fixture's
 cache/sampler bytes and helper verdicts are explicit synthetic inputs. This test
-source does not establish numerical decoder continuation or hostile-process control.
+does not establish numerical decoder continuation or hostile-process control.
 
 Across both increments there are eighteen scenarios in nineteen Rust test functions,
 including the process entry point, and one compile-fail example. The older storage

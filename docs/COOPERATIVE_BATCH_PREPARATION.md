@@ -39,8 +39,7 @@ history, zero/terminal polls, cancellation, late reducer and encoder errors, exa
 and one-less budgets, malformed limits, reserved-tail settlement, revoked epochs
 and exact effect binding. Existing test bodies and wire fixtures are unchanged.
 
-The original per-event batch body was checked for token-preserving extraction;
-selected-source whitespace and preimage-hash checks passed. Required execution:
+The tests run with:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-journal --test batch_preparation

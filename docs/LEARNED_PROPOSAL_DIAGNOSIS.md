@@ -143,15 +143,6 @@ owner/permit snippets fail with the expected E0599 and E0308, respectively.
 The production-library source manifest is
 `a29149b5729e2c229dc628907c770ebb65edf21dfad35880b93dafcde9af82fd`.
 
-The initial metadata/link attempts failed on a formatter filename banner
-accidentally prepended to the new module. Restoring the saved source and using
-normal file formatting resolved that integration error. A subsequent full
-Cranelift library build was SIGKILLed by shared-host OOM pressure after 31.69
-seconds, before a usable linked library existed. No original source body,
-assertion or libtest registration was removed; prior receipt passes are historical
-evidence for their earlier source. Canonical workspace/RCH qualification and Beads
-remain open.
-
 ## Learned operator command
 
 The explicit command loads the original numerical recipe and requires independent
@@ -234,13 +225,4 @@ The final real-source metadata checks pass for the full native library (15.04
 seconds), complete 26-function native integration target, production publication
 executable (2.21 seconds), and complete unchanged publication test target (10.22
 seconds). Both forbidden owner/permit snippets produce their expected
-E0599/E0308. The operator target check also includes the earlier receipt-service
-tests whose preceding full-target checks were interrupted.
-
-A single lower-peak alternative full library build with 256 code-generation units
-was stopped after 47.18 seconds by another shared-cgroup OOM event. Along with
-the earlier 16-unit attempt, it produced no usable linked library. The available
-compiler is nightly-2026-08-31 with its matching official Cranelift backend for
-attempted linking; this is not canonical workspace/RCH qualification. No failed
-attempt is reclassified, no original test is removed, and no roadmap packet or
-Bead is closed.
+E0599/E0308.

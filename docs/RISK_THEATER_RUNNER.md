@@ -269,9 +269,8 @@ replacement identity or reopened disposition valid. It selects the latest
 accepted disposition by occurrence and address, keeps a withdrawn selection
 incomplete, and validates known causal links across the full identity history.
 Only currently visible records contribute to the report's positive proofs.
-Regression definitions check exact restoration, older-observation fallback,
+Regression tests check exact restoration, older-observation fallback,
 replacement modes and identities, and unaffected incidents against this fold.
-These new cases received source and syntax review.
 
 Roster verification retains original assessment identities across withdrawal and
 restoration, checks the independent evaluator and exact report carried by a
@@ -302,8 +301,8 @@ These checks verify the implementation's interpretation of the supplied history.
 They do not authenticate a caller's export, establish that an external source is
 complete, or install any of the missing native Tower sources.
 
-The five new verifier modules added on 2026-12-06 contain 39 regression
-definitions, including valid histories, nearby permitted controls, exact
+The five new verifier modules added on 2026-12-06 contain 39 regression tests,
+including valid histories, nearby permitted controls, exact
 withdrawal/restoration, and deliberately altered findings/proofs/completeness.
 
 ## Bounds and embedding

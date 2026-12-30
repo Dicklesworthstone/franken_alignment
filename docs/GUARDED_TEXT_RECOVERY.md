@@ -45,7 +45,7 @@ An unanchored suffix still requires semantic replay and is not authenticated by
 the prefix. This is the existing local journal sink, not remote atomicity or a
 claim of pretrained-model accuracy, filesystem isolation or deployment safety.
 
-## Authored regressions and qualification
+## Tests and qualification
 
 Ten `text_anchor_` tests reuse the unchanged durable-text synthetic-weight
 fixtures and original numerical implementation. They cover every pending/output
@@ -55,10 +55,6 @@ model mismatch, invalid suffixes, guard/policy/credential/floor mismatch, foreig
 storage, absent guards/tokenizers, exact fence capacity, all five original Store
 replacement barriers, split UTF-8 and retained exhausted sampling work. Positive
 counterparts remain alongside every refusal class.
-
-127. Source whitespace and uploaded Git blob identities are checked separately;
-they are not execution evidence and historical receipts do not qualify this
-source.
 
 ```
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference text_anchor_

@@ -32,9 +32,9 @@ through `simple_limits()` rather than silently discarding their stronger
 freshness/history contracts. Native joint credibility may still be selected in
 the Andon profile; that is a different committee-reweighting safeguard.
 
-Four authored regressions cover coupled first-image creation/recovery, omission
-and drift of the publication limits, refusal of a stronger history profile, and
-closed checked-command grammar. Existing native publication regression bodies are
+Four regressions cover coupled first-image creation/recovery, omission and drift
+of the publication limits, refusal of a stronger history profile, and closed
+checked-command grammar. Existing native publication regression bodies are
 preserved except for the new explicit optional publication field in their helper.
 
 ## Scoped execution update (2026-10-24)

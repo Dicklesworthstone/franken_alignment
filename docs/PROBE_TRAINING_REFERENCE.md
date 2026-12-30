@@ -4,7 +4,7 @@
 
 `activation::probe::training` fits coefficients consumed by the existing `LinearProbe` and `RefinementMonitor`. This is numerical/evaluation work for the baseline and activation-signature requirements in plan 10.5, 10.7, 12.6 and 13.1 (FA-028/FA-109/FA-110), serving FI-A05/FI-A10 and the decision-sensitive introspection requirement. It adds no alternative probe evaluator, production authority, dependency, executor or foreign code.
 
-First increment: frozen labelled-capture corpus, deterministic class-balanced standardized logistic fitting, original-probe export and eleven public regression tests. Second increment: exact-score threshold selection, frozen final evaluation criteria, retained failed campaigns, and ten calibration/decoder/control tests. No Beads packet is closed; source implementation is not detector qualification.
+First increment: frozen labelled-capture corpus, deterministic class-balanced standardized logistic fitting, original-probe export and eleven public regression tests. Second increment: exact-score threshold selection, frozen final evaluation criteria, retained failed campaigns, and ten calibration/decoder/control tests. No Beads packet is closed, and this is not detector qualification.
 
 ## Freeze the evidence population
 

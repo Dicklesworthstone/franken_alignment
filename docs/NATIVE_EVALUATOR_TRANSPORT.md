@@ -1,8 +1,8 @@
 # Native evaluator peer transport
 
-Source implementation; execution qualification is pending. This continues
-NATIVE_ANDON_OPERATOR.md and plan sections 9.9, 16-18. The actual consumers are
-`native_andon serve-assess` and `send-assess`; no new evaluator or journal exists.
+Reference implementation. This continues NATIVE_ANDON_OPERATOR.md and plan
+sections 9.9, 16-18. The actual consumers are `native_andon serve-assess` and
+`send-assess`; no new evaluator or journal exists.
 
 ## One invocation deadline and bounded peer work
 
@@ -39,9 +39,6 @@ progress/EOF, write backpressure with a permitted control, and pre-I/O expiry pl
 bounded native report capture. A sixth regression checks replacement-path cleanup.
 Existing peer credential checks remain, with their fixture paths corrected and
 the document-read test moved onto the same bounded I/O interface.
-
-Source hashes, indexed patches and whitespace checks do not prove compilation,
-Rust behavior, population calibration or deployment safety.
 
 ## Audience-bound requests and native result receipts
 

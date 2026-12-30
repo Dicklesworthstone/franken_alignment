@@ -1,8 +1,8 @@
 # Native learned congress through supervised publication
 
-Status: unqualified source addition toward FA-113. This joins the existing
-native-model sidecar sequence to the original durable actor/publication driver;
-it changes neither plan semantics nor a qualification gate. It serves the
+Status: reference addition toward FA-113. This joins the existing native-model
+sidecar sequence to the original durable actor/publication driver; it changes
+neither plan semantics nor a qualification gate. It serves the
 independent-helper, full-input judgment and economical sidecar contracts of plan
 sections 9, 10.15 and 17. The existing probe-only integration remains unchanged.
 
@@ -60,7 +60,7 @@ costs. Models and prompts in the regression fixture are synthetic controls; no
 trained-detector accuracy, model independence, hostile-host isolation, runtime
 admission, hardware durability or production readiness is established.
 
-## Regression sources and verification
+## Tests
 
 Eleven regression functions exercise original native inference and real canonical
 journal files: refinement to two-key publication on the original actor ticket;

@@ -1,6 +1,6 @@
 # Current topology in the supervised publication driver
 
-## Capability: October 14, 2026, unqualified source
+## Capability: October 14, 2026
 
 The original FileSupervisedDriver now exposes explicit topology-aware concrete
 file operations for socket/process review launch, completed review, independent
@@ -61,13 +61,13 @@ no latency or throughput improvement is measured.
 
 ## Verification status
 
-Eight authored regression functions exercise actual files, the original actor
-gateway, original socket commit/reveal, human key, dispatch, publication and
+Eight regression functions exercise actual files, the original actor gateway,
+original socket commit/reveal, human key, dispatch, publication and
 reconciliation. Controls cover positive publication, stale launch, loss before
 helper/policy admission, human requests, loss between the two dispatch captures,
-loss after dispatch, valid graph with missing policy, post-capture expiry,
-all five original storage barriers and operation-counter exhaustion. Socket
-Allow ballots are test controls, not native helper-model or accuracy evidence.
+loss after dispatch, valid graph with missing policy, post-capture expiry, all
+five original storage barriers and operation-counter exhaustion. Socket Allow
+ballots are test controls, not native helper-model or accuracy evidence.
 Existing test bodies, authority/checker and endpoint reducers are unchanged.
 
 The targeted and full gate must execute through the prescribed RCH path.

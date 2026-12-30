@@ -61,10 +61,10 @@ Secrets are ordinary process memory, equality is not cryptographic authenticatio
 and journal storage has no independent authenticity or anti-rollback mechanism.
 This is not an encrypted credential vault or a remote provider protocol.
 
-Regression source covers valid credentialed publication, raw/legacy execution
-bypass refusal, broker/provider mismatch, credentialless restrictive sealing and
-refund, reopen with old-permit rejection plus fresh rebind, ambiguous v1 credential
-refusal, and late guard installation refusal. One compile-fail example prevents
+Tests cover valid credentialed publication, raw/legacy execution bypass refusal,
+broker/provider mismatch, credentialless restrictive sealing and refund, reopen
+with old-permit rejection plus fresh rebind, ambiguous v1 credential refusal, and
+late guard installation refusal. One compile-fail example prevents
 credential-permit cloning.
 
 No Beads or production gate status is changed.

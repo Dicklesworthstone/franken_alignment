@@ -308,9 +308,8 @@ exhaustion, old permits, unknown liabilities, reset and policy-generation change
 The existing 24 oversight tests were ported to the actual data APIs without
 removing their positive or negative scenarios.
 
-Source review found the API mismatch; this is not a report of a compiler run.
-Existing execution receipts do not qualify these new files. Beads remain open, and
-the production FA-105/FA-114 obligations are not claimed closed.
+Beads remain open, and the production FA-105/FA-114 obligations are not claimed
+closed.
 
 `tests/helper_season.rs` plays six quarters in the life of a committee with 40 seeds. Labels come late
 while live reviews go on, some are censored first, some campaigns leave out what was held, helpers are

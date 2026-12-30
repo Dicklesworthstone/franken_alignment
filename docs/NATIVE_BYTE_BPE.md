@@ -50,12 +50,11 @@ constructor validation; no file bytes authorize code execution or set authority.
 
 ## Verification boundary
 
-Twelve authored Rust tests cover ordinary-byte controls, arbitrary original IDs,
-rank and overlap semantics, exhaustive binary inputs, exact budgets, malformed
-inventories and merges, decoding controls, strict wire round trips/truncations,
-and profile changes. A separate Python heap-versus-rule-scan check exercises 2,047
-inputs and exact partitions, but is not execution evidence for the Rust
-implementation. No production qualification or roadmap/bead closure follows.
+Twelve Rust tests cover ordinary-byte controls, arbitrary original IDs, rank and
+overlap semantics, exhaustive binary inputs, exact budgets, malformed inventories
+and merges, decoding controls, strict wire round trips/truncations, and profile
+changes. A separate Python heap-versus-rule-scan check exercises 2,047 inputs and
+exact partitions. No production qualification or roadmap/bead closure follows.
 
 ## Monitored text execution
 

@@ -66,4 +66,4 @@ and poisoned capture. Four private regressions exercise the original persistence
 hooks: errors/unwinds before and after both recovery barriers, healthy-owner
 no-extra-sync behavior, extent changes during sync, and an actual complete record
 whose original commit failed before acknowledgment. Together with the replay
-increment there are 17 authored regression functions.
+increment there are 17 regression functions.

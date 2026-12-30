@@ -1,7 +1,7 @@
 # Native accounting on live publication paths
 
-Plan sections 9.9, 16–18; scoped continuation of credibility-ledger-dc0.4.
-Source implementation, not execution qualification. No bead or gate is closed.
+Plan sections 9.9, 16–18; scoped continuation of credibility-ledger-dc0.4. No
+bead or gate is closed.
 
 ## Reserved first image and reconciled recovery
 
@@ -36,12 +36,12 @@ liabilities. Neither is replaced by a less constrained legacy opener.
 
 ## Verification
 
-Seven authored native regressions cover reserved/legacy first-image controls,
-invalid reserve admission and all original bootstrap barriers, complete original
-replay parity for unexecuted/dispatched/published/expired effects, fresh evaluator
+Seven native regressions cover reserved/legacy first-image controls, invalid
+reserve admission and all original bootstrap barriers, complete original replay
+parity for unexecuted/dispatched/published/expired effects, fresh evaluator
 continuation, incomplete/changed canonical refusal, terminal-only capacity, and
-all five completion barriers. Original base reconciliation tests and fixtures
-are unchanged; the same original two-key fixture is reused for actual effects.
+all five completion barriers. Original base reconciliation tests and fixtures are
+unchanged; the same original two-key fixture is reused for actual effects.
 
 ## Original publication commands with native accounting
 
@@ -104,9 +104,9 @@ One monotonic start covers configuration ingestion, original replay and live
 execution. Checkpoints do not preempt synchronous reads, writes, cleanup or
 individual native operations. The original effect deadline is never extended.
 
-Seven further authored regressions plus a synthetic helper subprocess fixture
-exercise real helper processes and reviewer sockets: actual hold -> recovered
-independent benign label -> charge; approval/rejection controls; new-work recovery
-with retained cases; query-only retry with source removed; stale-epoch refusal;
+Seven further regressions plus a synthetic helper subprocess fixture exercise real
+helper processes and reviewer sockets: actual hold -> recovered independent benign
+label -> charge; approval/rejection controls; new-work recovery with retained
+cases; query-only retry with source removed; stale-epoch refusal;
 expired/wrong-inventory admission; and closed root routing/output failure. The
 legacy workflow and its existing test assertions are unchanged.

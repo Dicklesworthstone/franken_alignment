@@ -44,11 +44,11 @@ image cannot legitimately lag the complete feed decoded from the same bundle.
 Legacy source bindings must use the original strict APIs; opting into deferral
 requires an already bound version-two capture, not an on-the-fly upgrade.
 
-Nine authored helper-socket tests cover initial lag and successful catch-up, lag
-after reservation, unchanged approvals, exact negative evidence, equivocation,
-missing feed records, key expiry/revocation, independent committee/source failures,
-post-dispatch strictness, cancellation, and interruption. No build/test result,
-production activation, source-authentication claim or FA-061/062 closure follows.
+Nine helper-socket tests cover initial lag and successful catch-up, lag after
+reservation, unchanged approvals, exact negative evidence, equivocation, missing
+feed records, key expiry/revocation, independent committee/source failures,
+post-dispatch strictness, cancellation, and interruption. No production activation,
+source-authentication claim or FA-061/062 closure follows.
 
 ## Runnable bounded waiting
 

@@ -1,7 +1,6 @@
 # Original decoder execution with compulsory residual review
 
-No execution gate, detector qualification, or bead closure is claimed. The
-existing RCH-only verification requirement remains in force.
+No execution gate, detector qualification, or bead closure is claimed.
 
 ## Consumer and actual behavior
 

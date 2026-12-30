@@ -100,6 +100,6 @@ human rejection, witness/topology loss, unrelated-change allowance and original
 startup refusals. The outer-routing fixture now expects the learned grammar
 diagnostic for learned-owned topology arguments, while every original direct
 topology refusal retains its exact diagnostic. No production routing changed.
-The earlier exit-127 attempts remain historical failures. Exact source, counts
-and the unchanged canonical dependency-admission refusal are recorded in
-`IMPLEMENTATION_STATUS.md`; complete project qualification remains open.
+Exact source, counts and the unchanged canonical dependency-admission refusal
+are recorded in `IMPLEMENTATION_STATUS.md`; complete project qualification
+remains open.

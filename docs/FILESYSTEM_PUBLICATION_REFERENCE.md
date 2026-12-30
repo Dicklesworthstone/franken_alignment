@@ -74,12 +74,12 @@ The fixed ceilings are 4,096 retained non-idempotent mutations and a 16 MiB cano
 
 ### 2026-11-28 · Retain original publication custody
 
-New regression definitions exercise directory, lock and canonical-file custody,
-including idempotent paths and surviving-controller recovery. Two public broker
-regressions pair the refusal cases with restored-resource recovery: an unknown
-unexecuted dispatch is refunded only after its durable seal, while an already
-executed dispatch retains its charge and exact receipt. A later independently
-approved effect can still publish through the restored original endpoint.
+Tests exercise directory, lock and canonical-file custody, including idempotent
+paths and surviving-controller recovery. Two public broker regressions pair the
+refusal cases with restored-resource recovery: an unknown unexecuted dispatch
+is refunded only after its durable seal, while an already executed dispatch
+retains its charge and exact receipt. A later independently approved effect can
+still publish through the restored original endpoint.
 
 These new tests do not replace the earlier execution obligations or close
 FA-012/FA-014.

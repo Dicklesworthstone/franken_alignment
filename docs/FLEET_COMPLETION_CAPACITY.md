@@ -24,12 +24,11 @@ keeps the entered owner unavailable. An in-memory sizing check does not guarante
 storage availability or durability. Existing live-owner and passive-resolution
 APIs keep their original admission behavior.
 
-Four authored regression functions exercise exact/one-byte-short budgets for all
-five entry paths, original native successful controls, cancellation at every
-fixture replay boundary, all five intent-write barriers and caught checkpoint
-unwind. No existing assertions changed. A successful commit is not
-qualification. FA-014 remains open. No dependency, runtime or effect authority
-is introduced.
+Four regression functions exercise exact/one-byte-short budgets for all five
+entry paths, original native successful controls, cancellation at every fixture
+replay boundary, all five intent-write barriers and caught checkpoint unwind. No
+existing assertions changed. FA-014 remains open. No dependency, runtime or
+effect authority is introduced.
 
 ## Bound successful retained history before the native write
 

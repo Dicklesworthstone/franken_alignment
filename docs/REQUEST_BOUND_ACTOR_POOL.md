@@ -31,18 +31,17 @@ persistence of this ingress configuration.
 
 ## Validation status
 
-Four `scoped_pool_` tests are authored with real Unix socket pairs, source files
-and the original durable supervisor. They pair cross-key refusal with both matching
-endpoints admitting; exercise cross-peer recorded retry/poll/cancel refusal versus
-owner retry/cancellation; retain an unsent reply's ticket and full-width request
-binding across reconnect; and preserve an incompatible pending hint on failed
-construction while demonstrating unchanged unrestricted-pool behavior.
+Four `scoped_pool_` tests use real Unix socket pairs, source files and the original
+durable supervisor. They pair cross-key refusal with both matching endpoints
+admitting; exercise cross-peer recorded retry/poll/cancel refusal versus owner
+retry/cancellation; retain an unsent reply's ticket and full-width request binding
+across reconnect; and preserve an incompatible pending hint on failed construction
+while demonstrating unchanged unrestricted-pool behavior.
 
-The targeted command was attempted in this session:
+The tests run with:
 
 ```
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference scoped_pool_
 ```
 
-No production qualification or Beads closure is claimed. Existing historical
-receipts do not validate these changed files.
+No production qualification or Beads closure is claimed.

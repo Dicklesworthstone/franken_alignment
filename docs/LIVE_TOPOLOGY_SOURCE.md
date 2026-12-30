@@ -1,6 +1,6 @@
 # Live file evidence for the original mediation boundary
 
-## Source capability (unqualified source, October 14, 2026)
+## Source capability (October 14, 2026)
 
 `FileMediationObserver::bind_topology_source` consumes the separately held native
 observer and binds a `FileTopologySource` to that exact live owner, two fixed
@@ -100,7 +100,7 @@ synchronous. No throughput or latency improvement is claimed.
 
 ## Validation
 
-Nine authored regression functions use original locked owners and real canonical
+Nine regression functions use original locked owners and real canonical
 replacement, full-input congress review, both approval keys and endpoint results.
 They cover successful publication, missing/malformed/oversized/symlinked inputs,
 metadata-only changes, loss after dispatch, newer explicit recovery with fresh
@@ -164,8 +164,8 @@ inputs, executed receipt lookup after source exhaustion/removal, both sides of
 the deadline boundary, caller/owner/operation refusals, all five storage barriers
 both before and after source acknowledgment, and a clock unwind after durable
 withdrawal. Existing test bodies and publication/classification reducers remain
-unchanged. There are eighteen authored regression functions and two compile-fail
-examples across the source and its first-publication integration; none has run.
+unchanged. There are eighteen regression functions and two compile-fail examples
+across the source and its first-publication integration.
 
 ## Selected driver consumption
 

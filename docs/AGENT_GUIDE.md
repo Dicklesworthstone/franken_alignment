@@ -424,11 +424,11 @@ source checkout and reads both files without opening a live authority owner.
 Consume the complete structured report, including its `Unknown` properties:
 valid accounting does not establish authentication, latest-history completeness,
 external occurrence or the full permit law. Any failure exits nonzero without
-successful partial accounting. The
-[bounded verifier contract](INDEPENDENT_RIGHTS_VERIFY.md#operator-command)
-defines the context schema, file and work bounds, error coordinates and pending
-execution status. This profile is separate from the prospective signed-receipt
-step above and does not make the Tower's `verify` verb available.
+successful partial accounting. The [bounded verifier
+contract](INDEPENDENT_RIGHTS_VERIFY.md#operator-command) defines the context
+schema, file and work bounds and error coordinates. This profile is separate from
+the prospective signed-receipt step above and does not make the Tower's `verify`
+verb available.
 
 **Implemented ordinary prompt preparation.** A trusted supervisor can select
 `create-learned-generated --prepare-stream-checkpoint` for an ordinary learned
@@ -512,9 +512,8 @@ and irrecoverable. An empty pending sweep is not a drained domain.
 Keep the exact original request after acknowledgment, including when anchor
 retention or stdout fails. A retry with that same request returns its original
 receipt without another event; select a new output archive for the retry. Do not
-invent a new operation or resubmit the effect. See
-[the durable abandonment contract](DURABLE_UNKNOWN_ABANDONMENT.md) for schemas,
-profile limits and the pending execution-verification boundary.
+invent a new operation or resubmit the effect. See [the durable abandonment
+contract](DURABLE_UNKNOWN_ABANDONMENT.md) for schemas and profile limits.
 
 ### P4. A helper needs promotion, demotion or rotation
 

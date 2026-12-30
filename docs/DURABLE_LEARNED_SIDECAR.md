@@ -91,10 +91,6 @@ cover exact refined/applied outcome reconstruction, read-only access alongside a
 live writer, stale live handles versus retained results, missing/budget outcomes,
 original policy-application refusal, failed journal completion and corruption in
 a later witness. There are fifteen integration tests and two compile-fail
-examples authored by this series. Concurrent live-worker tests remain separate.
-The first eight test bodies are unchanged. Model coefficients and helper ballots
-are synthetic controls, not trained-detector or independent-helper evidence.
-
-The targeted durable_learned_sidecar test and full xtask gate were attempted
-through RCH_REQUIRE_REMOTE=1 rch exec. This preparation contains selected source,
-not a complete checkout.
+examples. Concurrent live-worker tests remain separate. The first eight test
+bodies are unchanged. Model coefficients and helper ballots are synthetic
+controls, not trained-detector or independent-helper evidence.

@@ -1,6 +1,6 @@
 # Learned-generation archive transport and recovery
 
-## Stream transport (source addition, not an execution qualification)
+## Stream transport
 
 The stream APIs extend the existing portable V1 learned-generation archive and
 consume the original token-recomputation verifier. They support plan 11.1, 11.2,
@@ -54,7 +54,7 @@ bytes. These checks are not a hostile-path or concurrent-writer sandbox. The
 separate Unix `FileGeneration` write-ahead owner and recovery floors are unchanged;
 portable interchange does not interpret or bypass their interrupted markers.
 
-## Authored boundary tests
+## Boundary tests
 
 `learned_generation_stream.rs` exercises every cut across prompt, sampled
 continuation and terminal status; exact equality with the existing byte encoder;

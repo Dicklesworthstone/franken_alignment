@@ -81,10 +81,10 @@ still stops the pass and leaves the tail `NotVisited`. Matching but undrained st
 remain undrained. Further native progress requires an explicit new recovery visit,
 not silently replaying the old intent or treating a saved timestamp as current.
 
-Six additional authored regression tests cover mixed completed/pending/unvisited
-members at the visit ceiling, no-write confirmation, unstopped and missing evidence,
-all five completion barriers followed by reopening, whole-roster/clock/attempt
-admission, and selection of the latest visit rather than an older success.
+Six additional regression tests cover mixed completed/pending/unvisited members at
+the visit ceiling, no-write confirmation, unstopped and missing evidence, all five
+completion barriers followed by reopening, whole-roster/clock/attempt admission, and
+selection of the latest visit rather than an older success.
 
 ## Implementation and verification status
 
@@ -100,6 +100,5 @@ bindings; all five intent-storage barriers; a completed native shutdown followed
 by a coordinator byte-limit failure; stale per-domain clocks; fresh confirmation
 at the visit ceiling after restart; and refusal to reuse an earlier pass's success.
 
-Source hashes and local lexical/delimiter/whitespace/patch-application checks do not
-qualify runtime behavior. No dependency, domain/coordinator wire format, production
-gate or Bead closure is changed by this work.
+No dependency, domain/coordinator wire format, production gate or Bead closure is
+changed by this work.

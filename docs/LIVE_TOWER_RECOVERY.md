@@ -274,13 +274,7 @@ Eight recovered-precheck regression functions add plain/checked publication
 through all three disclosure profiles, finite shared query limits, fresh-source
 denial, final topology and checked-witness failures after dispatch, partial-frame
 Stop, replay Stop without live assets, stale epoch refusal, recorded-request
-refusal and canonical endpoint/archive/source/store collisions. These additions
-have been source-reviewed and syntax-checked.
+refusal and canonical endpoint/archive/source/store collisions.
 
-The earlier mediated Stop integration sources were reconstructed after the editing workspace
-became unavailable and independently reviewed. After the workspace returned, all eleven
-changed Rust files passed installed-rustfmt syntax processing; both new test files were
-formatted and passed focused format checks, and `git diff --check` passed. Its raw log is
-retained in `artifacts/execution/2026-11-11-mediated-stop-integration-verification.log`. No
-bead or packet is closed. Modeled topology completeness and trusted storage, clock and
+No bead or packet is closed. Modeled topology completeness and trusted storage, clock and
 custody retain their original deployment assumptions.

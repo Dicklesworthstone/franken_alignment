@@ -1,9 +1,8 @@
 # Direct stopped completion of cooperative guarded recovery
 
 The base `FileGuardedRecovery` cursor can now finish directly into stopped
-observations, instead of first issuing a recovered live owner and roles.
-The existing live `finish` route is unchanged. This source implementation is
-unqualified until its required remote tests and gate execute.
+observations, instead of first issuing a recovered live owner and roles. The
+existing live `finish` route is unchanged.
 
 ```rust,ignore
 let mut recovery = FileOversight::begin_open_guarded_anchored(

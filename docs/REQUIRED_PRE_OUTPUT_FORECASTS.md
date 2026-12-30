@@ -1,9 +1,9 @@
 # Journal-enforced pre-output forecasting
 
-Source implementation; compilation and execution are not yet qualified. This
-opts the original durable learned-text owner into the FA-111 timing boundary
-(plan 12.7), rather than relying on the caller to keep using an optional handle.
-It adds no predictor, likelihood process, generator, request book or event tag.
+Source implementation. This opts the original durable learned-text owner into
+the FA-111 timing boundary (plan 12.7), rather than relying on the caller to
+keep using an optional handle. It adds no predictor, likelihood process,
+generator, request book or event tag.
 
 ## Bootstrap and admission
 
@@ -69,5 +69,5 @@ forecast/intent/completion write barriers; and prepared completion catch-up on
 both sides of the exact forecast-expiry boundary. Finish forecasts refuse before
 dispatch, after dispatch and after visible but unreconciled publication. The old
 message frame cannot consume the later finish forecast. The message's human key
-cannot authorize finish. No existing assertion is weakened or removed. These
-bring the authored total to fourteen regression functions.
+cannot authorize finish. No existing assertion is weakened or removed. That
+makes fourteen regression functions in total.

@@ -60,8 +60,4 @@ stops, exclusive ownership and conflicting stop identity. All fourteen tests
 reuse the original publication fixtures and reducers; none is ignored or weakened.
 The original event format and reducers are unchanged. No dependency was added.
 
-Both retained patches apply sequentially to the complete fetched `requests.rs`,
-verified against its Git blob identity, and pass whitespace/application checks.
-The resulting modules match the prepared source files byte-for-byte. Those
-checks do not constitute a complete-workspace build or runtime evidence. No
-bead is closed and no production feature is activated by these changes.
+No production feature is activated by this recovery path.

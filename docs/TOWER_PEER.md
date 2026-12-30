@@ -544,11 +544,11 @@ original supervisor transition. The peer retains no strong owner reference.
 
 ## Qualification scope
 
-Regression sources cover real peer credentials, source-backed submission,
-buffered-frame backpressure, lost replies, reconnect limits, foreign owners,
-owner loss, actual helper/human publication, observation after recovery without
-source, and independent Stop while a client holds a partial frame. Client tests
-cover correlation, strict grammar, short I/O and bounded failure handling.
+Tests cover real peer credentials, source-backed submission, buffered-frame
+backpressure, lost replies, reconnect limits, foreign owners, owner loss,
+actual helper/human publication, observation after recovery without source, and
+independent Stop while a client holds a partial frame. Client tests cover
+correlation, strict grammar, short I/O and bounded failure handling.
 
 The sequential increment adds thirteen regression functions: five native socket,
 six complete service and two option-grammar cases. They cover two real
@@ -560,12 +560,10 @@ pre-review admission.
 This service does not claim the complete prospective `fa` CLI, all Tower verbs,
 learned publication transport or signed receipt verification.
 
-The earlier native-sidecar composition added nine authored regression functions,
+The earlier native-sidecar composition added nine regression functions,
 including the three disclosure profiles, shared work across reconnects, real
 two-key publication, changed source/final witness, partial-frame Stop, socket
-preflight and recorded-request refusal. RCH has no configured workers and the
-required remote command refuses with an unavailable daemon. Compilation and
-runtime qualification remain open.
+preflight and recorded-request refusal.
 
 The same-session disclosure extension adds six regression functions and
 strengthens three existing live-service cases. They cover shared work across both

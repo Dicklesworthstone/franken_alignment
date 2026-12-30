@@ -134,8 +134,8 @@ The existing 65,536-byte page and 4,194,304-byte invocation limits still apply.
 Repeated large exact ratios can exhaust the total output allowance; that refusal
 retains the original nonzero-exit and partial-output contract.
 
-Native and loaded-service regression definitions cover configured absence, pending
-work before an attempt, threshold versus coverage incidents, exact raw/owned replay,
+Native and loaded-service regression tests cover configured absence, pending work
+before an attempt, threshold versus coverage incidents, exact raw/owned replay,
 unchanged files, first-incident retention, write ambiguity, corrupt suffixes and
 output bounds. This is a scoped FA-111/FA-136 observation increment under plan §§12.7,
 13.2 and 17.8, not a calibration or qualification result.
@@ -249,8 +249,8 @@ control histories. All eleven original action stages have distinct spellings.
 Byte-preservation/whitespace checks and independent evaluation of the actual
 format-string literals found a 27,706-byte full-width 64-row page and a
 1,662,976-byte bound for 1,024 separate worst-width one-row pages. Those checks
-are not Rust compilation, execution, performance measurements or qualification.
-The general FA-136 and associated beads remain open.
+are not performance measurements or qualification. The general FA-136 and
+associated beads remain open.
 
 ## Compare changes since an independently retained cut
 

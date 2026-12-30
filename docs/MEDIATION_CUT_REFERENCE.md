@@ -28,10 +28,10 @@ Already admitted envelopes and unknown effects keep their real liabilities. Thes
 
 ## Verification status and change history
 
-September 11, 2026: added the typed projection, independent checker, then bootstrap/activation/replacement/withdrawal integrated into both delivery and oversight APIs, with per-dispatch cut retention. These are source additions, not qualified production milestones.
+September 11, 2026: added the typed projection, independent checker, then bootstrap/activation/replacement/withdrawal integrated into both delivery and oversight APIs, with per-dispatch cut retention. These are not qualified production milestones.
 
 Public checker tests cover a mediated positive case, parallel edges, concrete bypasses, disconnected sinks, all-root/all-sink coverage, missing/stale closure, residual/unprojected routes, forged partitions, trivial cuts, foreign scope and provenance, exact/one-over graph sizes, and exact/one-short verification work budgets. A 256-case directed-graph corpus uses an independent public DFS oracle and checks each returned bypass edge. A compile-fail example forbids conversion from a cut into an effect permit.
 
 Dispatch tests compose actual reference congress/input/key processing with endpoint state. They cover successful one-key and two-key publication; a bypass introduced between authorization and dispatch; cancellation/refund and fresh-proposal recovery after repair; topology loss while another effect is unknown; reconciliation after helper-input loss and reviewer-role drop; stale/foreign update atomicity; reset/restart nonresurrection; and the unchanged explicitly unconfigured profile.
 
-Historical receipts do not validate them. FA-072, FA-073 and production gates remain open; the br-managed tracker is not edited by hand. The graph's completeness and enforcer declarations still require independent host evidence before any real containment claim.
+FA-072, FA-073 and production gates remain open; the br-managed tracker is not edited by hand. The graph's completeness and enforcer declarations still require independent host evidence before any real containment claim.

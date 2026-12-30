@@ -242,11 +242,11 @@ at the unchanged source-snapshot binding failure.
 
 The subsequent paired-replay extension passed the qualified compiler's library
 check and all **77 selected public regressions**, including its nine genuine
-oversight integration functions. The
-[replay receipt](../artifacts/execution/2026-11-05-tower-replay-receipt.json)
-retains source hashes, compiler settings, the failed memory-limit attempt and the
-corrected production-read fixture attempt. Independent source review and changed
-source formatting are complete. Full repository and deployment gates remain open.
+oversight integration functions. The [replay
+receipt](../artifacts/execution/2026-11-05-tower-replay-receipt.json) retains
+source hashes, compiler settings, the failed memory-limit attempt and the
+corrected production-read fixture attempt. Changed source was formatted and
+independently reviewed. Full repository and deployment gates remain open.
 
 On 2026-11-05 the qualified `nightly-2026-09-08` compiler executed **68 passing
 public regressions**: Tower (14), resolver (10), agent projections (15),

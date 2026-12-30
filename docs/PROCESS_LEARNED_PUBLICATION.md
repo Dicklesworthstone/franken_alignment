@@ -148,14 +148,7 @@ cancellation, both publication keys and an original external publication.
 Operator regressions exercise explicit /6 parsing, actual full-input replies,
 human refusal, helper denial/early exit, cleanup and receipt-only recovery.
 
-All twelve then-changed process-driver, operator and test sources passed nonmutating syntax parsing by
-rustfmt from the qualified nightly-2026-09-08 toolchain; their bytes were unchanged. Its daemon refusal
-prevented compilation (exit 103), and the execution environment later restarted. Compilation, Clippy,
-runtime tests, empirical detector results and production qualification remain open.
+Empirical detector results and production qualification remain open.
 
 The later held-process continuation now runs through the original live service,
-using the existing independently selected operator grant. All nineteen changed
-Rust files passed scoped nonmutating syntax parsing with the installed
-nightly-2026-08-31 formatter, plus source-identity and whitespace checks. Required
-RCH compilation cannot start (`rch` absent, exit 127); syntax review supplies no
-formatting, type, runtime or deployment qualification.
+using the existing independently selected operator grant.

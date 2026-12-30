@@ -82,13 +82,8 @@ conflicting stop identity; and stale/unknown coordinator requests. They use
 actual canonical files and original reducers, with deterministic fault injection,
 not hardware power-cut or native-helper inference evidence.
 
-Required verification was attempted again:
+The full gate runs with:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check
 ```
-
-Lexical/delimiter and whitespace screens passed over the fetched partial source
-workspace. Those screens do not compile Rust or execute these tests. No
-production gate, historical test count, dependency admission or Bead closure is
-claimed.

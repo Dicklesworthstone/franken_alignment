@@ -46,9 +46,9 @@ future observations to place both sides of an external operation in one group.
 
 ## Validation status
 
-Eight authored integration regressions cover all 2,048 contiguous partitions of
-one 12-transition history against single-record encoding, both replay paths,
-failure at every group position, revoked/substituted dispatch, unknown outcomes,
+Eight integration regressions cover all 2,048 contiguous partitions of one
+12-transition history against single-record encoding, both replay paths, failure
+at every group position, revoked/substituted dispatch, unknown outcomes,
 exact/one-under byte and record limits, nonrefillable lifetime/frame limits,
 empty and hostile groups, and oversized late payloads. Existing tests are intact.
 

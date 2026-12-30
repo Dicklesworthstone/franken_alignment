@@ -360,24 +360,23 @@ publication retain their original implementations.
 
 ## Regression and qualification scope
 
-The regression source uses real file-backed `FileOversight` owners and original
+The regression tests use real file-backed `FileOversight` owners and original
 source observations. It compares passing/denying prechecks with subsequent real
 actor admissions, verifies unchanged journal bytes and effect counters, and
 checks that a query consumes neither a request ID nor the admission snapshot.
-It covers revocation across clones, shared exhausted budgets, malformed and
+They cover revocation across clones, shared exhausted budgets, malformed and
 maximum-sized payloads, exact target/deadline/epoch/unit boundaries, missing,
 expired and failed source reads, successful fresh disclosure after source repair,
 borrow contention, owner drop/reopen, and a source-backed stream refusal with an
 ordinary-publication positive control. Compile-fail cases protect the custodian,
 owner and effect-key boundaries.
 
-This is a reference implementation, not the production FA-142. Compilation,
-runtime tests and the full unchanged gate require execution on the configured
-remote builder. No admission/dispatch semantics, dependency inventory, journal
-format, policy relaxation or production feature gate is changed by enabling
-these source APIs.
+This is a reference implementation, not the production FA-142. No
+admission/dispatch semantics, dependency inventory, journal format, policy
+relaxation or production feature gate is changed by enabling these source
+APIs.
 
-The byte-interface regression source adds request/response round trips, actual
+The byte-interface regression tests add request/response round trips, actual
 source-backed pass/deny/stale/unknown/withheld exchanges, malformed/cross-protocol
 input, full-width identifiers, response correlation, strict review-required
 labeling, parser/evaluation budget separation and unchanged journal/request state.

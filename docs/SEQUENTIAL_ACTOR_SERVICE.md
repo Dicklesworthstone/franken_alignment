@@ -20,7 +20,7 @@ start. Pending review, dispatched and unknown states refuse. It neither cancels
 work nor reconciles an effect, resets a budget, restarts a dispatcher, reads
 evidence or grants authority. False means keep the owner and poll cleanup again.
 
-Six authored native socket/file regressions cover successive keys on one owner,
+Six native socket/file regressions cover successive keys on one owner,
 source-free historical retries, future-key refusal, nonterminal handoff refusal,
 foreign/malformed schedules, unchanged connection accounting and exact/one-over
 schedule bounds. Existing assertions and fixtures remain unchanged.
@@ -104,13 +104,13 @@ new request checks its current qualification; no renewal or fallback is implicit
 Recorded effects remain spent and historical retries cannot become new effects.
 
 Three option-parser tests and eight additional real socket/file/child-helper
-regressions are authored for this integration. They cover two publications on
-one connection; cancellation followed by publication; cumulative-budget refusal;
-complete historical retries with unavailable evidence; all-schedule preflight;
-independent stop before the second admission; second-source loss; and paired
-unchanged/changed checked input after the second real durable dispatch. The
-last pair preserves the first publication's spent units. Earlier regression
-bodies and all original qualification/stop/checked-publication guards are retained.
+regressions cover this integration. They cover two publications on one connection;
+cancellation followed by publication; cumulative-budget refusal; complete
+historical retries with unavailable evidence; all-schedule preflight; independent
+stop before the second admission; second-source loss; and paired unchanged/changed
+checked input after the second real durable dispatch. The last pair preserves the
+first publication's spent units. Earlier regression bodies and all original
+qualification/stop/checked-publication guards are retained.
 
 This is not a qualified release, a measured throughput, a result about a model's
 performance or a closed roadmap packet.
@@ -118,14 +118,13 @@ performance or a closed roadmap packet.
 ## Executed sequence boundary (2026-10-24)
 
 The original 18 service, parser and client entries now execute together with
-seven peer-credential/readiness entries: **25 passed, zero failed/ignored,
-707 filtered** on qualified standard RCH worker `vmi1149989`, default stack,
-at `e5b141b0` plus four-path overlay
-`517572c0fd12069b86fc3626083ac9c15f2ebdf0c376410d33a785536312f02b`.
-These Rust bytes are committed in `d218b0b5`. The original 18-entry baseline
-was ten passed/eight failed; the intermediate attempt was sixteen passed/two
-failed. Both failed attempts are retained. This later execution does not erase
-the original exit-127 history above.
+seven peer-credential/readiness entries: **25 passed, zero failed/ignored, 707
+filtered** on qualified standard RCH worker `vmi1149989`, default stack, at
+`e5b141b0` plus four-path overlay
+`517572c0fd12069b86fc3626083ac9c15f2ebdf0c376410d33a785536312f02b`. These Rust
+bytes are committed in `d218b0b5`. The original 18-entry baseline was ten
+passed/eight failed; the intermediate attempt was sixteen passed/two failed.
+Both failed attempts are retained.
 
 The fixtures now poll the native intermediate `Unknown(OutcomeUnknown)` within
 their original deadline, fund their complete payloads while retaining seven-unit
@@ -136,15 +135,15 @@ A stale-socket timeout preserves the original inode beside a permitted peer.
 
 The October 24 report attributed the cumulative-budget outcome to authorization
 after two reviews. That interpretation does not describe the current ordinary
-admission path. Source review on November 7 confirms that `Machine::apply_request`
-checks requested units against available rights before creating an attempt. After
-the first seven-unit publication, totals ten and thirteen therefore retain the
-second key as `NotAdmitted(Limit)` without another review; total fourteen admits
-both. The native regression is corrected to check that disposition, absence of a
-second attempt and unchanged earlier spending. Plan §8.3's reservation boundary
-remains **Authorize**, after review: the earlier availability check does not
-reserve rights. No production admission, reservation, bound, wire or deadline rule
-changed.
+admission path. A source review on November 7 confirmed that
+`Machine::apply_request` checks requested units against available rights before
+creating an attempt. After the first seven-unit publication, totals ten and
+thirteen therefore retain the second key as `NotAdmitted(Limit)` without another
+review; total fourteen admits both. The native regression is corrected to check
+that disposition, absence of a second attempt and unchanged earlier spending. Plan
+§8.3's reservation boundary remains **Authorize**, after review: the earlier
+availability check does not reserve rights. No production admission, reservation,
+bound, wire or deadline rule changed.
 
 This is bounded integration-test repair, not a new runtime feature or full
 qualification. The canonical driver still refuses the initial dependency guard;
@@ -162,5 +161,4 @@ survive handoff. Historical retries, both publication keys, independent Stop,
 settlement and confirmed helper reaping retain their original paths.
 
 See the [Tower sequence contract](TOWER_PEER.md#publish-an-explicit-request-sequence)
-for CLI examples and the thirteen new source-reviewed regressions. Qualified nightly
-syntax/format checks completed.
+for CLI examples and the thirteen new regressions.

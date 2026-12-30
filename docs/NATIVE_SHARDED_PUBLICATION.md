@@ -89,6 +89,4 @@ receipt retrieval after removing live evidence/producer files and helpers, and
 held/limited nonpublication. Existing native, checked, tied and recovery test
 bodies are unchanged; no synthetic result is presented as detector accuracy.
 
-Hash/whitespace inspection does not supply runtime qualification. No Beads
-closure, new dependency, production activation or historical-test credit is
-claimed.
+No Beads closure, new dependency or production activation is claimed.

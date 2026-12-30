@@ -98,18 +98,17 @@ original endpoint supplies terminal evidence.
 
 ## Validation and scope
 
-Nine Rust tests are authored in this increment: three option-parsing tests and
-six public-codec/continued-workflow tests. The workflow fixtures use actual child
+This increment has nine Rust tests: three option-parsing tests and six
+public-codec/continued-workflow tests. The workflow fixtures use actual child
 helper and reviewer sockets and temporary-file journals with synthetic labels.
 They cover positive two-key publication, source-free exact/conflicting retries,
 malformed/foreign/incomplete/stale inputs, no downgrade without the option, and
 historical activation versus a fresh permitted activation. Existing tests and
 assertions are preserved.
 
-Scoped diffs, baseline/upload blob hashes and lexical checks are not substitutes
-for execution. No FA-105 closure, calibrated reliability or production
-qualification follows. Live actor-service qualification and a production
-authenticated evaluator remain outside this increment.
+No FA-105 closure, calibrated reliability or production qualification follows.
+Live actor-service qualification and a production authenticated evaluator remain
+outside this increment.
 
 The planning/composition increment adds six Rust tests (fifteen total with the
 submission increment). It pairs generated original documents with actual helper,
@@ -118,10 +117,9 @@ holds the store lock; rejects stale/foreign predecessors and arithmetic failures
 and distinguishes a well-formed document from a qualifying campaign. Checked-mode
 integration pairs an unrelated current-key change with an inserted forbidden key:
 qualification cannot bypass the original negative witness or drop the stored
-witness profile. The repeated RCH example/xtask attempts again exited 127. No
-existing test assertion is weakened.
+witness profile. No existing test assertion is weakened.
 
-## Live actor-service integration (2026-09-21, unexecuted)
+## Live actor-service integration (2026-09-21)
 
 The original Linux live service now accepts the same operator-only option:
 
@@ -156,7 +154,7 @@ weights. Qualification, endpoint fencing, helper review, independent human revie
 checked publication, cancellation and receipt settlement still use the original
 owners. No runtime, dependency, authority accessor or journal format was added.
 
-Five new regression tests plus a synthetic helper-child fixture are authored. They
+Five new regression tests plus a synthetic helper-child fixture cover this. They
 exercise successful credential-checked live publication, missing-file exact and
 conflicting retries, foreign/stale/insufficient capsules, unchanged stale actor
 documents, and option/creation role separation. This closes a source integration gap,

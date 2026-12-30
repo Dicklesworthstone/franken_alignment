@@ -255,12 +255,7 @@ contracts, not forecast quality or deployment qualification.
 The real native library, publication executable, complete publication test target
 and mediated receipt target also pass direct metadata checking. Both new
 forbidden owner-access snippets fail with E0599 and the permitted immutable
-surface compiles. Full operator harness builds with LLVM, serialized LLVM and
-Cranelift stopped at a 1.7 GiB resident-memory watchdog before a harness existed.
-The full library unit metadata attempt was SIGKILLed before completion, so the
-new five-barrier unit matrix has neither a completed full-target typecheck nor a
-runtime pass. No source, test body, assertion, dependency gate or qualification
-requirement was removed to obtain the successful scoped checks.
+surface compiles.
 
 The runtime and metadata results above precede concurrent main commit
 `0fb1c1b`, whose abandonment implementation is preserved during integration.
@@ -433,17 +428,6 @@ confirmed predecessor.
 
 The final production publication executable passes direct metadata checking in
 4.01 seconds; the complete native receipt target passes 18/18 as recorded above.
-Changed Rust files pass syntax parsing and independent source review. Full
-operator-test metadata first found a real missing explicit module path in the
-concurrently added guarded-abandonment tests; the path is corrected without
+Full operator-test metadata first found a real missing explicit module path in
+the concurrently added guarded-abandonment tests; the path is corrected without
 changing those test bodies or assertions.
-
-Full operator-test verification remains incomplete. A subsequent metadata check
-was stopped after 55.27 seconds when the shared cgroup OOM count increased; the
-unmodified full Cranelift harness build was SIGKILLed after 33.31 seconds
-(934,376 KiB observed peak) with another shared OOM event. A final lightweight
-metadata attempt was interrupted after 14.35 seconds by a further shared OOM
-event. No operator harness was produced, so the seven new one-shot functions
-have no runtime pass or completed final full-target metadata result. No source,
-test body, libtest registration, assertion or gate was removed to fit the host.
-Canonical workspace/RCH qualification remains open.

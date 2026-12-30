@@ -96,7 +96,6 @@ successful publication with derived negative changes, stalled heartbeat refusal,
 inter-read replacement, profile/floor pinning, exact retries, storage failure,
 out-of-band edits and strict reader bounds. One unit regression injects all five
 original storage barriers and checks old-or-complete recovery plus exact retry.
-Together with the ten image tests, 20 Rust tests and one compile-fail boundary are
-authored. Source/hash/lexical screens are not compiler, Clippy, formatting,
-runtime or hardware power-loss qualification. FA-061/062 remain open; no
-production activation or source-authentication claim.
+Together with the ten image tests, 20 Rust tests and one compile-fail boundary
+exist. FA-061/062 remain open; no production activation or source-authentication
+claim.

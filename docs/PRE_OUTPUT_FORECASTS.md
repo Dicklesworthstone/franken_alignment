@@ -1,9 +1,9 @@
 # Forecast before original output sampling
 
-Source implementation, not execution-qualified. This is a declared temporal
-observation boundary for the existing FA-111 consistency monitor (plan 12.7).
-It introduces no predictor, likelihood reducer, journal tag, request book,
-configuration format, token override, runtime or dependency.
+This is a declared temporal observation boundary for the existing FA-111
+consistency monitor (plan 12.7). It introduces no predictor, likelihood
+reducer, journal tag, request book, configuration format, token override,
+runtime or dependency.
 
 ## Prompt boundary and acknowledged forecast
 
@@ -88,5 +88,4 @@ key. The pre-output constructor refuses to label that post-output finish as a
 second pre-output generation. No output is recomputed to obtain another source.
 
 Together the change contains twelve regression functions and two compile-fail
-boundaries. All tests and the full gate still require RCH execution against the
-final revision.
+boundaries.

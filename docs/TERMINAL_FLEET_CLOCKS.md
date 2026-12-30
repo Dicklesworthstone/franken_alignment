@@ -121,5 +121,4 @@ clock-free exact resume at the visit ceiling, clock refusal with a reachable tai
 expiry during acquisition, caught clock unwind without retry, actual flag routing
 with a legacy control, and anchored retention before lost stdout. These augment
 seven fleet-pass tests and the eight single-domain tests (22 authored functions).
-Existing test assertions are unchanged. Targeted native/example and full xtask
-commands remain required through RCH; absent tooling does not qualify this code.
+Existing test assertions are unchanged.

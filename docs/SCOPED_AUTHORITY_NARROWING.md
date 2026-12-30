@@ -421,13 +421,12 @@ liabilities, complete numerical state and cumulative source spending.
 ## Validation boundary
 
 The numerical extension adds actual decoder, learned, predictive and typed-stream
-regression sources, finite replay reservation and exact-retry controls, and
+regression tests, finite replay reservation and exact-retry controls, and
 completed learned-driver continuation with fresh human approval. Source checks
 preserve pending work, stale-source refusal, consumed approval boundaries,
-original stream liability and unchanged lifetime accounting. New source is
-syntax-parsed and reviewed independently.
+original stream liability and unchanged lifetime accounting.
 
-Live regression sources exercise the actual command in native learned,
+Live regression tests exercise the actual command in native learned,
 process-helper, raw-predictive and owned-predictive modes: a pending human offer
 is withdrawn, a fresh independently approved packet binds the same original
 review, and one actual publication follows. Excluded peer and transport-free
@@ -466,12 +465,3 @@ and a later scheduled actor request whose preferred human key was already used.
 They also cover original peer-candidate and human-request capacity, changed
 source evidence, already-committed historical receipt delivery and terminal
 human rejection.
-
-On November 12, the original baseline workspace/all-target compiler check under
-nightly-2026-09-08 ended with SIGKILL in the large library test target. The new
-continuation has independent source review only. The historical November 11
-verification record below remains unchanged.
-
-Implementation and regression sources are subject to the repository's required
-remote gate. Existing packet and production qualification states remain
-unchanged until revision-bound execution is available.

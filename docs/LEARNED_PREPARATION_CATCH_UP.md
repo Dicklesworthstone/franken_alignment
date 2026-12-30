@@ -1,8 +1,8 @@
 # Catching cooperative preparation up with live control
 
-Unqualified source implementation. Plan roots: 6.3 (owned work and cancellation),
-6.4–6.5 (ordered authority and explicit clocks), 10.6 and 18.3 (scheduling and
-replay costs). The actual consumer is the learned step intent/completion path.
+Reference implementation. Plan roots: 6.3 (owned work and cancellation), 6.4–6.5
+(ordered authority and explicit clocks), 10.6 and 18.3 (scheduling and replay
+costs). The actual consumer is the learned step intent/completion path.
 
 ## Keep verified history when the same live journal grows
 
@@ -60,10 +60,10 @@ algorithm, second ledger or new publication path is added. Logical numerical and
 effect accounting is unchanged; discarded physical replay work is not a new
 durable compute charge.
 
-Twelve regression functions are authored with the existing original numerical
-fixture. They compare every sampled result/cache/sampler under interleaved clock
-writes, preserve read-only canonical bytes during catch-up, deny early finish,
-check stale/foreign input and changed numerical state, preserve cancellation and
+Twelve regression functions use the existing original numerical fixture. They
+compare every sampled result/cache/sampler under interleaved clock writes,
+preserve read-only canonical bytes during catch-up, deny early finish, check
+stale/foreign input and changed numerical state, preserve cancellation and
 receipt accounting, exercise both stages at all five storage barriers, enforce
 capacity after intervening writes, and retain original reducer failure on a
 controlled malformed tail. Integrated cases exercise the original actor ticket,

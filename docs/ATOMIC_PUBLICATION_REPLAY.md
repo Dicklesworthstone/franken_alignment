@@ -1,9 +1,9 @@
 # Acknowledged replay reuse in atomic publication
 
-Source implementation, not execution-qualified. The ordinary transaction reuse
-already on main is preserved. This completes the fixed publication-cut part of
-the pending transaction-replay patch without replacing that implementation or
-moving cache retention into generic persistence/recovery.
+The ordinary transaction reuse already on main is preserved. This completes
+the fixed publication-cut part of the pending transaction-replay patch without
+replacing that implementation or moving cache retention into generic
+persistence/recovery.
 
 `commit_publication_cut` now consumes the same private `replay_control_candidate`
 used by ordinary controls. An existing learned replay cache supplies its actual
@@ -29,10 +29,10 @@ dispatch charge. Neither replay reuse nor cancellation proves nonexecution.
 Recovery still replays the independent recipe and canonical history, fences old
 rights and pauses generation. Foreign human keys still refuse before cache use.
 
-Four authored regression functions cover exact original four-event state and
-journal bytes, required batch-tail replay and premature finish, all five write
-barriers and old-or-complete recovery, source-interrupted unknown settlement,
-and foreign-key refusal before consuming the optimization. They use the existing
+Four regression functions cover exact original four-event state and journal
+bytes, required batch-tail replay and premature finish, all five write barriers
+and old-or-complete recovery, source-interrupted unknown settlement, and
+foreign-key refusal before consuming the optimization. They use the existing
 numerical/congress/two-key fixture; no existing test assertions are changed.
 Synthetic parameters are controls, not detector-effectiveness evidence.
 
@@ -52,4 +52,4 @@ is the positive control for subsequent original request admission. The tests
 preserve the current cold-owner rule after a failed proposal consumes the cache;
 losing the optimization does not lose source history or restore authority.
 Together with the batch cases, seven functions were ported from the pending
-bundle. These are source scenarios only; no execution result is claimed.
+bundle.

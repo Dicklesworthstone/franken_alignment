@@ -2,9 +2,9 @@
 
 This extends FA-062's original publication gate with a source-bound file profile.
 It closes the acquisition gap between a host-supplied current snapshot and an
-actual read at the authorization, dispatch and first-publication boundaries.
-It is still a bounded reference profile, not a production adapter authenticity
-or alignment claim. New Rust code and regression tests await RCH verification.
+actual read at the authorization, dispatch and first-publication boundaries. It
+is still a bounded reference profile, not a production adapter authenticity or
+alignment claim.
 
 ## Producer contract
 

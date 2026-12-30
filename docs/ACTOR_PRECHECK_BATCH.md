@@ -92,7 +92,4 @@ labels/epoch binding, aggregate work exhaustion and disclosed-cut continuity.
 Fourteen additional scripted-socket regression functions cover native output and
 ordered stopping, all-denied/inconclusive results, full preflight, retained input,
 lost replies, partial stdout, authentication/correlation, changed cuts and closed
-executable dispatch. These are added tests, not evidence of execution. The editing
-environment has neither the required `rch` runner nor a Rust toolchain; no
-compilation, formatting, Clippy, runtime pass or qualification is claimed.
-No bead or acceptance gate is closed.
+executable dispatch.

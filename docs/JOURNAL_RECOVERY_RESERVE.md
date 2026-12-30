@@ -54,16 +54,12 @@ chosen transition is lawful, and does not expose a mutable ledger or reserve.
 
 ## Source validation status
 
-Nine authored public regressions cover ordinary exhaustion followed by actual
-revocation and settlement, exact/one-under byte tails, all 256 group partitions
-of a nine-transition history, three replay schedules, invalid mixed groups,
+Nine public regressions cover ordinary exhaustion followed by actual revocation
+and settlement, exact/one-under byte tails, all 256 group partitions of a
+nine-transition history, three replay schedules, invalid mixed groups,
 checksummed illegal ordinary tails, changed profiles, every truncated prefix,
 complete unknown suffixes, recovery-only profiles and an independently generated
 v2 header vector. Legacy bytes and event encodings have paired controls.
-
-Whitespace/hash and independent wire-vector checks do not qualify the Rust
-implementation. No bead is closed, no original gate is weakened and no prior
-test receipt validates new source.
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-journal --test recovery_reserve

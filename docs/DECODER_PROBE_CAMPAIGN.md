@@ -55,6 +55,5 @@ separate full-decoder score comparison, malformed late cases, split violations,
 every budget dimension, persistent charges, numerical failures, unchanged
 fitting/calibration under evaluation changes, failed-layer retention and
 deterministic ordering. Synthetic separable and nontrivial numerical fixtures are
-not pretrained-detector evaluations. No task, production gate or historical
-execution evidence is promoted by this source increment. No dependency, runtime,
-manifest, credential or authority changes.
+not pretrained-detector evaluations. No dependency, runtime, manifest, credential
+or authority changes.

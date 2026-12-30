@@ -180,11 +180,13 @@ watcher, persisted mandatory-source flag, OS perimeter attestation, remote-effec
 adapter or deployment qualification. Omission is not automatically repaired: callers
 must explicitly select this mode for later topology-supervised live publication.
 
-Ten authored operator regressions (plus a synthetic subprocess entrypoint) cover second publication and cumulative accounting,
-absent-live-assets receipt retry and changed-document conflict, source loss after dispatch, every pre-fence elapsed checkpoint,
-mismatched history, missing/old/widened next input, stale actor epochs, human rejection, archive/output loss, retained-work
-exhaustion versus exact remaining capacity, the actual top-level command and closed mode selection. These are enforcement
-fixtures, not helper-calibration evidence. No Beads or roadmap packet is closed by these source changes.
+Ten operator regressions (plus a synthetic subprocess entrypoint) cover second publication and
+cumulative accounting, absent-live-assets receipt retry and changed-document conflict, source loss
+after dispatch, every pre-fence elapsed checkpoint, mismatched history, missing/old/widened next
+input, stale actor epochs, human rejection, archive/output loss, retained-work exhaustion versus
+exact remaining capacity, the actual top-level command and closed mode selection. These are
+enforcement fixtures, not helper-calibration evidence. No Beads or roadmap packet is closed by these
+source changes.
 
 The paired-retention increment adds source regressions for receipt-only export
 with absent live inputs, corrected subsequent publication after failed startup,

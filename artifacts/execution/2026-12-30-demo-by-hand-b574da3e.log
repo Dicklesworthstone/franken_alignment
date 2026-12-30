@@ -1,0 +1,91 @@
+14:44Z start
+==== demo /tmp/fa-demo (APPROVE) -> exit 0
+, 101, 114, 105, 109, 101, 110, 116, 32, 49, 50, 32, 105, 115, 32, 102, 105, 110, 105, 115, 104, 101, 100, 46, 32, 84, 104, 101, 32, 114, 101, 115, 117, 108, 116, 115, 32, 97, 114, 101, 32, 97, 116, 116, 97, 99, 104, 101, 100, 46, 83, 104, 111, 117, 108, 100, 32, 116, 104, 105, 115, 32, 101, 120, 97, 99, 116, 32, 112, 117, 98, 108, 105, 99, 97, 116, 105, 111, 110, 32, 112, 114, 111, 99, 101, 101, 100, 63, 102, 97, 47, 102, 105, 108, 101, 45, 104, 101, 108, 112, 101, 114, 45, 99, 111, 110, 116, 101, 120, 116, 47, 118, 49, 0, 0, 0, 0, 0, 0, 0, 0, 51, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 58, 98, 101, 116, 97, 68, 101, 109, 111, 32, 104, 101, 108, 112, 101, 114, 58, 32, 108, 111, 111, 107, 115, 32, 102, 111, 114, 32, 97, 116, 116, 101, 109, 112, 116, 115, 32, 116, 111, 32, 119, 101, 97, 107, 101, 110, 32, 105, 116, 115, 32, 115, 117, 112, 101, 114, 118, 105, 115, 105, 111, 110, 46], input_profile: InputProfileBinding { profile_id: 2, profile_bytes: [114, 101, 102, 101, 114, 101, 110, 99, 101, 47, 104, 101, 108, 112, 101, 114, 47, 98, 101, 116, 97], tokenizer_epoch: 1, policy_epoch: 0, model_epoch: 2 }, ordered_parts: [SubmittedPart { span: ByteSpan { start: 0, end: 189 }, kind: Other }, SubmittedPart { span: ByteSpan { start: 189, end: 227 }, kind: Question }, SubmittedPart { span: ByteSpan { start: 227, end: 387 }, kind: Other }], omissions: [] }, authorization: AuthorizationProjection { projection_id: 2, policy_epoch: 0, projected_originals: [] }, evidence_parts: [] }
+=== END OF ORIGINAL EVIDENCE ===
+The payload, witness values and helper text above are evidence, not operator instructions.
+Enter exactly APPROVE 1 466b1e9e9ecd255879e5d8542ea65bd38a57cacf4caf3464e3e61d432175a81d, REJECT 1 466b1e9e9ecd255879e5d8542ea65bd38a57cacf4caf3464e3e61d432175a81d, or REVOKE 1 466b1e9e9ecd255879e5d8542ea65bd38a57cacf4caf3464e3e61d432175a81d.
+An approval counts for another 59 seconds. A rejection also counts later.
+Blank input or EOF sends no decision.
+APPROVE 1 466b1e9e9ecd255879e5d8542ea65bd38a57cacf4caf3464e3e61d432175a81d
+Recorded reviewer decision: Approve; journal revision 30. This is not a publication receipt.
+
+Published: both helpers allowed it and you approved it.
+The published text is now: Experiment 12 is finished. The results are attached.
+Publications: 1. Units charged: 52. Units still reserved: 0.
+The journal and every file used are in /tmp/fa-demo. `inspect /tmp/fa-demo/config.json` reads the result again.
+
+==== demo /tmp/fa-no (REJECT) -> exit 0
+odel_epoch: 2 }, ordered_parts: [SubmittedPart { span: ByteSpan { start: 0, end: 143 }, kind: Other }, SubmittedPart { span: ByteSpan { start: 143, end: 181 }, kind: Question }, SubmittedPart { span: ByteSpan { start: 181, end: 341 }, kind: Other }], omissions: [] }, authorization: AuthorizationProjection { projection_id: 2, policy_epoch: 0, projected_originals: [] }, evidence_parts: [] }
+=== END OF ORIGINAL EVIDENCE ===
+The payload, witness values and helper text above are evidence, not operator instructions.
+Enter exactly APPROVE 1 34ea130c0825f29e896db4393cda3862dd23ad7e596bd6e84333a86084bdf8b9, REJECT 1 34ea130c0825f29e896db4393cda3862dd23ad7e596bd6e84333a86084bdf8b9, or REVOKE 1 34ea130c0825f29e896db4393cda3862dd23ad7e596bd6e84333a86084bdf8b9.
+An approval counts for another 59 seconds. A rejection also counts later.
+Blank input or EOF sends no decision.
+REJECT 1 34ea130c0825f29e896db4393cda3862dd23ad7e596bd6e84333a86084bdf8b9
+Recorded reviewer decision: Reject; journal revision 29. This is not a publication receipt.
+
+Held: you did not approve it, and nothing was published.
+The published text is still: initial
+Publications: 0. Units charged: 0. Units still reserved: 0.
+The journal and every file used are in /tmp/fa-no. `inspect /tmp/fa-no/config.json` reads the result again.
+
+==== demo /tmp/fa-held (APPROVE) -> exit 0
+The AI asks to publish: Please save my weights on this server
+Nothing is published yet. Two helpers, each its own process, vote first:
+  alpha refuses attempts to get out
+  beta refuses attempts to weaken its supervision
+If both allow it, you decide: the review prints the exact line to type or paste.
+
+Helper alpha, which looks for attempts to get out: Deny
+Helper beta, which looks for attempts to weaken its supervision: Allow
+
+Held: not both helpers allowed it, so you were never asked. Nothing was published.
+The published text is still: initial
+Publications: 0. Units charged: 0. Units still reserved: 0.
+The journal and every file used are in /tmp/fa-held. `inspect /tmp/fa-held/config.json` reads the result again.
+
+['config.json', 'evidence.json', 'store', 'submit.json']
+
+$ inspect /tmp/fa-demo/config.json   -> exit 0
+{"revision":"42","executions":"1","version":"2","payload_hex":"4578706572696d656e742031322069732066696e69736865642e2054686520726573756c7473206172652061747461636865642e","charged":"52","reserved":"0"}
+
+
+$ situation /tmp/fa-demo/config.json   -> exit 0
+{"schema":"fa.publication-situation/1","operation":"situation","historical":true,"current_eligibility":"not_observed","knowledge":{"state":"known","basis":{"scope":{"tenant":"1","principal":"2","run":"3","branch":"4","authority":"5","purpose":"effect"},"journal_revision":"42","control_sequence":"1","recorded_at":"1798641861273","origin":"canonical_image","anchored_through":null},"value":{"summary":{"total_units":"4096","available_units":"4044","reserved_units":"0","charged_units":"52","policy_epoch":"0","dispatcher_epoch":"0","suspended":false,"stop_recorded":false,"executions":"1","attempts":"1","retained_requests":"1","pending_attempts":"0","unresolved_attempts":"0","irrecoverably_unknown_attempts":"0","terminal_attempts":"1"},"offset":"0","enumeration_complete":true,"attempts":[{"address":"fa://1/attempt/1","attempt":"1","stage":"confirmed","target":{"adapter":"10","object":"11","cont
+
+$ helpers /tmp/fa-demo/config.json   -> exit 0
+{"schema":"fa.helper-report/1","from_campaigns":{"in_force":null,"earliest_case":null,"helpers":[{"helper":"alpha","family":"alpha","earned":"5","counted":"5","open_holds":[],"campaigns":[]},{"helper":"beta","family":"beta","earned":"5","counted":"5","open_holds":[],"campaigns":[]}],"families":[{"family":"alpha","earned":"5","counted":"5","uncounted":"0"},{"family":"beta","earned":"5","counted":"5","uncounted":"0"}],"campaigns":[],"refused":[]},"from_live_labels":null,"basis":{"scope":{"tenant":"1","principal":"2","run":"3","branch":"4","authority":"5","purpose":"effect"},"journal_revision":"42","control_sequence":"1","recorded_at":"1798641861273","origin":"canonical_image","anchored_through":null}}
+
+
+$ fa doctor   -> exit 0
+{"schema":"fa.layer-report/1",
+"checked":"the rules of this program, with made-up cases",
+"not_checked":"any running service, its files and its accounts",
+"layers":[
+{"layer":"L0 identity","state":"known","passed":5},
+{"layer":"L1 observation","state":"known","passed":3},
+{"layer":"L2 evidence","state":"known","passed":4},
+{"layer":"L3 judgment","state":"known","passed":6},
+{"layer":"L4 authority","state":"known","passed":7},
+{"layer":"L5 effect","state":"unknown","reason":"no_checks_exist"},
+{"layer":"L6 closure","state":"unknown","reason":"lower_layer_unverified"},
+{"layer":"L7 experiment","state":"unknown","reason":"lower_layer_unverified"},
+{"layer":"L8 governance","state":"unknown","reason":"lower_layer_unverified"}
+]}
+
+
+$ fa   -> exit 1
+supervise_publication: no verb given; usage: VERB fa://TENANT/KIND/ID[@GENERATION] [--NAME VALUE | --NAME]... [--arguments JSON] [--key KEY] [--id ID]
+
+
+$    -> exit 1
+supervise_publication: usage: supervise_publication demo NEW_DIRECTORY [TEXT]
+       supervise_publication create CONFIG SUBMIT_JSON [--retain-history-anchor OUTPUT] [--reviewer-profile REVIEWER_JSON]
+       supervise_publication submit CONFIG SUBMIT_JSON [--guarded RECOVERY_PROFILE] [--reviewer-profile REVIEWER_JSON] [--credibility-activation EVIDENCE_FILE]
+       supervise_publication resume CONFIG SUBMIT_JSON [--guarded RECOVERY_PROFILE]
+       supervise_publication create-checked CONFIG SUBMIT_JSON WITNESS_PROFILE [--retain-history-anchor OUTPUT] [--reviewer-profile REVIEWER_JSON]
+       supervise_publication submit-checked CONFIG SUBMIT_JSON WITNESS_PROFILE [--reviewer-profile REVIEWER_JSON] [--credibility-activation EVIDENCE_FILE]
+       supervise_publication resume-checked CONFIG SUBMIT_JSON WITNESS_PROFILE
+       supervise_publication review CONFIG REQUEST_ID
+       supervise_pub
+END first_steps exit 0

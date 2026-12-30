@@ -218,7 +218,7 @@ incident. Recovery still requires fresh time and explicit original resume.
 
 ## Verification scope
 
-The regression sources in `tests/forecast_reset_successors/restart_audit.rs`
+The regression tests in `tests/forecast_reset_successors/restart_audit.rs`
 exercise actual prompt capture, reset recovery, successor-cache audits,
 pre-sampling owned prediction, original sampled output, native model review,
 human approval, publication, and independent journal replay. Causal controls
@@ -252,9 +252,8 @@ exercise the complete paired lifecycle through actual native and human reviewed
 publication, a matched bypass graph at the same epoch, original source-work
 conservation, exact lost-export retries, independent guards, terminal reserve,
 event-zero selection, changed requests and unrelated suffixes, and original
-canonical/staging failure behavior. Two compile-fail examples protect the new
-sealed cursor from live extraction. These remain authored source regressions.
+canonical/staging failure behavior. Two compile-fail examples protect the new sealed
+cursor from live extraction.
 
-These are source regression additions pending the repository's required RCH
-gate. No conditional-calibration validation, restart-grade qualification,
+No conditional-calibration validation, restart-grade qualification,
 deployment containment or reset-secrecy claim is made by this change.

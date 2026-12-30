@@ -1,8 +1,9 @@
 # Learned pending-step recovery and admission
 
-Status: unqualified source, advancing FA-014 without closing its full packet.
-This serves the existing effect-ledger and replay contracts in plan sections 8,
-11 and 16. It changes no founding semantics, dependency or journal format.
+Status: reference implementation, advancing FA-014 without closing its full
+packet. This serves the existing effect-ledger and replay contracts in plan
+sections 8, 11 and 16. It changes no founding semantics, dependency or journal
+format.
 
 ## Ordinary capacity is distinct from terminal recovery space
 

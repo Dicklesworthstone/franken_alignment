@@ -51,14 +51,14 @@ retained custody still cannot protect a jointly rolled-back journal and anchor.
 
 ## Validation status
 
-Eight authored regression functions use original two-key and canonical-file
-publication. They cover guarded and legacy publication, single/sweep receipt
-reconciliation, unrelated attempts, superseding and refused later reviews,
-sealed nonexecution without an early refund, unknown recovery, all five storage
-replacement barriers, and incomplete/cancelled/invalid suffixes. Three polling
-schedules are compared against the unchanged original review and live snapshots.
-The compile-fail example rejects conversion of the audit into a permit. Ballots
-are synthetic controls, not measured helper quality.
+Eight regression functions use original two-key and canonical-file publication.
+They cover guarded and legacy publication, single/sweep receipt reconciliation,
+unrelated attempts, superseding and refused later reviews, sealed nonexecution
+without an early refund, unknown recovery, all five storage replacement
+barriers, and incomplete/cancelled/invalid suffixes. Three polling schedules are
+compared against the unchanged original review and live snapshots. The
+compile-fail example rejects conversion of the audit into a permit. Ballots are
+synthetic controls, not measured helper quality.
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference action::consequence::delivery::persistent::observed::replay

@@ -3,8 +3,7 @@
 ## Capability and status
 
 2026-09-23: source implementation of `FileOversight::cancel_decoder_generation`.
-Source hashes and whitespace checks are separate from execution qualification. No
-broader bead or production gate is closed.
+No broader bead or production gate is closed.
 
 The consumer is the existing supervisor of a durable monitored decoder. An
 unfinished generation previously blocked every new numerical request and reset
@@ -64,7 +63,7 @@ created. Storage failure exposes no candidate output and makes the owner
 unavailable until exclusive recovery. Successful cancellation is not a remote
 or descendant-process termination receipt.
 
-## Authored tests
+## Tests
 
 The first eight regressions use the unchanged original synthetic-weight decoder
 fixtures and actual journal files. They exercise unstarted, partial-prompt and

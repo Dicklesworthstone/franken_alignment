@@ -65,7 +65,7 @@ claimed for recurring sources. Durable event serialization, recovery and the
 external-key request/pre-output driver are not added by this native increment;
 `FileOversight` retains its original raw/hosted journal formats and defaults.
 
-## Authored verification
+## Tests
 
 Five regression functions execute the original decoder and fitted codec in their
 test bodies. They cover coarse and selectively refined decisions against the raw

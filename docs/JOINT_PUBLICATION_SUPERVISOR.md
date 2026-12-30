@@ -12,14 +12,14 @@ absence; a different feed or lookup budget is not equivalent merely because the
 witness limits match. No source observation or current qualification is implied
 by configuration equality. Invalid selection does not poison or mutate the owner.
 
-Three newly authored native tests pair rejected joint promotion with actual
-qualified two-key publication, then change the final opaque model binding after
-dispatch to ensure qualification cannot replace publication evidence. Recovery
-keeps unknown charges until an endpoint nonexecution receipt, rejects historical
-reactivation and old keys, and permits new qualification with new approvals.
-The live-selection test checks unchanged authority and bytes on mismatches.
-Existing upstream startup and storage-barrier tests are preserved, not counted
-as new. Synthetic labels are not detector qualification.
+Three native tests pair rejected joint promotion with actual qualified two-key
+publication, then change the final opaque model binding after dispatch to ensure
+qualification cannot replace publication evidence. Recovery keeps unknown
+charges until an endpoint nonexecution receipt, rejects historical reactivation
+and old keys, and permits new qualification with new approvals. The
+live-selection test checks unchanged authority and bytes on mismatches. Existing
+upstream startup and storage-barrier tests are preserved, not counted as new.
+Synthetic labels are not detector qualification.
 
 No qualification gate or work packet is closed by these source changes.
 
@@ -93,7 +93,7 @@ receipt-only; even missing capsule, producer and source files cannot cause their
 re-execution. A legacy wrapper-free opener cannot disable an already persisted
 native joint gate, but only the explicit wrapper independently pins its policy.
 
-The supervisor increment adds four authored behavioral tests and a synthetic
+The supervisor increment adds four behavioral tests and a synthetic
 helper-child fixture. Actual producer files, child-helper channels and reviewer
 sockets exercise two baseline publications, qualified continuation, a changed
 whole-input model binding after dispatch, and a source-free execution retry.

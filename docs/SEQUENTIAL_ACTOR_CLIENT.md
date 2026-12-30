@@ -61,7 +61,7 @@ sequential service and original journal. No new dependency, runtime, authority
 ledger, wire operation or source observation is introduced. The consumer is the
 runnable actor client for the previously restored bounded service.
 
-Seven new Rust regression tests are authored. Actual temporary journals,
+There are seven new Rust regression tests. Actual temporary journals,
 child-helper and independent reviewer sockets exercise two effects over one
 connection, history-only retrieval, a shared exchange ceiling, refusal of an
 unchanged stale second target, output loss after execution without a later

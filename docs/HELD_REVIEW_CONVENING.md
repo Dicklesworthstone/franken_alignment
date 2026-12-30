@@ -78,8 +78,8 @@ new independent helper commitments. It does not reuse a completed transcript or
 human key. A successful new Continue still enters the original two-key
 publication path. A learned native sidecar instead retains its own original
 evaluator sequence and can consume only its next preprovisioned slot; see
-[learned held review](LEARNED_HELD_REVIEW.md). Predictive ownership remains outside
-these continuation contracts.
+[learned held review](LEARNED_HELD_REVIEW.md). An owner that also predicts continues
+under [its own contract](PREDICTIVE_LEARNED_HELD_REVIEW.md).
 
 ## A queued request is not an opened round
 
@@ -169,11 +169,12 @@ and resident Message/Finish sequences, including their original topology-bound
 owners, accept the same finite grant, including new
 unrecorded work in supported recovered suffixes. Exact native provenance must
 remain current throughout the handoff. Recorded native receipt opens accept only
-observation grants and explicitly refuse convening. Nonpredictive learned
-native-model services use the same operator protocol with a separate
+observation grants and explicitly refuse convening. Learned native-model
+services use the same operator protocol with a separate
 [retained evaluator contract](LEARNED_HELD_REVIEW.md): only their next
-preprovisioned round and fixed window are eligible. Learned process helpers and
-predictive services remain unsupported.
+preprovisioned round and fixed window are eligible. Two more contracts build on
+it: [owners that also predict](PREDICTIVE_LEARNED_HELD_REVIEW.md) and
+[learned process helpers](PROCESS_LEARNED_HELD_REVIEW.md).
 
 At the exact native request address, send `next` with
 `{"action":"convene_held","round":"8"}`. All Tower integers are canonical
@@ -268,7 +269,7 @@ protocol validation, not independent proof against a dishonest supervisor.
 
 ## Verification boundary
 
-Nine authored public integration tests cover actual Hold and fresh independent
+Nine public integration tests cover actual Hold and fresh independent
 publication, same-byte evidence, absence of automatic or actor-triggered retry,
 source loss with spent admission, abandonment, revocation and nonrenewal,
 foreign/lost owners, complete predecessor drift before capture, finite shared
@@ -307,14 +308,6 @@ evidence reaching the new helper input, retained source work after policy-source
 loss, a stale ticket after an intervening topology acknowledgement, and refusal
 when original source custody is detached after ticket selection.
 
-Earlier ordinary native/Tower/client increments received qualified-nightly
-syntax parsing as recorded in their implementation entries. The mediated
-extension has independent source review only: the execution workspace became
-unavailable before formatting, parsing, compilation or runtime verification.
-The prior library compiler memory failure is historical evidence, not a new
-test result. No whole-repository, RCH, production or roadmap qualification is
-claimed.
-
 The native generated extension adds seven public regression functions spanning
 eleven scenario rows, plus five service/admission regression functions and one
 subprocess helper fixture. They exercise same or changed fresh evidence, exact
@@ -322,5 +315,4 @@ Message/Finish output, actual later numerical work invalidating an old Hold,
 independent human rejection, spent failed admission, finite shared allowances,
 resident Message/Message/Finish handoffs, operator revocation and authenticated
 Stop. The fixtures exercise the actual source, socket and helper-process paths;
-their controlled ballots do not establish detector reliability. Source review
-and scoped Rust syntax/format checks are recorded in `IMPLEMENTATION_STATUS.md`.
+their controlled ballots do not establish detector reliability.

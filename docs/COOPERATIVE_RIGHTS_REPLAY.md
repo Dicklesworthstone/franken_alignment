@@ -45,9 +45,6 @@ liabilities, fragmented/Interrupted readers, cancellation, hostile lengths,
 WouldBlock and reader unwinds. Two compile-fail examples prohibit prefix reads
 and cursor cloning. Existing wire/replay tests are preserved.
 
-The required remote-only gate must run on the integrated revision; source/hash
-checks are not runtime, crash, performance or production qualification.
-
 ## Locked file recovery and its existing synchronous consumer
 
 FileJournal::begin_open opens the existing file under its original exclusive

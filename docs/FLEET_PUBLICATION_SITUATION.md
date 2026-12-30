@@ -96,5 +96,4 @@ ordering, nested pages, exact independent bases, immutable captures and foreign
 tokens, every incomplete replay boundary, admission limits/preconsumed inputs,
 empty-vs-unreadable members and anchored rollback without weaker retry.
 
-Source review and Git blob preservation are not compilation or runtime
-qualification. No bead or full FA-136 acceptance condition is closed.
+No bead or full FA-136 acceptance condition is closed.

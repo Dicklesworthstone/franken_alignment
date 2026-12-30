@@ -81,15 +81,14 @@ Individual model tokens and whole-journal replay/fsync remain synchronous.
 
 ## Implementation and verification status
 
-Added the fixed native sequence and eight integration regression functions,
-plus a compile-fail replacement boundary. Positive source tests use real original
-probe uncertainty, residual refinement, fresh native Allow and both keys to one
+Added the fixed native sequence and eight integration regression functions, plus
+a compile-fail replacement boundary. Positive tests use real original probe
+uncertainty, residual refinement, fresh native Allow and both keys to one
 canonical publication. Other tests cover native Deny after refinement, missing
 native output, complete future admission, exact/one-less aggregate budgets,
 lifetime polls, partial cancellation, source and pending-token barriers, richer
 receiver refusal, unchanged archives and manual-phase leases. Existing native
 single-round tests and their model fixtures are unchanged.
 
-Source and hash/whitespace checks do not qualify these authored controls. No
-Bead, runtime admission, detector, independence or production release is
+No Bead, runtime admission, detector, independence or production release is
 certified here.

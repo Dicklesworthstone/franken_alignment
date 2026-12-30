@@ -115,7 +115,7 @@ accounted composition below.
 
 Use the original [evaluator-case and evaluator-assess commands](LIVE_ANDON_EVALUATION.md)
 against that same endpoint. An independent label supplies no effect key and cannot
-release a held message. Source review and parser checks are separate evidence.
+release a held message.
 
 ### Retain prediction through a resident evaluated sequence
 
@@ -326,11 +326,11 @@ the unentered operation available without restoring spent queries. An entered
 promotion spends its own finite operation and numerical allowance even if it
 fails; exact retries only return its retained historical result.
 
-Both successful changes withdraw old review keys according to their original native transitions. Neither
-authorizes another release. A later publication still requires fresh source checks, congress review and a
-separate human key. See [live helper-weight
-promotion](LIVE_CREDIBILITY_PROMOTION.md#combine-with-independent-policy-governance) for the two-grant
-contract. Source and regression coverage are present.
+Both successful changes withdraw old review keys according to their original native transitions.
+Neither authorizes another release. A later publication still requires fresh source checks, congress
+review and a separate human key. See [live helper-weight
+promotion](LIVE_CREDIBILITY_PROMOTION.md#combine-with-independent-policy-governance) for the
+two-grant contract. Tests cover it.
 
 ## Other resident governance selections
 
@@ -809,7 +809,7 @@ runs independent governor/evaluator processes through two Messages, both paid
 promotions, current-policy qualification, reconnect and a held Finish followed
 by Stop.
 
-Three additional same-owner regression definitions in
+Three additional same-owner regression tests in
 `learned/tests/sequence/evaluated_governed/promotions.rs` exercise both paid
 promotion ports over one authenticated Unix connection after a real learned
 Message. They cover policy-first current-policy qualification and actual weight
@@ -818,7 +818,7 @@ finite grants, and a fresh reviewed/human-approved Finish. Their committed
 qualification ballots are synthetic protocol fixtures, not detector-quality
 evidence.
 
-Regression source drives original imported numerical generation, authenticated
+A regression test drives original imported numerical generation, authenticated
 actor and human peers, native congress and separately launched process fixtures.
 It covers all three forecast modes, A/A/Finish continuity, native/process/native
 review, cancellation, lifetime forecast exhaustion, an actual post-Dispatch
@@ -829,11 +829,7 @@ missing independent actors, extra fields and early Finish.
 
 Independent source review found and corrected the owned-forecast observation,
 per-entry wall-deadline and fixed Stop-operation integration seams before
-publication. All 17 changed Rust files in this wave passed nonmutating Rust 2024
-syntax parsing from their exact candidate contents. The normal workspace sandbox
-cannot start on the full device and the required remote-only RCH gate has no
-available worker; no compilation, runtime, Clippy or production qualification is
-claimed. Synthetic enforcement fixtures do not establish model quality or
+publication. Synthetic enforcement fixtures do not establish model quality or
 empirical forecast calibration.
 
 Six additional resident regression functions cover actual on-disk functional
@@ -848,19 +844,18 @@ cover version-two selection, explicit null, real Message/Message/Finish across
 native/process/native review and all three predictor modes, query exhaustion
 across reconnects, source changes, separate human rejection, later path/audience
 conflicts, existing-file preservation, operator collision and stale-epoch refusal
-before new numerical work. These additions have independent source review but
-no new compiler or runtime qualification while the executor is unavailable.
-Human rejection is asserted as its original `CancelledBeforeDispatch` outcome;
-changed-source admission is asserted separately as `Denied`.
+before new numerical work. Human rejection is asserted as its original
+`CancelledBeforeDispatch` outcome; changed-source admission is asserted
+separately as `Denied`.
 
-Six additional authored regression functions cover ordinary anchored singleton
-Message and Finish recovery through actual command, actor, native-helper and
+Six additional regression functions cover ordinary anchored singleton Message
+and Finish recovery through actual command, actor, native-helper and
 human-review paths; fresh human rejection; exhausted original generation; a
 genuinely published but unresolved predecessor; direct unanchored admission;
 and both closed manifest versions.
 
-Authored governed joint-recovery regressions cover plain and mediated
-Message/Finish, one-time activation, separate governor and human decisions,
+Governed joint-recovery regressions cover plain and mediated Message/Finish,
+one-time activation, separate governor and human decisions,
 historical-capsule refusal, policy-promotion invalidation, complete original
 policy/campaign/joint guards and capsule/listener custody.
 

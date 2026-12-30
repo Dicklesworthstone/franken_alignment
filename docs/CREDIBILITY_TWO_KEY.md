@@ -25,10 +25,10 @@ messages may execute before their new fence arrives; this is not atomic remote
 revocation. No current qualification, human key or new effect is implied by an
 inspection or an exact historical retry.
 
-Eight authored native tests exercise permitted two-key publication, old-key and
+Eight native tests exercise permitted two-key publication, old-key and
 missing-fence rejection, exact-contract mismatch, unknown outcomes, historical
 retries, input substitution, mutually exclusive promotion lanes and expiry. This
-is source implementation, not FA-105 closure or production qualification.
+is not FA-105 closure or production qualification.
 
 ## Durable full-input activation and recovery
 
@@ -62,12 +62,11 @@ retrying a historical operation cannot clear this latch. Explicit new activation
 must pass the original evidence requirements. Unconfigured profiles and the
 separate bare FileDelivery recovery contract are unchanged.
 
-Ten additional authored tests exercise actual temporary-file publication and
-reopening, all five injected storage barriers, executed versus unresolved charges,
-new approvals surviving historical retries, strict contract/predecessor checks,
-reserved recovery capacity, unchanged two-key/Core boundaries, post-dispatch input
-drift, legacy behavior, wire subtags, and independently assembled one-over archive
-input. These are deterministic scenarios, not hardware crash testing. No
-production, authenticated-evaluator, statistical calibration or FA-105 completion
-is claimed. Supervisor command-line activation is not implemented by this
-increment.
+Ten additional tests exercise actual temporary-file publication and reopening, all
+five injected storage barriers, executed versus unresolved charges, new approvals
+surviving historical retries, strict contract/predecessor checks, reserved
+recovery capacity, unchanged two-key/Core boundaries, post-dispatch input drift,
+legacy behavior, wire subtags, and independently assembled one-over archive input.
+These are deterministic scenarios, not hardware crash testing. No production,
+authenticated-evaluator, statistical calibration or FA-105 completion is claimed.
+Supervisor command-line activation is not implemented by this increment.

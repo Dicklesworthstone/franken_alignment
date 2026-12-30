@@ -54,7 +54,7 @@ permission to publish an effect or changes the mandatory two-key authority path.
 
 ## Regression coverage and qualification
 
-Twelve authored tests (`shard_files_`) exercise real files and the original native
+Twelve tests (`shard_files_`) exercise real files and the original native
 numerical path. Positive fixtures compute different verdicts for `?` and `!`,
 compare original streamed-reader receipts/work, and continue after source paths
 are removed. Causal negatives include profile failure before index/weight access,
@@ -73,8 +73,7 @@ The targeted command was attempted on 2026-09-22:
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference shard_files_
 ```
 
-Source whitespace and exact upstream preimage blob hashes were checked; these are
-not execution evidence. No broader bead or production qualification is closed.
+No broader bead or production qualification is closed.
 
 ## Cooperative peer and dedicated-process entry points
 
@@ -120,11 +119,10 @@ semantics. File label preflight and actual tensor admission use the SAME value
 from the original `LlamaConfig` receipt. No missing head implicitly enables tying;
 an indexed redundant head must still match normalized embedding bits.
 
-Two additional authored regressions cover omitted and redundant tied heads,
+Two additional regressions cover omitted and redundant tied heads,
 original-loader receipt/prefill parity, independent-mode refusal before weight
 I/O, actual aggregate directory limits and conflicting redundant heads. These
-join the twelve saved file regressions. The rebase does not qualify the new
-sources or the preserved tied-head sources.
+join the twelve saved file regressions.
 
 The published combined feature includes all nineteen saved regressions plus the
-two tied-head integration cases (twenty-one total); none has executed.
+two tied-head integration cases (twenty-one total).

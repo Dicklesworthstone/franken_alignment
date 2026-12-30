@@ -44,12 +44,12 @@ network dial, production activation or trained-checkpoint qualification is added
 
 ## Verification boundary
 
-Twelve authored tests feed actual serialized synthetic SafeTensors through the
-original loader and perform actual native inference. They cover input-dependent
-allow/deny outcomes, original-composition equivalence, sharded loading, exact
-profiles, malformed tokenizers/samplers/monitors, original monitor holds, truncated
-and nonfinite weights, reader-set mismatch, EOF admission and shared budget
-exhaustion. Synthetic parameters test integration, not a learned detector's quality.
+Twelve tests feed actual serialized synthetic SafeTensors through the original
+loader and perform actual native inference. They cover input-dependent allow/deny
+outcomes, original-composition equivalence, sharded loading, exact profiles,
+malformed tokenizers/samplers/monitors, original monitor holds, truncated and
+nonfinite weights, reader-set mismatch, EOF admission and shared budget exhaustion.
+Synthetic parameters test integration, not a learned detector's quality.
 
 No roadmap packet or bead is closed by these source changes.
 
@@ -88,9 +88,9 @@ step/drive interface: exact full-input inference, one-token yields, strict termi
 verdicts and the original commitment/reveal framing. There is no new listener,
 network dial, executor, shared authority or external side-effect capability.
 
-Twelve additional authored tests cover actual regular files and exact limits,
-asset-reader budget conservation, missing/mismatched inputs, directories/symlinks,
-malformed monitors, trailing weights, Interrupted/invalid reads, growing input, and
-real provisioned Unix sockets. A checkpoint-loaded native helper answers the
-original commit/reveal frames; a near-identical monitored hold emits no commitment.
-Invalid salts perform no disk reads, and failed startup closes without a response.
+Twelve additional tests cover actual regular files and exact limits, asset-reader
+budget conservation, missing/mismatched inputs, directories/symlinks, malformed
+monitors, trailing weights, Interrupted/invalid reads, growing input, and real
+provisioned Unix sockets. A checkpoint-loaded native helper answers the original
+commit/reveal frames; a near-identical monitored hold emits no commitment. Invalid
+salts perform no disk reads, and failed startup closes without a response.

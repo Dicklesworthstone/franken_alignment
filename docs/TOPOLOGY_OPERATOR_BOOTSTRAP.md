@@ -52,5 +52,4 @@ Required launch attempted:
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference reserved_bootstrap
 ```
 
-FA-072/FA-073 and their prerequisites remain open. This is unqualified source,
-not a promotion of the implementation or deployment gates.
+FA-072/FA-073 and their prerequisites remain open.

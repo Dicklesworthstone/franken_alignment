@@ -7,11 +7,10 @@ to `NativeEvaluator`'s mandatory control-token termination. See
 [SPECIAL_TOKEN_IMPORT.md](SPECIAL_TOKEN_IMPORT.md) for its strict subset, eleven
 additional importer/helper tests, and the native encoding extension.
 
-2026-09-22: unqualified source implementation of `ByteBpe::from_huggingface_json`,
+2026-09-22: reference implementation of `ByteBpe::from_huggingface_json`,
 `ByteBpe::read_huggingface_json` and `TextDecoder::from_huggingface_reader`.
 Eighteen Rust tests cover it: ten importer tests, four bounded reader tests and
-four original monitored-generation integration tests. No existing receipt
-qualifies it and no bead is closed.
+four original monitored-generation integration tests.
 
 This is input interoperability for the original FA-025 numerical/token-identity
 path. Its consumers are the existing `ByteBpe`, `TextDecoder` and their original
@@ -97,7 +96,7 @@ of an existing live tokenizer. Construction consumes its supplied owner even on
 refusal and performs no inference. Subsequent generate/into_generation operations
 use the original monitored numerical owner, exact token IDs and budget laws.
 
-## Authored regression coverage
+## Tests
 
 The fixtures use permuted IDs and manually specified merge ranks. Positive cases
 cover original-byte spans, every byte mapping, Unicode, both merge representations

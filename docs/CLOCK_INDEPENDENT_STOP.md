@@ -66,7 +66,7 @@ replacement on both sides of clock acquisition, all five storage barriers for
 both phases, cancellation at each cut, independent anchors and insufficient
 capacity. Existing tests and assertions are unchanged.
 
-FA-014 remains open pending exact-revision verification.
+FA-014 remains open.
 
 ## Runnable operator phases
 

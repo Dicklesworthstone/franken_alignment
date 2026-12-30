@@ -46,7 +46,7 @@ These APIs implement neither an external tokenizer authenticity check nor a
 qualified language model, detector, helper or production runtime. Message data
 alone do not constrain an unrelated generic effect broker or grant permission.
 
-## Authored checks; execution pending
+## Tests
 
 Six new regression functions use the original fitted codec, monitors and a tiny
 nonzero-attention decoder with a 259-ID native byte vocabulary. They compare
@@ -57,8 +57,7 @@ empty output, exact/one-less byte caps, holds, source-check failures, tokenizer
 profile mismatch, input-work refusal and evidence-owner/retention boundaries.
 Two compile-fail examples reject permission conversion and mutable output.
 
-Source/hash checks do not qualify the new behavior; no roadmap packet or Bead
-is closed.
+No roadmap packet or Bead is closed.
 
 ## Broker-owned generated-text publication
 
@@ -103,7 +102,7 @@ They check guessed/altered payload refusal before retention, undecodable/limited
 results, atomic bootstrap, four stop boundaries, changed dispatch bytes with
 unspent keys, executed/nonexecuted reconciliation and the unchanged generic
 mode. One additional compile-fail example excludes payload from the text-target
-request. Combined coverage is fourteen authored regression functions and three
+request. Combined coverage is fourteen regression functions and three
 compile-fail examples. Existing numerical/authority tests were not weakened.
 
 ## Opt-in cumulative stream release

@@ -4,15 +4,15 @@
 
 2026-09-22: source implementation of `FileOversight::cancel_and_resolve_request`,
 its supervised-driver integration, and atomic driver pending reconciliation.
-Seventeen regression tests are authored: ten owner tests and seven
+There are seventeen regression tests: ten owner tests and seven
 real-file/Unix-socket driver tests. The tests run with:
 
 ```
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference settlement
 ```
 
-The historical execution receipts do not qualify this change. No broader bead,
-production perimeter, cryptographic receipt or remote-provider gate is closed.
+No broader bead, production perimeter, cryptographic receipt or
+remote-provider gate is closed.
 
 ## Existing consumer and effect boundary
 
@@ -53,7 +53,7 @@ clock/cancellation/sealing while keeping positive publication closed. The actor
 wire retains its weaker request-cancellation contract; this is supervisor work,
 not a new actor-facing command or publication capability.
 
-## Authored regression coverage
+## Tests
 
 Tests use actual durable requests, original whole-input congress rounds,
 independent human-role approval and original endpoint publication. They cover

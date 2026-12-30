@@ -1,9 +1,9 @@
 # Independently pinned pre-output forecast bootstrap
 
-Unqualified source integration for FA-111 and durable recovery (plan 12.7 and
-16). The product consumer is the existing learned-text generation, actor intake
-and two-key publication path. No predictor, numerical engine, likelihood
-process, request book, event tag, dependency or recovery state importer is added.
+Reference integration for FA-111 and durable recovery (plan 12.7 and 16). The
+product consumer is the existing learned-text generation, actor intake and
+two-key publication path. No predictor, numerical engine, likelihood process,
+request book, event tag, dependency or recovery state importer is added.
 
 ## Complete first image and independent recovery
 
@@ -61,7 +61,7 @@ It cannot reissue a lost observer, replace a recovered predictor, or retroactive
 protect an earlier generic owner's actions. Use atomic creation for a first-image
 requirement; this installation method exists for deliberate staged bootstrap.
 
-## Authored regression sources
+## Tests
 
 Seven regression functions compare exact wrapper bytes and independent canonical
 replay, check initial mandatory installation, compare every numerical witness

@@ -108,8 +108,7 @@ The internal target also requires the remote verifier:
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --lib action::consequence::delivery::persistent::observed::helpers::tests
 ```
 
-No Beads packet or production gate is closed. Historical execution does not
-qualify these revisions, and no local compiler fallback was used.
+No Beads packet or production gate is closed.
 
 ## Unchanged boundaries
 

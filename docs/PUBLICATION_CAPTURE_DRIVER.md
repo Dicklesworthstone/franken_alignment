@@ -87,5 +87,4 @@ helper sockets and native human/driver operations. They cover the three
 acquisition boundaries, live phantom versus unrelated updates, second-read and
 post-dispatch loss, caught callback unwind, source-independent receipt/expiry
 paths, successful reads with rejected installation, and the paired concrete-file
-path retaining the native policy-source lease contract. FA-062 remains open for
-verification.
+path retaining the native policy-source lease contract. FA-062 remains open.

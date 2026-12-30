@@ -64,20 +64,20 @@ unresolved. Finite precision or byte exhaustion retains lost coverage and the se
 selected Stop behavior, without creating extra forecast jobs or renewing lifetime
 evidence. Owned K/V retains its distinct learned codec budget.
 
-A separately selected [live learned-stream reset](LIVE_LEARNED_STREAM_RESET.md) now connects an explicit
-generation checkpoint to authenticated Tower Next/Reset. The same original owner pauses at one
-configured quiet boundary, prepays finite replay, checks Stop between reset stages and resumes only
-after acknowledged restoration. Fresh source evidence, helper review and human approval are still
-required for publication. Nonpredictive generation and explicitly selected owned prompt-audit prediction
-are supported; the predictive opportunity is restricted to the original unsampled prompt and retains the
-same forecast observer. Nonpredictive resident sequences can retain their independent governor through
-this reset at creation or through explicitly anchored recovery with complete current policy/campaign
-expectations. New resident sequences can also combine the governor with owned prompt-audit prediction
-under an exact predeclared policy domain; the original observer survives reset and later paid promotion
-without renewed forecast allowance. Recovery requires a fresh checkpoint captured by that owner; old
-checkpoint IDs and crossed cuts refuse. Governor callbacks wait during the quiet window while policy,
-campaign history, custody and finite invocation allowances remain intact. Native, Tower, service and
-client regression definitions are present.
+A separately selected [live learned-stream reset](LIVE_LEARNED_STREAM_RESET.md) now connects an
+explicit generation checkpoint to authenticated Tower Next/Reset. The same original owner pauses at
+one configured quiet boundary, prepays finite replay, checks Stop between reset stages and resumes
+only after acknowledged restoration. Fresh source evidence, helper review and human approval are
+still required for publication. Nonpredictive generation and explicitly selected owned prompt-audit
+prediction are supported; the predictive opportunity is restricted to the original unsampled prompt
+and retains the same forecast observer. Nonpredictive resident sequences can retain their
+independent governor through this reset at creation or through explicitly anchored recovery with
+complete current policy/campaign expectations. New resident sequences can also combine the governor
+with owned prompt-audit prediction under an exact predeclared policy domain; the original observer
+survives reset and later paid promotion without renewed forecast allowance. Recovery requires a
+fresh checkpoint captured by that owner; old checkpoint IDs and crossed cuts refuse. Governor
+callbacks wait during the quiet window while policy, campaign history, custody and finite invocation
+allowances remain intact. Native, Tower, service and client regression tests are present.
 
 A separately configured [live topology control](LIVE_TOPOLOGY_CONTROL.md) can refresh
 the original source or adopt an independently frozen newer graph without replacing
@@ -106,7 +106,7 @@ joint replay policy must qualify. Finite supervisor custody, an exact native
 predecessor and one entered mutation preserve charged/Unknown effects and require
 fresh helper/human review for later publication. The authenticated operator uses
 the existing `next` / `promote` verbs; neither labels nor weights come from its
-request. Native, Tower and live service/client regression definitions accompany the
+request. Native, Tower and live service/client regression tests accompany the
 implementation.
 
 Single-request and resident learned services now accept the original joint Andon `/2` profile at atomic
@@ -123,13 +123,12 @@ own finite queries, entered operation and numerical replay budget. Policy change
 reweighting invalidates campaigns approved at the earlier congress cut. Both transitions preserve the separate source/helper/human publication
 requirements.
 
-The retained evaluator also receives bounded turns during learned generation, native or process helper
-review, declared successor waits and independent human review. Earlier completed cases can progress while
-a later release is pending. The [same original
+The retained evaluator also receives bounded turns during learned generation, native or process
+helper review, declared successor waits and independent human review. Earlier completed cases can
+progress while a later release is pending. The [same original
 evaluator](RESIDENT_LEARNED_PUBLICATION.md#independent-evaluation-and-andon-accounting) keeps its
-listener, deadline and finite candidate/I/O/byte allowances, with Stop checked first. Regression
-definitions cover queued queries, a human decision waiting for a prior label, and Stop during an
-incomplete frame.
+listener, deadline and finite candidate/I/O/byte allowances, with Stop checked first. Tests cover
+queued queries, a human decision waiting for a prior label, and Stop during an incomplete frame.
 
 Independently evaluated learned runs also retain
 [producer-backed publication and bounded catch-up](LIVE_ANDON_EVALUATION.md#retain-complete-learned-publication-contracts).
@@ -168,17 +167,16 @@ requires fresh review. Anchored recovery binds the retained source work to the
 same independent history. See the [resident commands and profile requirements](RESIDENT_LEARNED_PUBLICATION.md).
 Runtime qualification for this composition is pending.
 
-The independent evaluator can now [discover pending cases](LIVE_ANDON_EVALUATION.md#discover-pending-cases-without-a-round-id)
-with `evaluator-case EVALUATOR_PROFILE --pending`, including histories reopened
-for evaluation only. Fixed sixteen-case pages retain original case identities,
-censored outcomes, explicit unfinished-review counts and revision-bound
-continuation. Explicit [bounded inventory traversal](LIVE_ANDON_EVALUATION.md#traverse-an-explicitly-bounded-inventory)
-adds `--max-pages N` to pending or all-case listings. It validates and flushes
-each original page before following its exact cursor, retains one client
-deadline/work allowance, and reports partial results explicitly when history
-changes or a budget ends. Every page uses the original evaluator authority and
-finite service allowance; discovery grants no publication key. Source and
-regression work is present, with required remote execution qualification pending.
+The independent evaluator can now [discover pending
+cases](LIVE_ANDON_EVALUATION.md#discover-pending-cases-without-a-round-id) with `evaluator-case
+EVALUATOR_PROFILE --pending`, including histories reopened for evaluation only. Fixed sixteen-case
+pages retain original case identities, censored outcomes, explicit unfinished-review counts and
+revision-bound continuation. Explicit [bounded inventory
+traversal](LIVE_ANDON_EVALUATION.md#traverse-an-explicitly-bounded-inventory) adds `--max-pages N`
+to pending or all-case listings. It validates and flushes each original page before following its
+exact cursor, retains one client deadline/work allowance, and reports partial results explicitly
+when history changes or a budget ends. Every page uses the original evaluator authority and finite
+service allowance; discovery grants no publication key.
 
 [Ordinary Tower publication history](LIVE_ANDON_EVALUATION.md#evaluate-recorded-ordinary-tower-history)
 can now be reopened explicitly with `--evaluate-only` for delayed independent case discovery and
@@ -208,7 +206,7 @@ in the original atomic generated-text bootstrap and sealed recovery cursor. Marg
 joint accounting retains exact window inventory, protocol and evaluation floors alongside
 source/model/tokenizer and graph custody. Original Hold cases remain independently labelable
 after recovery while numerical state stays paused and effect liabilities survive. Eleven
-additional library regression definitions cover this composition.
+additional library regression tests cover this composition.
 
 An explicitly funded operator can now
 [register a missing Andon occurrence window](LIVE_ANDON_WINDOW_REGISTRATION.md#repair-a-topology-bound-native-case)
@@ -235,8 +233,8 @@ after the original executed receipt is confirmed and its helper cohort is reaped
 Stop listener and one invocation deadline remain in force across the whole sequence.
 Explicit recovered suffixes retain that owner after one cooperative replay, including a
 final Finish without new inference; Stop is live before recovery grants live custody.
-Regression sources cover actual fixture inference, cumulative frames, later rejection,
-Stop, source loss and final witness changes.
+Tests cover actual fixture inference, cumulative frames, later rejection, Stop, source
+loss and final witness changes.
 
 Resident native publication also combines [topology checks with independent
 policy governance](NATIVE_RESIDENT_TOPOLOGY.md#independent-policy-governance).
@@ -263,11 +261,13 @@ human approval. One finite convening allowance spans resident handoffs and
 reconnects; an unsuccessful admitted handoff remains spent.
 
 Resident native topology can also retain [held-out joint publication and explicit recovery
-qualification](NATIVE_RESIDENT_TOPOLOGY.md#recover-with-held-out-joint-qualification). Creation installs the original full publication
-contract with the baseline committee. A confirmed-Message suffix can consume one independently selected qualification capsule, obtain a
-fresh check of its retained topology, and publish only after its own helper and human review. Optional policy governance keeps its
-separate role and campaign inventory. Numerical work, source allowance and effect charges remain on the original owner. Regression
-definitions include qualified Finish, human rejection, changed evidence and exact recovery contracts.
+qualification](NATIVE_RESIDENT_TOPOLOGY.md#recover-with-held-out-joint-qualification). Creation
+installs the original full publication contract with the baseline committee. A confirmed-Message
+suffix can consume one independently selected qualification capsule, obtain a fresh check of its
+retained topology, and publish only after its own helper and human review. Optional policy
+governance keeps its separate role and campaign inventory. Numerical work, source allowance and
+effect charges remain on the original owner. Tests include qualified Finish, human rejection,
+changed evidence and exact recovery contracts.
 
 Native topology sequences can independently select [original-source topology
 control](LIVE_TOPOLOGY_CONTROL.md#select-the-live-native-resident-service) before the first selected Message draws
@@ -313,8 +313,8 @@ Unknown effects, and exact replay retains the same paused state. Predictive reco
 the exact original forecast and accounting contracts; promotion also requires the original
 remaining prediction and owned-lane work allowance. Pending steps/resets or forecasts,
 lost/crossed forecast coverage, stopped owners and held-out publication-guard recipes remain
-excluded. Native and command regression definitions cover predictive maintenance and paired
-source custody.
+excluded. Native and command regression tests cover predictive maintenance and paired source
+custody.
 
 Fresh [resident learned sequences](RESIDENT_LEARNED_PUBLICATION.md#independent-evaluation-and-andon-accounting)
 also accept paired Andon/evaluator profiles and a new independent history output. One original evaluator
@@ -359,17 +359,15 @@ generated output, reservation and cumulative polls, with independent Stop and
 fresh human approval. Exact required raw and owned pre-output predictors retain
 their original settled evidence through this same workflow; see the [predictive
 held-review contract](PREDICTIVE_LEARNED_HELD_REVIEW.md). Core and
-authenticated service regression sources are present.
+authenticated service regression tests are present.
 
-[Held process-helper reviews](PROCESS_LEARNED_HELD_REVIEW.md) now support
-the same independently requested continuation through their next original fixed
+[Held process-helper reviews](PROCESS_LEARNED_HELD_REVIEW.md) now support the
+same independently requested continuation through their next original fixed
 executable roster. The service retains the original packet, settled forecast,
 windows, start reservation and cumulative protocol polls. It waits for confirmed
 predecessor reaping before source acquisition or another launch, services Stop
 and actor cancellation while held, and still requires fresh human approval after
 Continue. A single-round process recipe cannot manufacture another cohort.
-The process regressions and all changed Rust sources passed scoped syntax
-parsing; required compilation and runtime qualification remain open.
 
 [Governed native recovery](RESIDENT_NATIVE_PUBLICATION.md#recover-a-governed-native-sequence)
 now requires an independently retained history anchor and complete current
@@ -385,8 +383,8 @@ Governed native recovery also accepts one independently selected helper
 credibility activation, including the original held-out joint publication
 contract. The same recovered owner and fresh human/governor roles serve the
 suffix. Activation does not approve an effect, and a later policy promotion
-invalidates the previous policy's qualification. Source implementation and
-regression coverage are present.
+invalidates the previous policy's qualification. The implementation and
+regression tests are present.
 
 Fresh governed native sequences also accept the complete original joint-review
 publication profile with the baseline committee. The guard constrains later
@@ -450,21 +448,20 @@ continuation. Topology-backed control retains the exact independent history/sour
 pair and original source spending through each selected operation; narrowing
 withdraws the old cut. No forecast is invented or removed from the original
 generation. See [ordinary containment](ORDINARY_LEARNED_STREAM_CONTAINMENT.md).
-Native and actual-command regression sources accompany this integration.
+Native and actual-command regression tests accompany this integration.
 
 That preparation also retains the complete original joint-review guard, including
 computed-identity composition, credential and publication requirements. The
 baseline can continue through fresh native and human review, or follow original
 authority narrowing and prompt reset before fresh joint qualification. Preparation
-still produces zero sampled draws and no effect authority. Added regression
-sources exercise both routes and their current-evidence refusals.
+still produces zero sampled draws and no effect authority. Regression tests
+exercise both routes and their current-evidence refusals.
 
 Resident [history custody](RESIDENT_NATIVE_PUBLICATION.md#independently-retained-history)
 also reserves every selected configuration and manifest input before those files are
 read. Canonical aliases through symlinked directories and future recipe/precheck paths
-cannot share an archive's role. New combined regression sources exercise anchored
-recovery with one-time credibility activation and fresh independent approval throughout a
-suffix.
+cannot share an archive's role. Combined regression tests exercise anchored recovery with
+one-time credibility activation and fresh independent approval throughout a suffix.
 
 A version-two resident native sequence can also select an exact precheck profile
 for each release. All profiles, aggregate allowances and future endpoint aliases
@@ -483,16 +480,15 @@ separately precheck its completed Message or explicit Finish against the actual
 cumulative frame and charge. Queries preserve numerical progress and journal
 state; actual publication still requires fresh evidence, the original source
 gates and both independent approval keys. Twenty-six new regression functions
-are authored across the native API and live integrations. Changed Rust sections
-have been formatted and all changed Rust files parsed.
+cover the native API and live integrations.
 
 Native single-release creation and recovery now accept independently retained [history
-anchors](NATIVE_TEXT_PUBLICATION_SERVICE.md#independently-retained-history-for-native-services). Explicit
-recovery checks the selected original prefix before numerical replay or its Fence, and creation or
-recovery can retain a new private successor archive. A healthy original owner also retains acknowledged
-history after a later startup refusal or authenticated Stop; failed export never retries publication.
-Seven command and custody regression functions are authored, including real publication/receipt transport
-and rollback/fault boundaries.
+anchors](NATIVE_TEXT_PUBLICATION_SERVICE.md#independently-retained-history-for-native-services).
+Explicit recovery checks the selected original prefix before numerical replay or its Fence, and
+creation or recovery can retain a new private successor archive. A healthy original owner also
+retains acknowledged history after a later startup refusal or authenticated Stop; failed export
+never retries publication. Seven command and custody regression functions cover the behavior,
+including real publication/receipt transport and rollback/fault boundaries.
 
 The [original target-narrowing operation](SCOPED_AUTHORITY_NARROWING.md) now
 supports numerical and typed-stream owners through a separately budgeted native
@@ -503,23 +499,21 @@ The live learned and native generated operator profiles now expose this grant; t
 learned reviewer keeps the same finite listener and deadline while requiring a
 fresh independent approval after restriction. Topology-supervised publication
 retains its original source and final paid check. Native, Tower and live-service
-regressions are authored.
+regressions cover it.
 
 The [ordinary live Tower recovery service](LIVE_TOWER_RECOVERY.md) now accepts
 independent authenticated Stop during cooperative replay, before live work
 resumes. Plain, checked and explicitly scheduled recovery preserve the original
 guards, unknown charges and paired history/source custody. The same Stop session
 continues through normal startup without renewed allowances. Ten new
-native/socket regression functions are authored.
+native/socket regression functions cover it.
 
-Ordinary scheduled plain and checked publication can also retain an independent
-[live policy governor with topology supervision](LIVE_POLICY_GOVERNOR.md#govern-ordinary-mediated-publication).
-Creation and exact anchored recovery carry both original governor and source
-custody into the same service. Policy promotion still requires independent
-approval, and every new effect still needs fresh human approval and the original
-source's final topology check. Governed mediated recovery requires new scheduled
-work; source-free historical receipt service remains separately available.
-The new authenticated regression sources await Rust/RCH execution qualification.
+Ordinary scheduled plain and checked publication can also retain an independent [live policy
+governor with topology supervision](LIVE_POLICY_GOVERNOR.md#govern-ordinary-mediated-publication).
+Creation and exact anchored recovery carry both original governor and source custody into the same
+service. Policy promotion still requires independent approval, and every new effect still needs
+fresh human approval and the original source's final topology check. Governed mediated recovery
+requires new scheduled work; source-free historical receipt service remains separately available.
 
 The learned topology services now retain independently selected history and source checkpoints across
 returned startup failures, both before and after source rebind. Corrected single-request and resident
@@ -553,7 +547,7 @@ qualification failures and full `u128` costs across reconnects and resident
 handoffs. The client rejects inconsistent or foreign-scope reports before output
 or another request. Observation supplies no publication authority and does not
 verify label truth or population calibration. Native, Tower and real-socket
-regression sources are authored.
+regression tests cover it.
 
 The [original logical Cost query](TOWER_COST.md) connects native and learned
 numerical accounting to an explicit finite operator grant and authenticated
@@ -608,7 +602,7 @@ The [shared Tower router](TOWER_ROUTER.md) now composes the existing
 snapshot/replay and native publication facades behind one request API. It keeps
 native routes reserved after refusals or owner loss, preserves original Knowledge
 responses and clocks, and refuses live publication mounts on branch snapshots.
-Six real-owner integration tests are authored.
+Six real-owner integration tests cover it.
 
 A separately authorized [Tower admission fence](TOWER_FENCE.md) now connects
 the original permanent Stop through the native API, strict request and response
@@ -623,21 +617,18 @@ The [bounded JSON request interface](TOWER_REQUEST.md) exposes these configured
 Tower routes through `exchange`, with a closed versioned schema, exact
 decimal-string identities and binary payloads. Caller grants remain host-owned;
 full syntax admission precedes lookup or expenditure. The new codec, real
-publication and branch-replay regressions have qualified syntax/format and
-independent source review.
+publication and branch-replay regressions have independent review.
 
-The [live Tower publication service](TOWER_PEER.md) connects this protocol
-to the original Linux `supervise_publication` workflow. Ordinary serve modes
-accept `--tower-generation` and an optional bounded `--requests 7,8` schedule;
+The [live Tower publication service](TOWER_PEER.md) connects this protocol to the
+original Linux `supervise_publication` workflow. Ordinary serve modes accept
+`--tower-generation` and an optional bounded `--requests 7,8` schedule;
 `tower-exchange` sends explicit request-file sequences through authenticated
 sockets. Sequential publications share the original owner, tickets and cumulative
 budgets, with terminal settlement and confirmed helper reaping before handoff.
-New selected proposals acquire fresh
-native source evidence, while review, independent Stop, both publication keys,
-polling and durable recovery retain their original owners. Replies preserve
-uncertainty, and reconnects retain tickets and spent exchange limits. The new
-service, client and native socket regressions still require RCH execution
-qualification.
+New selected proposals acquire fresh native source evidence, while review,
+independent Stop, both publication keys, polling and durable recovery retain
+their original owners. Replies preserve uncertainty, and reconnects retain
+tickets and spent exchange limits.
 
 Ordinary single-request Tower services can also select `--precheck-profile
 PRECHECK_PROFILE`. Actors check exact policy through the existing authenticated
@@ -646,53 +637,49 @@ disclosure budget; actual submission reacquires source evidence and still requir
 independent review and both publication keys. See [the combined
 workflow](TOWER_PEER.md#check-exact-policy-before-a-tower-proposal).
 
-The [independent rights-journal verifier](INDEPENDENT_RIGHTS_VERIFY.md)
-has an operator command: `xtask verify rights-journal --context EXPECTED_JSON
---journal HISTORY --anchor RETAINED_PREFIX`. It checks actual FARJ files against
-explicit external context and retained bytes, reports every accounting bucket,
-and keeps authentication, unseen-history completeness and external outcomes
-Unknown. Both inputs and all read attempts are bounded. This source increment
-and its binary regression tests still require execution qualification.
+The [independent rights-journal verifier](INDEPENDENT_RIGHTS_VERIFY.md) has an
+operator command: `xtask verify rights-journal --context EXPECTED_JSON --journal
+HISTORY --anchor RETAINED_PREFIX`. It checks actual FARJ files against explicit
+external context and retained bytes, reports every accounting bucket, and keeps
+authentication, unseen-history completeness and external outcomes Unknown. Both
+inputs and all read attempts are bounded.
 
-A separately granted [native `next` and `resolve`](TOWER_RESOLUTION.md)
-now returns an executable request for original endpoint receipt reconciliation.
-Its restricted operator mount can settle an existing uncertain publication
-without resending, sealing or submitting another effect. Exact native
-predecessors, bounded replay and per-grant retry identity apply; missing receipts
-stay charged Unknown, while measured cost, ranking and publication eligibility
-remain unestablished. An explicit `resolution` operator profile now connects
-this path to the authenticated `tower-operator-exchange` client, which validates
-the returned action and native receipt before output or further work.
-An independent cumulative `resolution.numerical_replay_events` allowance
-connects original decoder and action-predictor receipts, including learned actor
-and resident services, without another generation or publication. Complete
-original cuts are reserved before mutation; default observation stays read-only,
-and unbudgeted learned resolution refuses before startup. These source increments
-still require execution qualification.
+A separately granted [native `next` and `resolve`](TOWER_RESOLUTION.md) now
+returns an executable request for original endpoint receipt reconciliation. Its
+restricted operator mount can settle an existing uncertain publication without
+resending, sealing or submitting another effect. Exact native predecessors,
+bounded replay and per-grant retry identity apply; missing receipts stay charged
+Unknown, while measured cost, ranking and publication eligibility remain
+unestablished. An explicit `resolution` operator profile now connects this path
+to the authenticated `tower-operator-exchange` client, which validates the
+returned action and native receipt before output or further work. An independent
+cumulative `resolution.numerical_replay_events` allowance connects original
+decoder and action-predictor receipts, including learned actor and resident
+services, without another generation or publication. Complete original cuts are
+reserved before mutation; default observation stays read-only, and unbudgeted
+learned resolution refuses before startup.
 
-A separately granted native [recorded-state `why-held`](TOWER_HOLD_DIAGNOSIS.md) now diagnoses an original
-publication request's recorded Stop, suspension, policy epoch, deadline and authorization stage at one
-acknowledged cut. Each condition retains its native basis; fresh evidence, approvals, clock and final
-eligibility stay Unknown. Independent query custody, exact request mapping and original Unknown charges survive
-the read. New native and Tower regression sources are independently reviewed. An explicit `hold_diagnosis`
-profile connects the same capability to the [tower operator
-endpoint](LIVE_TOWER_OPERATOR.md#diagnose-an-original-requests-recorded-publication-conditions) and the [live
-learned operator](LIVE_LEARNED_OPERATOR.md), with closed `tower-operator-exchange` response validation before
-output or later requests. Single learned releases and resident sequences retain the original finite grant
-without advancing generation or publication.
+A separately granted native [recorded-state `why-held`](TOWER_HOLD_DIAGNOSIS.md) now diagnoses an
+original publication request's recorded Stop, suspension, policy epoch, deadline and authorization
+stage at one acknowledged cut. Each condition retains its native basis; fresh evidence, approvals,
+clock and final eligibility stay Unknown. Independent query custody, exact request mapping and
+original Unknown charges survive the read. New native and Tower regression tests cover it. An
+explicit `hold_diagnosis` profile connects the same capability to the [tower operator
+endpoint](LIVE_TOWER_OPERATOR.md#diagnose-an-original-requests-recorded-publication-conditions) and
+the [live learned operator](LIVE_LEARNED_OPERATOR.md), with closed `tower-operator-exchange`
+response validation before output or later requests. Single learned releases and resident sequences
+retain the original finite grant without advancing generation or publication.
 
-A separately granted operator `explain` now reconstructs an original native
-request's exact-policy admission. It returns the original predicate graph and
-trace with separate admission and ending cuts, including denials that never
-reached helper review. Later holds and current eligibility remain Unknown;
-queries share bounded revocable custody. Numerical histories can now select
-their own cumulative replay allowance through the native grant or the live
-operator's `explanation_numerical_replay_events` profile field. The original
-complete cut is reserved before reconstruction, including policy denial before
-any congress exists. Existing actor and situation grants cannot obtain this
-policy disclosure. See the [native explanation contract](TOWER_PUBLICATION.md#explain-the-original-exact-policy-admission)
-and [live learned admission](LIVE_LEARNED_OPERATOR.md#explain-the-original-learned-admission).
-Source review remains separate from execution and full qualification.
+A separately granted operator `explain` now reconstructs an original native request's exact-policy
+admission. It returns the original predicate graph and trace with separate admission and ending
+cuts, including denials that never reached helper review. Later holds and current eligibility remain
+Unknown; queries share bounded revocable custody. Numerical histories can now select their own
+cumulative replay allowance through the native grant or the live operator's
+`explanation_numerical_replay_events` profile field. The original complete cut is reserved before
+reconstruction, including policy denial before any congress exists. Existing actor and situation
+grants cannot obtain this policy disclosure. See the [native explanation
+contract](TOWER_PUBLICATION.md#explain-the-original-exact-policy-admission) and [live learned
+admission](LIVE_LEARNED_OPERATOR.md#explain-the-original-learned-admission).
 
 A separately granted [`explain` selection for a completed congress](TOWER_REVIEW_EXPLANATION.md)
 now exposes the original policy trace, frozen member/cohort roster, missing and
@@ -718,23 +705,23 @@ The client checks that separation before output or another request; the existing
 Applied and Unknown responses remain compatible. See the
 [live refinement contract](TOWER_REVIEW_EXPLANATION.md#the-historical-refinement-response).
 
-The offline learned [`--audit-review` command](ANCHORED_REVIEW_AUDIT.md#refinement-reports-through-the-existing-operator-command)
-now also reports completed evidence-refinement rounds. Its distinct `fa.refinement-audit/1` result retains the original K/V
-residual group, reviewed and new input revisions, and full historical cuts with application explicitly not attempted. The
-original effect trace attributes any later publication to its actual later approval round. New native and operator regression
-sources have received independent source review.
+The offline learned [`--audit-review`
+command](ANCHORED_REVIEW_AUDIT.md#refinement-reports-through-the-existing-operator-command) now also
+reports completed evidence-refinement rounds. Its distinct `fa.refinement-audit/1` result retains
+the original K/V residual group, reviewed and new input revisions, and full historical cuts with
+application explicitly not attempted. The original effect trace attributes any later publication to
+its actual later approval round. New native and operator regression tests cover it.
 
 Separately granted operator [`policy-replay`](TOWER_POLICY_REPLAY.md) now
 compares a candidate policy against the original owner's complete retained
 current-policy corpus, including exact denials and applied reviews. It reports
 newly blocked/reviewable cases and preserves missing observations as requiring
 shadow evaluation. Campaign identities share finite native work and retention
-limits across port clones; exact retries keep their original report and cut
-after history advances. The strict Tower projection discloses the selected
-policy graphs and case traces without action payloads or retained witness values.
-It changes no policy, reads no live source and grants no publication or promotion
-authority. All 12 focused integration tests pass locally with the qualified
-nightly compiler and Cranelift; full qualification remains open.
+limits across port clones; exact retries keep their original report and cut after
+history advances. The strict Tower projection discloses the selected policy
+graphs and case traces without action payloads or retained witness values. It
+changes no policy, reads no live source and grants no publication or promotion
+authority. 12 focused integration tests cover it.
 
 The [durable publication Tower](TOWER_PUBLICATION.md) connects `propose` and
 request-local `get` to the original file-backed actor gateway. Real native

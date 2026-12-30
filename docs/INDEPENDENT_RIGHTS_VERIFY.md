@@ -93,9 +93,7 @@ Input acquisition and syntax failures have distinct structured errors. Neither
 success nor failure repairs, truncates, appends to, or retries an effect from
 either input. Repeating the command performs a new observational verification.
 
-The command and thirteen binary integration tests are implemented in source.
-Independent source review and available rolling-nightly syntax/format checks
-completed.
+The command and thirteen binary integration tests are implemented.
 
 ## What the profile establishes
 
@@ -227,13 +225,13 @@ dependency closure. This validates canonical native Journal bytes and reference
 Rights outcomes when executed; it does not exercise FileJournal locks, fsync,
 crash recovery, endpoint execution or the full workspace.
 
-Eight core unit tests and six native integration tests are authored. The native
+There are eight core unit tests and six native integration tests. The native
 producer defines 51 scenarios: 12 accepted and 39 rejected. The cases include
-both formats, complete native lifecycles, conservation,
-explicit recovery capacity, exact anchors and valid suffixes. Adversarial
-histories recompute their CRCs so semantic negatives reach the intended reducer
-boundary. The existing plumless/buckeroo collision supplies a causal control:
-equal native heads, different exact history bytes.
+both formats, complete native lifecycles, conservation, explicit recovery
+capacity, exact anchors and valid suffixes. Adversarial histories recompute
+their CRCs so semantic negatives reach the intended reducer boundary. The
+existing plumless/buckeroo collision supplies a causal control: equal native
+heads, different exact history bytes.
 
 No current-revision test pass, complete gate pass, bead closure or production
 assurance is claimed.

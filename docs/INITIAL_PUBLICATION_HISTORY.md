@@ -9,10 +9,10 @@ supervise_publication create-checked CONFIG SUBMIT_JSON WITNESS_PROFILE --retain
 ```
 
 Both accept the existing optional `--reviewer-profile REVIEWER_JSON`, in either
-order after the positional inputs. With this explicit output flag the option
-set is closed: recovery profiles, input anchors, continuation modes and credibility
+order after the positional inputs. With this explicit output flag the option set is
+closed: recovery profiles, input anchors, continuation modes and credibility
 activation are not initial-creation instructions. Unflagged commands and learned
-creation keep their existing behavior. This is unqualified reference source.
+creation keep their existing behavior.
 
 ## Start the same original owner
 
@@ -82,7 +82,7 @@ Trusted storage, cooperating writer locks, protected configuration, independentl
 retained archives, helper provenance and reviewer authentication remain host
 assumptions. Joint rollback of both journal and archive is not prevented here.
 
-## Regression sources and qualification
+## Tests and qualification
 
 Eleven new regression functions use the existing helper-process and reviewer-
 socket fixtures, actual actor requests, original journal and anchor codecs, and
@@ -94,9 +94,6 @@ actor epochs; checked witness success versus a phantom insertion; poisoned-owner
 refusal paired with healthy export; and actual create/resume command dispatch.
 Existing continuation and qualification tests are unchanged.
 
-The required targeted Cargo tests and unchanged xtask gate are attempted via
-`RCH_REQUIRE_REMOTE=1 rch exec`; the absent launcher stops execution before Cargo.
-No compilation, rustfmt, Clippy, runtime, release, full FA-014 or
-production-activation qualification is claimed. This feature supplies the
-previously missing first archive for actual operator continuation; it changes no
-dependency, runtime, journal format or actor verb.
+This feature supplies the previously missing first archive for actual operator
+continuation; it changes no dependency, runtime, journal format or actor verb.
+Full FA-014 and production activation are not claimed.

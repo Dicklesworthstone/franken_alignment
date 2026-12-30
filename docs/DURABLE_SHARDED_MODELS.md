@@ -59,6 +59,5 @@ partial continuation versus single-file inference with equal work, and held-run
 recovery. The existing tied-head/legacy tests are unchanged. The shared splitter
 only partitions test F32 archives; production never rewrites an input archive.
 
-Source/hash/whitespace checks do not qualify execution, trained-model behavior,
-detector quality or production deployment. No Beads item is closed and no
-historical receipt certifies this addition.
+The tests do not qualify trained-model behavior, detector quality or production
+deployment.

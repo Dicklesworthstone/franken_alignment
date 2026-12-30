@@ -76,12 +76,11 @@ source position; a corrected call can retry that same cut.
 
 The declared-history command uses this explicit API for each input cut. Its
 basis remains caller-declared with unsupported origin authentication and control
-sequence zero; it does not manufacture an authority clock from file order.
-Nine additional public regression definitions in
-`standing_oversight_basis.rs` cover independent clocks, all five generation
-changes, proof degradation and explicit refresh, changed identities, epoch
-mismatches, rollback and atomic support replacement. These definitions await
-required RCH compilation and execution.
+sequence zero; it does not manufacture an authority clock from file order. Nine
+additional public regression tests in `standing_oversight_basis.rs` cover
+independent clocks, all five generation changes, proof degradation and explicit
+refresh, changed identities, epoch mismatches, rollback and atomic support
+replacement.
 
 Named-route observations likewise retain an independent control cut, initially
 zero. `observe_cut_at_control_seq` explicitly selects a nondecreasing authority

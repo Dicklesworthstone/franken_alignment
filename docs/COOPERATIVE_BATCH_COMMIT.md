@@ -76,8 +76,7 @@ canonical files with private deterministic hooks; they are not power-loss proof.
 
 The existing file.rs implementation body was checked byte-for-byte against its
 fetched upstream preimage. Only module/type exports and an explicit incomplete-
-commit error were added there. Source whitespace and patch checks passed in the
-selected-file workspace. The tests run with:
+commit error were added there. The tests run with:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-journal

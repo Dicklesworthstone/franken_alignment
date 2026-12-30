@@ -61,7 +61,7 @@ checked before allocating names; the same native constructor validates imports.
 Older readers reject version two rather than silently losing recognition. This is
 a tokenizer DATA format extension, not a change to the authority/action journal.
 
-## Authored regression coverage
+## Tests
 
 Tests pair named and unnamed controls, longest/overlapping matches, Unicode and
 binary input, boundaries around actual BPE merges, exact/one-over registration and

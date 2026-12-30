@@ -59,8 +59,7 @@ bytes or numerical products. One historical event, the actual checkpoint
 recomputation/reset, witness encoding and filesystem replacement remain
 synchronous. This API provides scheduling opportunities during history
 reconstruction, not a hard cancellation-latency guarantee or a native socket
-reset protocol. The new regression definitions require the normal remote RCH
-compilation and runtime gate before qualification.
+reset protocol.
 
 ## Receipt-confirmed native stream checkpoints
 
@@ -254,10 +253,10 @@ Once a new numerical reset starts, failure to encode or persist its result, or a
 
 Six public integration tests cover exact next-sample replay, held-state recovery, capture/reset idempotency, explicit recovery pause, old-key rejection, unknown-effect accounting, new two-key publication, native budget refusal and numerical witness tampering. Two unit tests cover the new input codec, all truncations and invalid bounds; one compile-fail doctest rejects checkpoint-to-permit conversion.
 
-Additional driver regression definitions in `tests/file_driver_decoder_reset.rs`
-cover next-sample replay followed by fresh socket review and two-key publication,
-old automatic/human key rejection, historical retry during a new review and
-reserved job, foreign and insufficient-budget preflight, entered replay failure,
+Additional driver tests in `tests/file_driver_decoder_reset.rs` cover next-sample
+replay followed by fresh socket review and two-key publication, old
+automatic/human key rejection, historical retry during a new review and reserved
+job, foreign and insufficient-budget preflight, entered replay failure,
 sent/Unknown accounting, paused recovery and unfinished generation. Three
 real-child scenarios in `tests/file_driver_decoder_reset_processes.rs` cover
 immediate retirement, retirement after a trusted raw-host reset, and the same

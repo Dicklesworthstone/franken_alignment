@@ -28,6 +28,6 @@ the inventory remains trusted operator configuration. It also does not upgrade a
 cooperative/observe-only route, create a permit, or infer that the inventory is a
 complete deployment perimeter.
 
-Source coverage pairs a valid single-broker route with an otherwise identical
+Test coverage pairs a valid single-broker route with an otherwise identical
 multi-broker family that remains parseable but cannot construct a concrete effect
 broker. No Beads or production-gate status is changed.

@@ -168,5 +168,5 @@ input-dependent frames and reveal gating, and compare a positive congress submis
 with a held native worker that remains missing and cannot authorize. There is no
 endpoint execution in the congress test. A further loop test preserves the first
 native failure when deadline expiry coincides with that failure. Synthetic weights,
-source checks, a built process or a zero exit are not detector calibration, model
-authenticity, independence, sandbox qualification or production release.
+a built process or a zero exit are not detector calibration, model authenticity,
+independence, sandbox qualification or production release.

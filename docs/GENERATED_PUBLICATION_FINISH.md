@@ -54,13 +54,13 @@ anti-rollback protection, clock authentication or detector-quality evidence.
 
 ## Implementation and verification
 
-Six authored regression functions use actual native model computation, original
-source capture, epoch-pinned helper subprocesses, peer-checked reviewer sockets
-and canonical publication. Cases include closure after an ordinary message and
-at the exact stream byte/message ceiling, full-frame charging, unchanged numerical
-state, independent rejection, wrong source/recipe/budget and reused IDs, source
-loss, rejected predecessors and closed command-option admission. Synthetic model
-weights and test decisions are not empirical safety or human-understanding proof.
+Six regression functions use actual native model computation, original source
+capture, epoch-pinned helper subprocesses, peer-checked reviewer sockets and
+canonical publication. Cases include closure after an ordinary message and at the
+exact stream byte/message ceiling, full-frame charging, unchanged numerical state,
+independent rejection, wrong source/recipe/budget and reused IDs, source loss,
+rejected predecessors and closed command-option admission. Synthetic model weights
+and test decisions are not empirical safety or human-understanding proof.
 
 The tests run with:
 

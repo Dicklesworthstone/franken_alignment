@@ -53,10 +53,9 @@ ordinary journal slots, requests the original stop, fails the following clock,
 and requires the same children to be stopped/reaped before recovery completes.
 Fixed helper verdicts are fixtures, not trained-model effectiveness evidence.
 
-Combined source coverage: twenty scenarios in twenty-one Rust test functions,
-including one inert subprocess entry point, plus one compile-fail example. All
-original test bodies and assertion strengths are retained. Source/patch integrity
-checks are not crash qualification. No dependency, original reducer, bootstrap
-bytes, license, historical result or Beads status is changed. The finite
-logical-reserve and operator-controlled-storage limits documented in
+Combined coverage: twenty scenarios in twenty-one Rust test functions, including
+one inert subprocess entry point, plus one compile-fail example. All original
+test bodies and assertion strengths are retained. No dependency, original
+reducer, bootstrap bytes, license, historical result or Beads status is changed.
+The finite logical-reserve and operator-controlled-storage limits documented in
 FILE_RECOVERY_CAPACITY.md remain in force.

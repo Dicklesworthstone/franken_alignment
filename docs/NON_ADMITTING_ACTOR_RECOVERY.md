@@ -100,6 +100,5 @@ executed charge remains. Both original durable host types are exercised.
 Each recovery port type has a compile-fail boundary rejecting conversion to
 an admitting capability.
 
-The finite-selection increment has independent source review only. These changes advance the
-FA-107/FA-014 reference recovery integration without claiming whole-packet or roadmap
-qualification.
+These changes advance the FA-107/FA-014 reference recovery integration without claiming
+whole-packet or roadmap qualification.

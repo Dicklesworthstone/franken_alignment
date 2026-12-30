@@ -1,6 +1,6 @@
 # Paired learned-monitor policy comparison
 
-## Source addition; not qualified
+## What it does
 
 `sampling::replay::comparison` supplies an L7 experiment over the existing
 learned-audited generator. It serves plan sections 10.13, 11.3, 12.2 and 14.5:
@@ -98,7 +98,7 @@ source-check/refinement ceilings or mutate a source subsequently held after the
 saved checkpoint. Persisted experiments and automatic policy promotion are not
 implemented by this API.
 
-## Authored verification
+## Tests
 
 Nineteen integration test functions and one private unit test exercise the
 original numerical engine and
@@ -113,6 +113,3 @@ original telemetry ceilings; and separate reconstruction accounting. The private
 unit test corrupts four expected-state fields after a valid control and requires
 the original verifier to reject each without releasing a pair. Four compile-fail
 examples prohibit executable/mutable arm access and incomplete-preparation escape.
-
-Static review is not a substitute for the required gate, and historical
-execution receipts do not qualify this source.

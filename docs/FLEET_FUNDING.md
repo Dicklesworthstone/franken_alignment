@@ -68,7 +68,7 @@ not an imported authority token or a durable recovery image.
 
 ## Verification and limits
 
-Ten authored unit tests exercise shared reservations, atomic admission failures,
+Ten unit tests exercise shared reservations, atomic admission failures,
 stopped-child reallocation, delayed execution, sealed nonexecution, duplicate
 receipts, retention loss, cross-domain capability substitution and integer limits.
 Ten additional tests cover multi-domain stop/drain, missing and foreign endpoints,

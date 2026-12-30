@@ -69,8 +69,7 @@ independent oracles remain: original structured refinement and full derived
 opaque equality. One compile-fail example protects the immutable opaque view.
 
 The existing publication tests and journal encodings are not changed to obtain
-passing results. All Rust tests and compile-fail examples still require execution
-against the integrated revision, including the full original gate:
+passing results.
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check

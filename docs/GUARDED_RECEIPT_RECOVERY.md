@@ -9,8 +9,8 @@ supervise_publication resume CONFIG SUBMIT_JSON --guarded RECOVERY_PROFILE
 
 The unflagged `resume`, checked modes, and both stop recovery modes retain their
 original behavior. No failed guarded read, replay or reconciliation falls back
-to an unguarded opener. This is a reference implementation awaiting execution
-qualification, not a new production release or remote effect adapter.
+to an unguarded opener. This is a reference implementation, not a new production
+release or remote effect adapter.
 
 ## Separate, explicit operator intent
 
@@ -126,10 +126,8 @@ unknown charges; and actual CLI dispatch without live evidence or qualification.
 One additional native test pairs missing/incomplete request refusal with original
 recorded admission and successful guarded reconciliation. Existing tests remain.
 
-At original authoring, targeted and full-gate RCH dispatches stopped at missing
-`rch` before Cargo, supplying no compilation, test, formatting or Clippy evidence.
-Later exact-source standard-backend results and remaining qualification failures
-are recorded in [implementation status](../IMPLEMENTATION_STATUS.md); no Bead or
-FA-014 acceptance is closed by the receipt integration.
-This serves plan 16.4/16.5/16.9 and 17.1, FI-A02, with the same journal format,
-actor verbs, original authority semantics and dependency set.
+Exact-source results are recorded in [implementation
+status](../IMPLEMENTATION_STATUS.md); no Bead or FA-014 acceptance is closed by
+the receipt integration. This serves plan 16.4/16.5/16.9 and 17.1, FI-A02, with
+the same journal format, actor verbs, original authority semantics and dependency
+set.

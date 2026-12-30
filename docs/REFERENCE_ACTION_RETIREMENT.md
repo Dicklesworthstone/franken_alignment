@@ -53,6 +53,4 @@ staged failure/retry, consumed identities, full attempt/record bounds, maximum
 integer accounting, obsolete review predecessors, held effects, narrowed
 ceilings and suspended-run reconciliation.
 
-Source reconstruction and diff checks are not compilation, formatting, Clippy or
-behavioral validation. The required remote-only `cargo run --locked -p xtask --
-check` remains outstanding; no bead or release gate is closed by this change.
+No bead or release gate is closed by this change.

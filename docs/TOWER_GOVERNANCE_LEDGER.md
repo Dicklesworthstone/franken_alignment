@@ -171,7 +171,7 @@ Unknown, Withheld, exhaustion and refusal remain distinct non-authority states.
 
 ## Verification boundary
 
-Native and Tower regression sources perform actual reference reviews and
+Native and Tower regression tests perform actual reference reviews and
 independent assessments, including censored-label resolution, same-origin
 deduplication, two false-hold charges exceeding `u64` total cost, and a later
 permitted publication requiring the original independent keys. Causal cases

@@ -287,13 +287,7 @@ original grant custody across reconnects, real authenticated pagination,
 altered or substituted captures, finite caller/profile/transport/native bounds,
 wrong peers, owner/output loss, and learned publication before and after its
 independent human approval. They are under the example's operator and client
-`journal_tail` test modules. Their source also passes the installed formatter's
-syntax check.
-
-This session has no configured RCH executable or worker and lacks the qualified
-`nightly-2026-09-08` toolchain. Source review and permitted syntax-only checks do
-not establish compilation or runtime success. The implementation remains open
-for required RCH verification; no bead or full roadmap packet is closed.
+`journal_tail` test modules.
 
 Additional composition regressions exercise Tail-discovered request/round
 metadata through the independent completed-review Explain grant; separate
@@ -301,13 +295,11 @@ Tail/Fence custody with a retained charged Unknown and a refunded undispatched
 reservation; and an original capture retained across a real learned resident
 handoff and reconnect. The Fence fixture preserves the deployed clock domain
 when selecting its native review profile so the positive test reaches the
-original authenticated service. These tests remain authored source pending RCH
-execution; see the [composition tests](../crates/fa-reference/examples/supervise_publication/workflow/actor_service/operator/tests/tail_composition.rs).
+original authenticated service. See the [composition
+tests](../crates/fa-reference/examples/supervise_publication/workflow/actor_service/operator/tests/tail_composition.rs).
 
 Nine additional finite-follow regression functions use the original native
 owner and socket transport. They cover events arriving during pagination,
 empty observations followed by new work, cumulative caller/profile/native
 limits, altered later bases, owner/grant loss, write/flush failure, deadline
-expiry and strict option admission. The changed client and test sources pass
-scoped rustfmt and whitespace checks. They remain authored regressions pending
-compilation and execution through the unavailable required RCH runner.
+expiry and strict option admission.

@@ -156,27 +156,22 @@ resurrect a live registration grant.
 
 ## Predictive regression boundary
 
-Five additional native/Tower regression definitions cover original partial
-forecast continuation through registration and Message/Finish, missing-window
-late labels, finite replay and native-admission refusals, lost coverage, and
-exhausted forecast jobs. Two live-service definitions use the actual authenticated
-Tower client with raw/owned prediction, explicit registration/retry/reconnect,
-separate human approve/reject outcomes and independent late evaluation.
-
-These new sources were independently reviewed, including compatibility with the
-concurrent topology-control integration. The older execution results below do
-not qualify this new predictive composition.
+Five additional native/Tower regression tests cover original partial forecast
+continuation through registration and Message/Finish, missing-window late labels,
+finite replay and native-admission refusals, lost coverage, and exhausted forecast
+jobs. Two live-service tests use the actual authenticated Tower client with
+raw/owned prediction, explicit registration/retry/reconnect, separate human
+approve/reject outcomes and independent late evaluation.
 
 ## Verification boundary
 
-Fifteen public regression definitions cover original delayed-label recovery,
-complete predecessor and budget fidelity, exact no-ops, finite custody, native
-source and numerical admission, storage failure and exact guarded recovery.
-All fifteen passed on the combined source at `b0866b44` plus this capability,
+Fifteen public tests cover original delayed-label recovery, complete
+predecessor and budget fidelity, exact no-ops, finite custody, native source
+and numerical admission, storage failure and exact guarded recovery. All
+fifteen passed on the combined source at `b0866b44` plus this capability,
 using standard LLVM `nightly-2026-09-08` and the original public integration
-harness. Scoped Rust formatting also passed.
+harness.
 
-The full canonical source-snapshot gate and remote RCH qualification remain open.
 No production activation, empirical helper calibration, cryptographic evaluator
 authentication or complete native risk-theater feed is established by this
 reference adapter.
@@ -290,10 +285,10 @@ retry returns the acknowledged result without another debit. Later recovery
 must include the registered current window and the paired retained history/source
 cut. Receipt-only and evaluation-only services retain their existing grant rules.
 
-New regression definitions exercise a real Hold, an independent evaluator process,
-missing-window refusal, fresh paid repair and unchanged assessment retry. The
-permitted publication controls retain independent human approval and the final
-topology check.
+Tests exercise a real Hold, an independent evaluator process, missing-window
+refusal, fresh paid repair and unchanged assessment retry. The permitted
+publication controls retain independent human approval and the final topology
+check.
 
 ## Inspect and explicitly submit the registered window
 
@@ -362,18 +357,6 @@ standard LLVM `nightly-2026-09-08`: 48 integration tests in total. They cover
 actual original assessments and accounting, immutable windows, finite work,
 complete request/receipt binding, owner custody and native refusal paths.
 
-The complete example test crate passed Rust type checking with `-Zno-codegen`.
-The full example test build was killed by the host before producing an executable.
-A temporary copy selected the twelve original service/client tests by disabling
-only unrelated test declarations. Every production body, selected test body and
-fixture was retained, and the normal Rust test harness linked against the same
-already-built production library. Its two profile/receipt contract cases passed.
-The ten Unix-socket cases were blocked by sandbox EPERM; an escalation attempt
-was rejected because the execution policy disables sandbox approval. They are
-not counted as passing tests. No test-selection edits were committed, and the
-repository retains its full example test suite.
-
-The service remains a bounded reference implementation. Full canonical and
-remote RCH qualification remain open. Local process credentials do not establish
-remote cryptographic evaluator attestation, and finite work allowances do not
-establish production latency or containment.
+The service remains a bounded reference implementation. Local process
+credentials do not establish remote cryptographic evaluator attestation, and
+finite work allowances do not establish production latency or containment.

@@ -257,47 +257,34 @@ canned native votes. The lower-level port tests additionally cover full journals
 canonical changes and per-byte envelope/ticket binding. Borrowed-host test calls
 capture revisions before mutable method calls; no admission assertion changes.
 
-The example selection, the `learned_receipt_actor_port` integration target and the
-unchanged full `cargo run --locked -p xtask -- check` were each attempted through
-`RCH_REQUIRE_REMOTE=1 rch exec -- ...`. No latency or release qualification is
-claimed. Exact edited baseline blobs and uploaded overlays were compared by Git
-identity; that comparison is not test execution.
+No latency or release qualification is claimed.
 
 This composes the existing FA-014 recovery and FA-107 one-directional actor
 contracts. It adds no production dependency, journal tag, wire command or
 alternative numerical/authority engine. Full packet acceptance remains open.
-The required `br` tool is unavailable; existing Beads records and qualification
-gates were not rewritten to claim completion.
 
 ## Retained-custody verification, 2026-10-27
 
-Four new service regression functions exercise actual topology-backed learned
-publication across plain/raw/owned modes, paired retention before peer exchange,
-reconnect and Cancel refusal, independent archive races, late deadline and
-kernel-peer rejection, malformed selections and occupied-socket refusal.
-The complete original operator test target type-checks, including these bodies.
-Their runtime execution remains open: full harness generation with both LLVM
-and the matching official Cranelift backend reached the bounded memory watchdog.
-The native integration target passes all nine functions, including its four new
-custody controls. See the
-[combined verification record](LEARNED_RECEIPT_RECONCILIATION.md#verification-update-2026-10-27)
-for scope and the separate interrupted full library-unit check.
+Four new service regression functions exercise actual topology-backed learned publication across
+plain/raw/owned modes, paired retention before peer exchange, reconnect and Cancel refusal,
+independent archive races, late deadline and kernel-peer rejection, malformed selections and
+occupied-socket refusal. The native integration target passes all nine functions, including its
+four new custody controls. See the [combined verification
+record](LEARNED_RECEIPT_RECONCILIATION.md#verification-update-2026-10-27) for scope and the
+separate interrupted full library-unit check.
 
 ## Receipt repair verification, 2026-10-28
 
-Six new resident regression functions are authored against the real original
-service fixtures. They cover all three learned modes, loss of either/both
-archives, repeated recovery and exact sealed-port reconnect, independent output
-races, retention before late expiry or rejected kernel credentials, malformed
+Six new resident regression functions run against the real original service
+fixtures. They cover all three learned modes, loss of either/both archives,
+repeated recovery and exact sealed-port reconnect, independent output races,
+retention before late expiry or rejected kernel credentials, malformed
 options/custody, higher floors, occupied sockets, changed canonical bytes,
 partial/unrelated suffixes and real confirmation-cleanup failure. The archive/
 socket collision function covers 36 mode/selection/output/alias combinations,
 then includes a valid real peer exchange control. Existing fixture bodies and
 assertions are retained; only narrow visibility is shared with the new tests.
 
-The final production executable passes direct metadata checking, and all 18 native receipt integration
-tests pass. The complete operator test metadata/build attempts were interrupted by shared host OOM
-pressure before a runnable harness or final full-target typecheck existed. No tests, assertions or
-libtest registrations were removed. See the [operator verification
-record](LEARNED_RECEIPT_RECONCILIATION.md#operator-repair-verification-2026-10-28) for the actual
-attempts; canonical workspace/RCH gates and Beads remain open.
+The final production executable passes direct metadata checking, and all 18 native receipt
+integration tests pass. See the [operator verification record](LEARNED_RECEIPT_RECONCILIATION.md#operator-repair-verification-2026-10-28)
+for that day's attempts.

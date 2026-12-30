@@ -332,16 +332,13 @@ within `output_bytes` before the first stdout byte. An output-device failure can
 still interrupt transport of that complete encoding; it changes no authority or
 effect state.
 
-The regression source exercises real durable proposal/review histories, positive
-relaxation and tightening, unobserved-branch shadow requirements, writer-lock
-coexistence without evidence/helper files, reopen replay, byte-preserving
-no-mutation checks, invalid/truncated/wrong-profile histories, strict request
-admission, all closed predicate encodings, resource exhaustion, deadline phases,
-and output failure. No live policy promotion is exposed by this command; native
-promotion remains governed by [DURABLE_POLICY_CAMPAIGN_GUARD.md](DURABLE_POLICY_CAMPAIGN_GUARD.md).
+The regression tests exercise real durable proposal/review histories, positive relaxation and
+tightening, unobserved-branch shadow requirements, writer-lock coexistence without evidence/helper
+files, reopen replay, byte-preserving no-mutation checks, invalid/truncated/wrong-profile
+histories, strict request admission, all closed predicate encodings, resource exhaustion, deadline
+phases, and output failure. No live policy promotion is exposed by this command; native promotion
+remains governed by [DURABLE_POLICY_CAMPAIGN_GUARD.md](DURABLE_POLICY_CAMPAIGN_GUARD.md).
 
 Learned-command regressions additionally exercise the six guard configurations,
-independent custody, current-policy corpus selection, missing observations,
-strict mode exclusion, deadlines, output failure and byte-preserving reads.
-These added tests and the new native finalizer require execution on the configured
-remote builder; source review is not runtime or production qualification.
+independent custody, current-policy corpus selection, missing observations, strict
+mode exclusion, deadlines, output failure and byte-preserving reads.

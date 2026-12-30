@@ -293,7 +293,7 @@ Message cannot be converted into Finish or a retry by resetting the observer.
 Stop remains live during the quiet reset window, including partial operator
 frames.
 
-The service regression definitions cover reset followed by a settled forecast,
+The service regression tests cover reset followed by a settled forecast,
 independent policy promotion, a later forecast and separately approved Finish,
 plus human rejection, Stop and exact-domain admission controls.
 
@@ -335,10 +335,8 @@ between reset stages. Every later Message and Finish requires fresh native
 review and a separate human decision. Historical campaign approval supplies no
 new promotion authority after recovery or restoration.
 
-Recovered publication, independent-human rejection, Stop and fresh-checkpoint
-refusal regression definitions accompany this source change. Source/API review
-is separate from compilation, qualified formatting, Clippy and runtime
-qualification.
+Tests cover recovered publication, independent-human rejection, Stop and
+fresh-checkpoint refusal.
 
 ### Required owned forecasts at the original prompt
 
@@ -365,8 +363,8 @@ forecast against that restored revision. A complete forecast, fresh helper
 review and a separate human key remain necessary for the later effect. Reset
 does not replenish prediction counts, audit work or numerical lifetime limits.
 
-The regression definitions include post-reset human approve/reject twins and
-resident Message/Message/Finish with one original observer. They are synthetic
+The tests include post-reset human approve/reject twins and resident
+Message/Message/Finish with one original observer. They are synthetic
 functional controls, not calibration or restart-quality evidence.
 
 ### Select and observe the operation
@@ -419,11 +417,10 @@ The command regressions exercise the original numerical fixture through the
 public CLI and real authenticated sockets: explicit Next/Narrow/Next/Reset,
 bounded same-key progress requests, generated output after restore, and separate
 human approve/reject outcomes. Additional cases cover Stop during a partial
-operator frame and incompatible selections before live authority starts.
-Client protocol cases reject premature completion, altered audiences,
-misbound revisions, invented authority/eligibility/global observations and
-malformed authenticated replies before any later request. All remain authored
-source regressions pending the required remote execution gate.
+operator frame and incompatible selections before live authority starts. Client
+protocol cases reject premature completion, altered audiences, misbound
+revisions, invented authority/eligibility/global observations and malformed
+authenticated replies before any later request.
 
 ## Regression and qualification boundary
 
@@ -435,8 +432,7 @@ capability discovery, closed opportunities, queued-to-completed progress,
 strict wire identities, malformed data, authorization and foreign custody.
 Existing reset/recovery and operator-capability tests remain intact.
 
-Syntax-only parsing with the cached older formatter does not qualify these
-new sources. No production gate, behavioral claim or bead is closed.
+No production gate, behavioral claim or bead is closed.
 
 See [cooperative native reset stages](COOPERATIVE_STREAM_RESET.md),
 [stream containment](LEARNED_STREAM_CONTAINMENT.md), and

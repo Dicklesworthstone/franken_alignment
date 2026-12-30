@@ -46,5 +46,4 @@ cover all liability classes and replay quanta, exact reserve exhaustion, final
 guard/topology/floor rechecks, incomplete/failed/interrupted replay, cancellation,
 fallible/stale clocks, canonical changes, same-counter history forks and all five
 storage-failure barriers for each phase. Existing tests/assertions are unchanged.
-Source checks and commits do not qualify compilation or production; FA-014 remains
-open pending exact-revision execution.
+FA-014 remains open.

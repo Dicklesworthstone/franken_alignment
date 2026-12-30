@@ -71,18 +71,18 @@ numerical state, alternate sampler, effect key, source-authentication claim or
 external publication transaction is introduced. Journals include sensitive raw
 input; the new Debug implementations omit prompt and output content.
 
-## Authored regressions
+## Tests
 
 The tests construct real SafeTensors-backed analytic weights, original residual
 monitors and the original sampler inside a real locked journal. They compare
 manual prompt IDs with output bytes, exact cache/sampler replay bytes and work.
 They cover complete/pending restart, equal-profile tokenizer substitution, exact
-and conflicting retries, native admission refusals, withheld alarm tokens,
-control stops, invalid UTF-8, source interruption and one-under/exact event slots.
-Both intent and result writes exercise all five original storage failure barriers:
-no speculative output may escape; recovered logical draws follow only the actual
+and conflicting retries, native admission refusals, withheld alarm tokens, control
+stops, invalid UTF-8, source interruption and one-under/exact event slots. Both
+intent and result writes exercise all five original storage failure barriers: no
+speculative output may escape; recovered logical draws follow only the actual
 canonical cut. Codec tests retain existing tags and reject truncated new records.
-These are test assertions awaiting execution, not measured production guarantees.
+These test assertions are not measured production guarantees.
 
 ## Resumable bytes and read-only inspection
 
@@ -126,12 +126,12 @@ establish that an earlier failed directory sync was acknowledged. Subsequent
 work still requires exclusive recovery. Model/tokenizer identity and stored
 observations remain independently trusted inputs, not authenticated data.
 
-The nine additional authored regressions exercise whole/incremental cache and work
-parity, stale-response byte cursors, all five request-progress boundaries across
-reopen, actual sampled UTF-8 fragments, merged-token partial cursors, monitor
-holds, stop controls, native budget refusal, source interruption, non-text ID
-exclusion, exact/one-under first-step event slots, all five original storage
-barriers immediately before output acknowledgment, a post-restart exhausted
-sampling allowance, strict configuration pins and corrupted native progress
-witnesses. They use the original real SafeTensors/monitor/sampler/journal paths
-with analytic fixture parameters, not pretrained-model or production evidence.
+The nine additional regressions exercise whole/incremental cache and work parity,
+stale-response byte cursors, all five request-progress boundaries across reopen,
+actual sampled UTF-8 fragments, merged-token partial cursors, monitor holds, stop
+controls, native budget refusal, source interruption, non-text ID exclusion,
+exact/one-under first-step event slots, all five original storage barriers
+immediately before output acknowledgment, a post-restart exhausted sampling
+allowance, strict configuration pins and corrupted native progress witnesses. They
+use the original real SafeTensors/monitor/sampler/journal paths with analytic
+fixture parameters, not pretrained-model or production evidence.

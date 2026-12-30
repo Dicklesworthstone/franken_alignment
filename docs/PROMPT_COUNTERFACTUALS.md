@@ -60,7 +60,7 @@ stale calls. Two compile-fail examples reject mutable-arm escape and permits.
 The tests use the existing nonzero-attention model/codec fixture.
 
 No causal-safety, statistical, detector, production or roadmap/Bead completion
-claim follows from these authored controls.
+claim follows from these controls.
 
 ## Fixed-seed campaigns and explicit outcome censoring
 
@@ -179,9 +179,8 @@ The operator exposes the same native owner through the explicit
 [the operator contract](LEARNED_PROMPT_COUNTERFACTUAL_OPERATOR.md). Existing
 version-1 single-edit plans and reports retain their original formats.
 
-Six additional integration test definitions use actual nonzero-attention original
-generators to cover exact role results and baseline recomputation, invalid
-control declarations, all five combined budget boundaries, every cancellation
-cut, and censored or admission-failed denominators. Two additional compile-fail
-examples reject mutable role escape and experimental authority. These additions
-received independent source review. FA-032 remains open.
+Six additional integration tests use actual nonzero-attention original generators
+to cover exact role results and baseline recomputation, invalid control
+declarations, all five combined budget boundaries, every cancellation cut, and
+censored or admission-failed denominators. Two additional compile-fail examples
+reject mutable role escape and experimental authority. FA-032 remains open.

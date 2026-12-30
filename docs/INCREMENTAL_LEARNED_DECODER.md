@@ -18,7 +18,7 @@ This is an actual numerical decoder-state/logit publication guard, not a host-wi
 
 Six new integration-test functions cover bitwise parity against ordinary nontrivial decoder execution; one-position source coverage rather than repeated prefix inspection; a late compression-erased alarm that withholds distinguishable pending logits while preserving all accepted cache bytes; missing evidence, threshold equality and exhausted refinement holds; structural head retention across absolute positions; declared train/evaluation overlap, stale/invalid calls, and latched preparation/inference failures. A compile-fail example rejects converting an event into an effect permit.
 
-The targeted command was attempted in this environment:
+The tests run with:
 
 ```text
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test learned_decoder

@@ -537,12 +537,44 @@ mod tests {
         assert!(inspect(&root).contains("\"executions\":\"0\""));
     }
 
+    const TRACE: &str = "a-helper-was-here";
+
+    /// Inert under `cargo test`; a helper that never votes when a test starts it as one.
+    #[test]
+    fn demo_trace_process() {
+        if std::env::var_os(MEMBER).is_some() {
+            std::fs::write(TRACE, b"").unwrap();
+        }
+    }
+
     #[test]
     fn text_beyond_the_policy_limit_is_refused_before_any_helper() {
         let root = Root::new();
         let (ending, asked, _) = demo(&root, &"a".repeat(513), ReviewDecision::Approve);
         assert_eq!((ending, asked), (Ending::PolicyRefused, 0));
         assert!(inspect(&root).contains("\"executions\":\"0\""));
+        // One byte less is allowed.
+        let root = Root::new();
+        let (ending, asked, _) = demo(&root, &"a".repeat(512), ReviewDecision::Approve);
+        assert_eq!((ending, asked), (Ending::Published, 1));
+
+        // Helpers that only leave a file behind show whether any was started.
+        for (bytes, started) in [(513, false), (512, true)] {
+            let root = Root::new();
+            let trace = Program {
+                arguments: vec!["--exact", "demo::tests::demo_trace_process"],
+                ..program()
+            };
+            let ending = run(
+                &root.0,
+                &"a".repeat(bytes),
+                &trace,
+                |_| panic!("no helper has allowed this"),
+                &mut Vec::new(),
+            );
+            assert_eq!(root.0.join(TRACE).exists(), started, "{ending:?}");
+            assert_eq!(ending == Ok(Ending::PolicyRefused), !started, "{ending:?}");
+        }
     }
 
     #[test]
@@ -561,6 +593,40 @@ mod tests {
             assert!(prepare(&path, TEXT, &program()).is_err());
             assert!(!path.exists());
         }
+    }
+
+    const WITHOUT_TERMINAL: &str = "FA_DEMO_WITHOUT_TERMINAL";
+
+    /// Inert under `cargo test`; the command itself when the next test starts it.
+    #[test]
+    fn demo_without_a_terminal_process() {
+        if let Some(root) = std::env::var_os(WITHOUT_TERMINAL) {
+            let line = vec!["demo".to_owned(), root.into_string().unwrap()];
+            let error = crate::command_with_output(line, &mut Vec::new()).unwrap_err();
+            println!("refused: {error}");
+        }
+    }
+
+    #[test]
+    fn without_a_terminal_the_demo_starts_nothing_and_writes_nothing() {
+        let root = Root::new();
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "demo::tests::demo_without_a_terminal_process",
+                "--nocapture",
+            ])
+            .env(WITHOUT_TERMINAL, &root.0)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap();
+        let printed = String::from_utf8(child.stdout).unwrap();
+        assert!(child.status.success(), "{printed}");
+        assert!(
+            printed.contains("refused: review requires an interactive input and output terminal"),
+            "{printed}"
+        );
+        assert!(!root.0.exists());
     }
 
     #[test]

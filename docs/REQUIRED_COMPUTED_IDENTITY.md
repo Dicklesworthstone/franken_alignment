@@ -69,7 +69,7 @@ or establish detector quality. Computation and original history replay remain
 synchronous and bounded, not preemptible; replay costs are separate from reported
 single-measurement work.
 
-## Authored verification and status
+## Tests and status
 
 Eight dedicated integration regressions cover actual strict identity through
 sidecar/congress/two-key publication; genuine manual frames accepted in the legacy
@@ -80,9 +80,6 @@ roles and computation while paused after recovery; exact versus insufficient wor
 allowance; receipt-time expiry and its timely control; and independent manifest
 mismatch without anchor computation. One compile-fail example excludes disabling
 the mode. Existing tests are not changed.
-
-This environment contains selected source, not a full checkout. No Bead,
-qualification gate or production release is closed by this source addition.
 
 ## Cooperative preparation and atomic computed commit
 

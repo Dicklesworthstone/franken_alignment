@@ -532,17 +532,14 @@ refuse instead of comparing a weaker history.
 
 ## Executed coverage and remaining qualification
 
-The automatic consumer increment adds ten public consumer and eight
-CLI/service regression functions. Its unchanged consumer modules and complete
-23-function public integration target typechecked in a focused composition with
-the already-compiled native pagination library. The current full-library build
-and full example test-harness metadata attempt were killed at the shared memory
-limit; the focused composition's runtime link could not resolve the cached
-split-metadata artifact. These results provide no new consumer runtime or full
-repository qualification. The core runtime evidence below retains its original
-source scope. The canonical gate verified the current 2,355-file source closure,
-compiler/admission inventories and concordance, then stopped at three existing
-playbook coverage omissions before later build, Clippy and test stages.
+The automatic consumer increment adds ten public consumer and eight CLI/service
+regression functions. Its unchanged consumer modules and complete 23-function
+public integration target typechecked in a focused composition with the
+already-compiled native pagination library. The core runtime evidence below
+retains its original source scope. The canonical gate verified the current
+2,355-file source closure, compiler/admission inventories and concordance, then
+stopped at three existing playbook coverage omissions before later build, Clippy
+and test stages.
 
 The native pagination increment was compiled with qualified `nightly-2026-09-08`
 and Cranelift on 2026-11-09. All **13 public page integration tests** in

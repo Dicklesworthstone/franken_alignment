@@ -337,16 +337,15 @@ Existing native actor commands and learned resident sequence selection keep
 their existing interfaces. A recorded request cannot acquire a new disclosure
 through this schedule.
 
-The regression source covers two requests over one original actor connection,
-all three disclosure profiles, alternating native/Tower query exhaustion,
-exhausted reconnects, changed source and rejected
-human approval after a pass, explicit null, Stop retirement, full schedule
-admission, aggregate limits, later endpoint aliases and unsupported combinations.
-It also covers positive CLI option ordering and the public checked creation CLI
-with two prechecked publications, an independent operator and one cumulative
-topology source/checkpoint.
+The regression tests cover two requests over one original actor connection, all
+three disclosure profiles, alternating native/Tower query exhaustion, exhausted
+reconnects, changed source and rejected human approval after a pass, explicit
+null, Stop retirement, full schedule admission, aggregate limits, later endpoint
+aliases and unsupported combinations. It also covers positive CLI option ordering
+and the public checked creation CLI with two prechecked publications, an
+independent operator and one cumulative topology source/checkpoint.
 
-Governed regression sources add an actual separate governor process, retained
+Governed regression tests add an actual separate governor process, retained
 first-effect review and approval, independent operator promotion, and fresh
 second-effect review. Plain and checked/topology cases preserve their original
 effect and source accounting. Paired cases cover shared native/Tower query
@@ -354,15 +353,11 @@ exhaustion, revoked disclosure paths, no renewal after promotion, a changed
 source, fresh human rejection, a future-epoch row and custody aliases involving
 later listeners or already loaded files.
 
-Recovery regression sources add checked/plain publications with independent
-human rejection, mixed null-history/new rows, source-free historical receipts,
+Recovery regression tests add checked/plain publications with independent human
+rejection, mixed null-history/new rows, source-free historical receipts,
 non-null recorded-row refusal retaining the Fence/source pair, future-epoch
 refusal, partial-frame Stop, and pre-replay custody aliases. Plain and mediated
 governed cases exercise real independent approval and promotion after sharing
 each selected row's finite grant between native and Tower queries. A
 removed-profile case checks that a loaded later profile cannot become either
 acknowledged recovery output.
-
-The governed creation and guarded recovery compositions have source review and
-Rust 2024 syntax parsing only. No configured remote compilation worker was
-available. Revision-specific evidence belongs in `IMPLEMENTATION_STATUS.md`.

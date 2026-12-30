@@ -16,6 +16,6 @@ Two unit regressions exercise all five original Store replacement fault barriers
 
 ## Verification and boundary
 
-Five public regression functions, two fault-test functions and the compile-fail doctest are source additions, not reported passing execution. No dependency, original test assertion, Beads closure, qualified test count or production gate is changed.
+The additions are five public regression functions, two fault-test functions and the compile-fail doctest. No dependency, original test assertion, Beads closure, qualified test count or production gate is changed.
 
 This advances the plan's complete-message disclosure boundary (section 8.7) through the actual durable actor/helper/two-key path. Publication still means the canonical local filesystem image, not receipt by a remote audience. Message completeness is not semantic harmlessness. Independent bootstrap custody, operator storage, source truth, clocks, human authentication and helper independence retain their existing assumptions. Production runtime admission, real isolation, external delivery and independent frozen-source verification remain separate requirements.

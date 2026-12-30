@@ -385,7 +385,7 @@ checkpoint contract. Anchored continuation requires the promoted history and
 current independent recovery floors as usual. A predictor-bound policy campaign
 or separate held-out publication activation remains unsupported.
 
-The single-service regression definitions cover raw/owned forecasts, an actual
+The single-service regression tests cover raw/owned forecasts, an actual
 authenticated Next during human review, separate approve/reject outcomes and
 independent late truth. Missing joint/numerical funding and incompatible campaign
 selections retain their causal pre-start refusals.
@@ -512,24 +512,22 @@ or was rolled back.
 
 ## Source and qualification boundary
 
-The native regression definitions cover positive joint qualification, fresh
-two-key publication after promotion, retained Unknown charges and refunded
-unused reservations; exact and stale predecessors; live retry across clones;
+The native regression tests cover positive joint qualification, fresh two-key
+publication after promotion, retained Unknown charges and refunded unused
+reservations; exact and stale predecessors; live retry across clones;
 marginal/joint counterexamples; unfinished, pending and censored cases; work and
 history limits; original owner, borrow and revocation boundaries; and original
 clock, Fence, Stop and suspension behavior. Compile-fail examples keep grant
 custody and effect authority separate.
 
-Five Tower and eight authenticated live service/client regression definitions
-also cover original labels arriving while the operator is resident, closed
+Five Tower and eight authenticated live service/client regression tests also
+cover original labels arriving while the operator is resident, closed
 request/receipt validation, role and owner boundaries, insufficient output
 capacity followed by the same action's permitted transition, exact retries and
-client termination on causally corrupted replies. All 28 changed Rust files
-passed scoped Tree-sitter parsing; the eleven Tower-owned files also received
-scoped rustfmt parsing/formatting before the formatter host restarted.
+client termination on causally corrupted replies.
 
-Three additional learned numerical regression definitions exercise actual
-original generation, paid promotion, retained Unknown charges, refunds of unused
+Three additional learned numerical regression tests exercise actual original
+generation, paid promotion, retained Unknown charges, refunds of unused
 reservations, exact retries during later review work and publication through
 fresh keys. Paired missing/one-short numerical allowances and stale predecessor
 cases check that refused work preserves the original operation and state. Live

@@ -92,8 +92,8 @@ operations obey the original finite event/byte limits. No reserve is inferred.
 
 ## Verification status
 
-Six authored regressions cover real guarded creation/locked inspection, strict
-input boundaries, exact configuration refusal, expired invocation admission,
+Six regressions cover real guarded creation/locked inspection, strict input
+boundaries, exact configuration refusal, expired invocation admission,
 independent custody, and write/flush failures after acknowledged creation. They
 use the original configuration fixture and native filesystem owner, not a
 substitute journal. No current helper or evaluator authentication is claimed.
@@ -190,11 +190,11 @@ label. An applied label with incomplete retention remains applied but incomplete
 preserve the original store and previous pair. Uncertain native persistence
 exports no stale successor and returns no falsely acknowledged accounting.
 
-Nine new regression definitions cover locked inspection, real source-free
-assessment and exact retry, joint/checked/governed contracts, mismatched cuts,
-deadlines and storage ambiguity, partial export, Stop, actual credential-checked
-socket exchange and strict versioned receipts. The socket fixture uses separate
-threads with actual kernel credentials, not separate process identities.
+Nine new regression tests cover locked inspection, real source-free assessment
+and exact retry, joint/checked/governed contracts, mismatched cuts, deadlines
+and storage ambiguity, partial export, Stop, actual credential-checked socket
+exchange and strict versioned receipts. The socket fixture uses separate threads
+with actual kernel credentials, not separate process identities.
 
 ## Maintain windows and promote credibility without reopening a source
 
@@ -289,10 +289,10 @@ topology availability remains withdrawn, and uncertain effect charges survive.
 Later publication still requires the original fresh source, helper and human
 checks under the resulting authority state.
 
-Native and actual operator regression definitions cover useful registration,
-delayed labels, real joint-qualified promotion, exact retries and subsequent
-source continuation, paired with contract/cut mismatches, changed window prices,
-stale promotion expectations, closed interval violations and storage failures.
+Native and actual operator regression tests cover useful registration, delayed
+labels, real joint-qualified promotion, exact retries and subsequent source
+continuation, paired with contract/cut mismatches, changed window prices, stale
+promotion expectations, closed interval violations and storage failures.
 
 ## Recovered assessments and new windows
 
@@ -348,8 +348,8 @@ replacement returns an error, exports no stale successor anchor and preserves
 the previous archive; reopen original history to determine what persisted. No
 command automatically retries, repairs staging, resends an effect or refunds.
 
-Ten further authored regressions exercise real applied native congress cases and
-original file recovery: offline benign/censored/violation assessment, exact retry,
+Ten further regressions exercise real applied native congress cases and original
+file recovery: offline benign/censored/violation assessment, exact retry,
 case/revision mismatch, unavailable/slow clock, every replay/Ready checkpoint,
 uncertain Time publication with original corrected recovery, immutable window
 registration, output write/flush failure, closed documents/custody and actual
@@ -394,8 +394,7 @@ No dependency, evaluator semantics, authority rule or journal encoding changes.
 Five focused regressions cover strict audience/profile binding, credential refusal
 before byte consumption, assessment-size framing, socket collision/cleanup and
 exact PID credential matching. The existing assessment engine regressions remain
-the evidence for durable label/accounting transitions. Required runtime execution
-must still use the repository's RCH gate; source review alone is not qualification.
+the evidence for durable label/accounting transitions.
 
 ### Verified evaluator client
 

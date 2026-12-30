@@ -47,8 +47,8 @@ work counters; those are not claimed to be a fresh complete observation.
 
 ## Verification status
 
-Fourteen additional Rust tests and two compile-fail examples are authored. They
-cover real native decoder equivalence, deltas, stale and terminal polls, prefill
+There are fourteen additional Rust tests and two compile-fail examples. They cover
+real native decoder equivalence, deltas, stale and terminal polls, prefill
 cancellation, live-source withdrawal, held/stop tokens, split and invalid UTF-8,
 cumulative budgets, continued KV history, complete-input admission, planted output
 failure and caught post-native unwind. Existing text/tokenizer tests are retained.

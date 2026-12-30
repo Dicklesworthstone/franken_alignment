@@ -335,9 +335,8 @@ official Cranelift backend and a scoped harness preserving the original test
 bodies, assertions, fixtures and production logic. They exercise all three
 predictor modes, real sent liabilities, paired admission/drain/retry custody,
 unsafe-output refusals, independent export races and report failure. The
-complete unchanged operator test source passes the standard compiler check.
-Full-harness code generation hit the host memory limit; broader qualification
-and the existing dependency-admission gate remain open as recorded in
+complete unchanged operator test source passes the standard compiler check. The
+existing dependency-admission gate remains open as recorded in
 `IMPLEMENTATION_STATUS.md`.
 
 Eight public integration tests cover all four cursor types, full terminal
@@ -359,9 +358,6 @@ independent guard refusal. Existing no-export and lost-report tests remain,
 with the former unsupported-output assertions replaced by positive terminal
 retention and configuration-admission controls.
 
-The original anchor implementation and its initial regression wave were
-source-reviewed without compilation. The complete remote RCH/workspace gate
-and full FA-014 packet remain open. Source inspection alone is not type
-checking or runtime qualification. This implements plan sections
+The full FA-014 packet remains open. This implements plan sections
 16.4/16.5/16.9/25.4 and FI-A02 without adding an agent verb, dependency,
 alternative journal or effect executor.

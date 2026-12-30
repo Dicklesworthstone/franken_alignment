@@ -232,11 +232,11 @@ refresh a source or supply congress, human or effect authority.
 
 ## Verification boundary
 
-Nine authored original-owner regression functions pair useful verification with
-the authority boundary. An uncertified graph verifies while canonical bytes,
-accepted cut and last recorded check remain unchanged, and an actual publication
-proposal still fails. The original observer then certifies separately; original
-congress and human approval are still required before actual dispatch/publication.
+Nine original-owner regression functions pair useful verification with the
+authority boundary. An uncertified graph verifies while canonical bytes, accepted
+cut and last recorded check remain unchanged, and an actual publication proposal
+still fails. The original observer then certifies separately; original congress
+and human approval are still required before actual dispatch/publication.
 
 Other cases cover actual graph replacements, bypass edges, unreachable sinks,
 incomplete/stale/unprojected inventory, withdrawal, independent expected
@@ -256,5 +256,4 @@ stopping before output or later requests after malformed responses. The existing
 complete capability regression also checks the new disclosure without spending
 its grant.
 
-The implementation and test sources received independent review. No production
-qualification, bead closure or roadmap closure is claimed.
+No production qualification, bead closure or roadmap closure is claimed.

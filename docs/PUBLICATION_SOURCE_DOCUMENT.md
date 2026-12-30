@@ -147,7 +147,7 @@ independent closure admission, incompatible/foreign markers, native key versus
 whole-input invalidations, source loss and retained floors, cross-format retries
 after lost stdout, malformed input before recovery cleanup, mandatory native
 metadata, full-width counters/long closing prefixes, and resource boundaries.
-Together with the original producer-command tests, this is eighteen authored tests.
+Together with the original producer-command tests, this is eighteen tests.
 
 Use the existing repository check route, not a local bypass:
 

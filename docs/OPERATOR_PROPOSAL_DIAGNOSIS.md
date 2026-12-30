@@ -128,9 +128,8 @@ assets, all elapsed checkpoints, malformed CLI/payload inputs, exact guard/floor
 refusals, output failures and concurrent writer progress. Predicate serialization
 covers every original operator and binary literals.
 
-The required remote-only targeted example and full `xtask` commands must pass
-against this revision before qualification. No roadmap packet, production
-gate or detector performance claim is closed by these fixtures.
+No roadmap packet, production gate or detector performance claim is closed by
+these fixtures.
 
 ## 2026-10-24 selected execution
 

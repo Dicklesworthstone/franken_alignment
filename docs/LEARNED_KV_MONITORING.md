@@ -2,7 +2,7 @@
 
 ## Implementation status and purpose
 
-Source implementation, pending Rust execution. This increment connects the learned KV codec to the existing exact linear-probe engine. It implements the local numerical part of plan 10.3, 10.4, 10.9, 10.12 and 10.15: a learned representation may be useful, but its reconstruction MSE is not a certificate that a rare detector-relevant feature survived. The relevant founding synthesis is the alignment essay's activation observers and the introspection essay's economical sidecar. No plan, qualification gate, authority rule or founding premise is changed.
+This increment connects the learned KV codec to the existing exact linear-probe engine. It implements the local numerical part of plan 10.3, 10.4, 10.9, 10.12 and 10.15: a learned representation may be useful, but its reconstruction MSE is not a certificate that a rare detector-relevant feature survived. The relevant founding synthesis is the alignment essay's activation observers and the introspection essay's economical sidecar. No plan, qualification gate, authority rule or founding premise is changed.
 
 `probe::learned::CheckedLearnedKv` checks a concrete `LearnedKvImage` against a supplied original `ModelKvImage`. Complete source descriptors must agree. It visits actual source coordinates rather than accepting the learned codec's reported error. These source-relative envelopes and optional residuals occupy L2; the existing registered probe's resulting interval is L3. Caller-supplied source provenance remains an assumption. No new command, production policy, network protocol admission or permit conversion is introduced.
 
@@ -34,4 +34,4 @@ No Beads task or production gate is closed.
 
 ## Changelog for this increment
 
-Added locally source-checked learned KV envelopes, optional sparse exact residual retention, canonical exports, revision-bound selective refinement, exact linear-probe evaluation and positive/negative source tests. No dependency, executor, original codec, inference engine, effect authority or existing mathematical accumulator was changed.
+Added learned KV envelopes, optional sparse exact residual retention, canonical exports, revision-bound selective refinement, exact linear-probe evaluation and positive/negative tests. No dependency, executor, original codec, inference engine, effect authority or existing mathematical accumulator was changed.

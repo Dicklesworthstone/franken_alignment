@@ -50,7 +50,7 @@ Existing numerical event tags 0 through 5 and their witnesses are unchanged. Tag
 
 The implementation adds 18 unit-test functions and one compile-fail authority-separation example. The first eight cover original-driver parity, receipt idempotency, conflicting IDs, codec truncation, early/final witness corruption, recovery pause/resume, native alarm containment, complete-prompt admission and bounded history. Ten additional tests cover intent persistence, single-step/proposal/reset bypass prevention, explicit recovery of the frozen request, all five original Store failure barriers at intent and result publication, read-only whole-image validation, nonoperative command substitutions, conservative capacity, old-format compatibility and event-slot admission. The result-write barrier test runs both quiet and alarm-producing configurations.
 
-These tests are source coverage, not passing execution evidence. The required remote verification remains:
+The tests run with:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check

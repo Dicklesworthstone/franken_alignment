@@ -148,13 +148,12 @@ independent native and operator fixtures:
   fresh topology/native review and separate human Approve/Reject outcomes.
 
 The shared reset fixture preserves every existing caller's original initiation
-behavior. These cases are source-reviewed regression specifications; no runtime
-result, detector claim or stronger deployment guarantee follows from their
-presence.
+behavior. These cases support no detector claim or stronger deployment
+guarantee.
 
 ## Qualification
 
-Native and actual-command positive and negative regression sources accompany
-the implementation, including fresh human approval/rejection and failed current
+Native and actual-command positive and negative regression tests accompany the
+implementation, including fresh human approval/rejection and failed current
 source checks. No claim of production qualification or general post-sampling
 narrowing is made.

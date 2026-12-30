@@ -79,14 +79,11 @@ all in-flight effects have drained.
 
 ## Verification boundary
 
-The implementation and regression sources received independent source review.
-Initial compiler attempts were killed and installation exhausted the shared
-toolchain filesystem. After workspace recovery and a separate disk-backed
-installation, the pinned `nightly-2026-09-08` compiled the library and all seven
-integration regressions passed. The scoped run used one compiler job, the
-toolchain's Cranelift backend, no debug information and serial tests; it is not
-the canonical qualification gate. No packet, Bead or deployment gate is closed
-by this scoped result.
+The pinned `nightly-2026-09-08` compiled the library and all seven integration
+regressions passed. The scoped run used one compiler job, the toolchain's
+Cranelift backend, no debug information and serial tests; it is not the
+canonical qualification gate. No packet, Bead or deployment gate is closed by
+this scoped result.
 
 The successful scoped invocation used these build and test settings:
 
@@ -99,9 +96,7 @@ cargo +nightly-2026-09-08 test --locked --offline -p fa-reference \
 ```
 
 The Cranelift component belongs to that pinned toolchain. This scoped execution
-does not qualify another compiler/backend or establish resident service runtime
-coverage. The resident example's corrected test build was terminated by
-`SIGKILL` before its tests ran.
+does not qualify another compiler or backend.
 
 The canonical repository driver, `cargo run --locked -p xtask -- check`, was
 also executed and stopped at source-snapshot validation (202 unlisted files and

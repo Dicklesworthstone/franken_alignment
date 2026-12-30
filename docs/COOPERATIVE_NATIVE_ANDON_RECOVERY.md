@@ -1,9 +1,9 @@
 # Single-pass cooperative native Andon recovery
 
-Source implementation, 2026-10-13. Continues the original
-[guarded native recovery](GUARDED_NATIVE_ANDON_RECOVERY.md), plan sections 9.9,
-16 and 18, FI-A08/FI-A13/FI-A18. Native assessment/accounting persistence remains
-one canonical journal. No packet or execution qualification is closed.
+Source implementation, 2026-10-13. Continues the original [guarded native
+recovery](GUARDED_NATIVE_ANDON_RECOVERY.md), plan sections 9.9, 16 and 18,
+FI-A08/FI-A13/FI-A18. Native assessment/accounting persistence remains one
+canonical journal.
 
 ## One original engine and one original fence
 
@@ -63,8 +63,6 @@ Dropping or cancelling after selection leaves the original history unchanged.
 Three public regression tests cover every incomplete event cut, exact held, allowed
 and refused requests, missing IDs, staging preservation, failed independent
 evaluation floors, and delayed labels while an original Unknown remains charged.
-The added core and test sources passed scoped Rust 2024 parsing and formatting with
-the available November 24 nightly formatter and Git whitespace checks.
 
 ## Limits and verification
 
@@ -83,8 +81,3 @@ fence slots and all five Store barriers; and absent/wrong/late/matching reserve
 selection. One compile-fail example rejects inner-cursor access. The fourteen
 journal/bootstrap/recovery regression functions from the preceding increments
 and their existing assertions remain unchanged.
-
-All source preimages were compared by Git blob identity; independent patch
-reconstruction, postimage comparisons and Git whitespace checks passed. Targeted
-native-cursor tests, crate doctests and unchanged xtask were attempted through
-`RCH_REQUIRE_REMOTE=1 rch exec`.

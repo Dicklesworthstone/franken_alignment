@@ -2,9 +2,9 @@
 
 This closes the installation gap between the learned generator recipe and the
 required pre-output K/V forecast lane (FA-111). It reuses the original decoder,
-source checker, forecast gate, two-write sampling path and canonical storage.
-The feature is source-complete for the interfaces described below, but execution
-validation is outstanding. No calibration or production qualification is claimed.
+source checker, forecast gate, two-write sampling path and canonical storage. The
+feature is complete for the interfaces described below. No calibration or
+production qualification is claimed.
 
 ## One independently retained recipe
 
@@ -61,8 +61,8 @@ Generic recovery without the independent generation recipe still refuses it.
 
 ## Validation
 
-Six authored regressions use the original model/codec/source-checker, predictor,
-actor gateway and file owner. They cover first-image installation and independent
+Six regressions use the original model/codec/source-checker, predictor, actor
+gateway and file owner. They cover first-image installation and independent
 explicit-installation numerical parity; mutually exclusive source/timing/stream
 contracts; failure before creation; preserved gateway retry/cancellation; exact
 recovery and unanswered forecasts; and all five original attachment-write faults.

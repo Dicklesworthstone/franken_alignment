@@ -39,12 +39,11 @@ never replays an external effect. Protected-directory integrity, independent
 labels and the mapping into the control-sequence domain remain operator trust
 assumptions; this is not rollback-resistant authenticated storage.
 
-Fourteen tests are authored: ten durable/native compositions and four codec
-boundary tests. They cover real file publication and reopening, before/after
-publication withdrawal, unknown charges, exact retries and conflicts, refresh,
-expiry through real reviews, all five replacement barriers, recovery reservation,
-duplicate imported frames, missing/censored data, forged label fields, all
-truncated activation prefixes and exact/one-over product and string limits. FA-105
-remains open. FileOversight integration and supervisor command exposure are
-separate increments; no production activation or evaluator-authentication claim
-follows.
+There are fourteen tests: ten durable/native compositions and four codec boundary
+tests. They cover real file publication and reopening, before/after publication
+withdrawal, unknown charges, exact retries and conflicts, refresh, expiry through
+real reviews, all five replacement barriers, recovery reservation, duplicate
+imported frames, missing/censored data, forged label fields, all truncated
+activation prefixes and exact/one-over product and string limits. FA-105 remains
+open. FileOversight integration and supervisor command exposure are separate
+increments; no production activation or evaluator-authentication claim follows.

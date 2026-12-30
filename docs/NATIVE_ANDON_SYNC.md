@@ -68,6 +68,3 @@ missing historical seed with a matching positive case, whole-source mismatch
 preflight, and complete/partial uncertain suffixes. A compile-fail example checks
 that the broker cannot be mutated while synchronization borrows its source.
 Original native and campaign importer tests are unchanged.
-
-The required native-sync integration, journal doctest and unchanged full xtask
-commands were attempted through `RCH_REQUIRE_REMOTE=1 rch exec`.

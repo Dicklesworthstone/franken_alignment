@@ -1,6 +1,6 @@
 # Computed learned congress through durable actor supervision
 
-Status: unqualified implementation, advancing FA-113's live composition without
+Status: reference implementation, advancing FA-113's live composition without
 closing that packet or its prerequisites. This consumes the existing source-bound
 congress and publication contracts in plan sections 8, 9, 10.15 and 17; it changes
 no founding semantics, runtime, dependency, policy or journal encoding.
@@ -84,7 +84,7 @@ reservation, and independently configured recovery of both executed and unknown
 effects without numerical resumption, plus exact request/foreign-owner admission
 with a working numerical control.
 
-## Regression sources and verification
+## Tests
 
 Eight regression functions use the original history-sensitive decoder, fitted
 codec, numerical helper probes, durable actor gateway and real journal files.
@@ -95,7 +95,4 @@ commitment-write failure barriers and fenced reopening; report-preserving handof
 and dispatched cancellation without repeated scoring, publication or refund.
 The fixture's parameters are synthetic controls, not trained-detector evidence.
 
-The full required RCH gate must execute against the final revision before
-qualification. No existing gate, assertion, dependency admission or license is
-weakened. The Beads CLI is absent; no bead is edited or closed by this source
-addition.
+No existing gate, assertion, dependency admission or license is weakened.

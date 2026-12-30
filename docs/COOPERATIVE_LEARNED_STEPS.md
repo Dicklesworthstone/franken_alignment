@@ -1,9 +1,9 @@
 # Cooperative preparation of durable learned steps
 
-Source implementation, not execution-qualified. This advances the cooperative
-ownership and scheduling requirements of plan sections 6.3, 10.6 and 18.3 using
-the existing reference journal and original numerical engine. No runtime,
-executor, journal tag, numerical algorithm or permission path is added.
+This advances the cooperative ownership and scheduling requirements of plan
+sections 6.3, 10.6 and 18.3 using the existing reference journal and original
+numerical engine. No runtime, executor, journal tag, numerical algorithm or
+permission path is added.
 
 ## Pending-step completion
 
@@ -98,13 +98,13 @@ no parallel execution or publication-capable background task.
 
 ## Validation
 
-Eight authored regression functions compare every completed token against an
-independent original generator; keep storage unchanged between quanta; exercise
-drop, stale and foreign tasks, competing completions, source interruption,
-corrupt original witnesses, all five replacement barriers and recovery; and
-preserve both already-published and unknown dispatched effects. Two compile-fail
-examples deny sample extraction and task cloning. Synthetic weights are causal
-controls, not detector-effectiveness evidence.
+Eight regression functions compare every completed token against an independent
+original generator; keep storage unchanged between quanta; exercise drop, stale
+and foreign tasks, competing completions, source interruption, corrupt original
+witnesses, all five replacement barriers and recovery; and preserve both
+already-published and unknown dispatched effects. Two compile-fail examples deny
+sample extraction and task cloning. Synthetic weights are causal controls, not
+detector-effectiveness evidence.
 
 Eight additional regression functions cover fully explicit intent/completion
 execution, byte-identical original transaction records, intent abandonment,

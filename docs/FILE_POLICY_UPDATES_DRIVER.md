@@ -94,11 +94,10 @@ second publication path or claim authorship of that independent work.
 Combined with the core policy increment: twenty-two scenarios across twenty-three
 Rust test functions (one is the subprocess entry point), plus one compile-fail
 example. These counts exclude the independently implemented guarded-driver tests.
-All helper responses are explicit synthetic fixtures. Source and diff checks do
-not validate executable behavior. Original semantic reducers, original assertions,
-dependencies, bootstrap bytes, Beads statuses and historic execution evidence
-remain unchanged. Base journal policy-update tag 14 is the explicit addition
-described in FILE_POLICY_UPDATES.md.
+All helper responses are explicit synthetic fixtures. Original semantic reducers,
+original assertions, dependencies, bootstrap bytes, Beads statuses and historic
+execution evidence remain unchanged. Base journal policy-update tag 14 is the
+explicit addition described in FILE_POLICY_UPDATES.md.
 
 Storage is still operator-controlled and synchronous. These tests do not establish
 power-loss survival, malicious rollback resistance, authenticated policy issuers,

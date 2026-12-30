@@ -74,8 +74,7 @@ deadlines. Every selected history/source custody output is attempted independent
 before the command reports terminal startup. No helper, next-source refresh,
 effect clock, numerical continuation or artificial drain is introduced. See the
 [authenticated recovery Stop contract](LEARNED_RECOVERY_STOP_PEER.md) for the
-exact operator behavior, custody repair and authored regression coverage. Earlier
-verification records below are historical and do not qualify this implementation.
+exact operator behavior, custody repair and regression coverage.
 
 For an explicit offline durable stop, use
 `create-learned-generated CONFIG LEARNED_RECIPE --recover-stop OPERATION`.
@@ -98,21 +97,18 @@ the configured elapsed budget; there is no interruptible-kernel latency claim.
 History-anchor selection, original guards and reserve, the single successful
 fence, and final anchor-retention behavior are unchanged.
 
-The integration's regression sources are `tests/replay.rs`,
+The integration's regression tests are `tests/replay.rs`,
 `tests/recovery_control.rs` and `tests/receipt_replay_deadline.rs`. They compare
 the cooperative result with original full-batch replay, inject expiry at every
-checkpoint, and exercise actual Unix peer admission. Positive counterparts
-retain numerical state and the original fence; cancellation counterparts retain
-all canonical and staged bytes and release the writer lock. Seven new regression
-functions are authored and independently source-reviewed. The actual continuation
-entry is tested as well as its helpers; existing terminal message/finish tests
-retain panic-on-live-time callbacks through the changed receipt path.
+checkpoint, and exercise actual Unix peer admission. Positive counterparts retain
+numerical state and the original fence; cancellation counterparts retain all
+canonical and staged bytes and release the writer lock. There are seven new
+regression functions. The actual continuation entry is tested as well as its
+helpers; existing terminal message/finish tests retain panic-on-live-time
+callbacks through the changed receipt path.
 
-Six changed Rust files passed older, unqualified rustfmt syntax parsing only; the
-parser output did not rewrite source and is not formatting or type-check
-qualification. The source snapshot includes the complete parent tree and this
-integration; raw attempt logs are outside it. The scoped bead remains in
-progress; the full FA-014 packet and its prerequisites remain open.
+The scoped bead remains in progress; the full FA-014 packet and its prerequisites
+remain open.
 
 ## Complete accounted learned continuation · 2026-11-23
 

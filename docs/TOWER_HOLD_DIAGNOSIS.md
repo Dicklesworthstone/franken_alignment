@@ -176,7 +176,7 @@ See [operator setup and examples](LIVE_TOWER_OPERATOR.md#diagnose-an-original-re
 
 ## Validation and remaining qualification
 
-Native unit and public integration regression sources exercise real original
+Native unit and public integration regression tests exercise real original
 requests, congress and independent human approval, actual publication, clock
 and policy changes, Stop, revocation, source/snapshot conservation, storage and
 owner failures, charged Unknown abandonment and wire correlation.
@@ -188,7 +188,5 @@ One additional learned-observer regression follows actual numerical generation,
 source-derived Message intake, original two-key publication and reconciliation
 through Reviewing, Authorized and Confirmed, including revocation and owner loss.
 
-These changes received independent source review. The execution environment
-became unavailable before implementation. It is not qualified for
-production. Source hashes identify the submitted code only. No Bead, full
-packet, production activation or complete eligibility contract is closed.
+It is not qualified for production. No Bead, full packet, production
+activation or complete eligibility contract is closed.

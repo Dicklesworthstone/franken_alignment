@@ -52,7 +52,7 @@ independent/live observation. Replay cannot establish evidence freshness, undo a
 external effect or restore a permit. Integrating this baseline into durable or
 live control requires explicit compatibility and authority-boundary work.
 
-## Authored verification
+## Tests
 
 Seven integration tests cover every prompt/continuation/terminal cut, parity
 with the original independent sampled engine, segmented/zero-step replay, exact

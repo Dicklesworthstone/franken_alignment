@@ -65,7 +65,7 @@ human identity or OS containment guarantee is introduced. This serves the plan's
 complete-message release and exact effect-binding contracts, not a completed
 G1/G2/G3 deployment or broader bead closure.
 
-## Authored regressions and execution status
+## Tests
 
 Eight `generated_message_` tests use the original synthetic-weight numerical
 fixture and original complete-message broker. They compare source-linked and
@@ -122,9 +122,9 @@ Synthetic weights and the original Store fault seam are not measured
 trained-model, power-loss, recipient-delivery or isolation evidence. No broader
 bead is closed and no production qualification is asserted.
 
-The base was refreshed to `d9ce3e37b793051f825125df848465cc4697c11b` after
-main gained two nonoverlapping batching commits. The source-bound submission
-also has an authored regression for that original batched text API: a batch
-ending after content but before the monitored stop is not a complete message;
-a later terminal batch keeps its original per-token generation revision and
-spent work when the message proposal is recorded. No batching source is replaced.
+The base was refreshed to `d9ce3e37b793051f825125df848465cc4697c11b` after main
+gained two nonoverlapping batching commits. The source-bound submission also has
+an regression for that original batched text API: a batch ending after content
+but before the monitored stop is not a complete message; a later terminal batch
+keeps its original per-token generation revision and spent work when the message
+proposal is recorded. No batching source is replaced.

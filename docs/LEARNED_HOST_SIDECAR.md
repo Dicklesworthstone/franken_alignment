@@ -57,7 +57,7 @@ input; it does not add decoder products or generation telemetry work. Encoding,
 copying, retained metadata and codebook bytes still have cost. No measured
 speedup, network authentication, durable recovery or native CLI is claimed.
 
-## Authored checks; execution pending
+## Tests
 
 Eight new integration functions use actual nonzero-attention learned inference,
 source checks, original congress and the original endpoint. Positive controls
@@ -67,10 +67,6 @@ byte-identical packets, input replacement at four permitting stages, changed or
 held sources, duplicate initialization after withdrawal, failed preparation,
 bootstrap timing, latest-position coverage, foreign handles and deadlines.
 Two compile-fail examples prohibit planner extraction and permits from evidence.
-
-The required gate is attempted through its original remote-only route, not
-replaced by local compilation or source-only claims. This is an unqualified
-reference addition; no Bead, roadmap packet or production capability is closed.
 
 ## Abstention-driven coarse-to-exact review
 

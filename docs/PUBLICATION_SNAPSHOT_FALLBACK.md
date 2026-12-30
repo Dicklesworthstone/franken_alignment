@@ -40,7 +40,7 @@ The first increment implements the native gate and eight lease/history tests,
 including strict-mode controls, exact source/head matching, time boundaries,
 generation conflict, withdrawal/recovery, real gap repair and overflow. Durable
 configuration and actual file/driver integration follow as a separate increment.
-FA-061/062 remain open pending exact-revision verification.
+FA-061/062 remain open.
 
 ## Durable profile and concrete consumers
 
@@ -94,7 +94,7 @@ clock unwind. Three helper-socket driver tests use the original atomic completio
 and ordinary step paths, including changed inputs between its independent
 acquisitions, late bundle loss and budget exhaustion without consuming either
 key. One wire regression checks the explicit bootstrap tag and strict framing.
-Together with the eight native lease tests, 23 Rust tests are authored.
+Together with the eight native lease tests, 23 Rust tests exist.
 
 This extends a reference capability and does not qualify production
 activation, source authenticity, real-world capture completeness or

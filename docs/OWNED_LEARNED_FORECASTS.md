@@ -41,8 +41,7 @@ complete congress-to-endpoint publication, invalid and late registration,
 source-substitution and stale-call refusal, held/failed source loss, and work
 and inventory ceilings across consecutive tokens. Existing tests are preserved.
 
-Selected-context hash/patch checks are not execution evidence. The durable extension
-below uses this same broker source.
+The durable extension below uses this same broker source.
 
 ## Durable request binding and replay
 

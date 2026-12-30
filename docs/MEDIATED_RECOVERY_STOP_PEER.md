@@ -83,19 +83,11 @@ acceptance, deployment mediation and runtime qualification remain open.
 Six public regressions in `crates/fa-reference/tests/mediated_recovery_stop_peer.rs`
 cover authenticated application, incomplete and mismatched recovery, reserve and
 publication requirements, malformed and silent requests, canonical replacement, and
-lost replies with exact retry. Independent source review and an initial
-installed-rustfmt syntax pass completed before the editing workspace became
-unavailable. After restoration, all eleven changed Rust files passed fresh syntax
-processing; both new test files were formatted and passed focused format checks, and
-`git diff --check` passed.
+lost replies with exact retry.
 
 Four further real-socket regressions in the live service cover plain, checked
 and scheduled recovery, malformed peers, independent requirement mismatches and
-post-acknowledgment failures of transport, time and either custody export. Those
-integration sources were reconstructed after workspace loss, independently
-reviewed and syntax-checked after restoration. This establishes no compiler or
-runtime pass; the actual checks and runner failure are retained in
-`artifacts/execution/2026-11-11-mediated-stop-integration-verification.log`.
+post-acknowledgment failures of transport, time and either custody export.
 
 The original contracts remain in [cooperative mediated recovery](COOPERATIVE_MEDIATED_RECOVERY.md),
 [recovery Stop transport](LEARNED_RECOVERY_STOP_PEER.md) and

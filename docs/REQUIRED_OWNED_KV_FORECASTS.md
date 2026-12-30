@@ -47,7 +47,7 @@ review and both keys. Dispatch or visible-but-unreconciled output is not confirm
 
 ## Evidence and limits
 
-Eight authored regression functions use the existing tokenizer, original learned
+Eight regression functions use the existing tokenizer, original learned
 model/fitter/source checker, file owner and native replay. They cover exact
 configuration framing, ordinary/cooperative bypass attempts, pre/post-prompt
 routing, complete output identity and retries, legacy-history relabelling,
@@ -56,9 +56,6 @@ recovery downgrade, and all five Store barriers at forecast/intent/completion. A
 paired optional configuration executes identical original generation and
 forecast witnesses; only its declared requirement bytes differ. They are no
 evidence of a detector's quality.
-
-The authoring environment cannot launch required RCH validation: Source hash and
-selected-context patch checks do not establish runtime correctness.
 
 This opt-in contract applies to durable `FileOversight` generation. In-memory
 broker users and legacy configurations keep their existing pre-action contract.

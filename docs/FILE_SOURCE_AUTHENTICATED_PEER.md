@@ -37,8 +37,8 @@ attempts only. Registered source/journal work is synchronous and can exceed the
 socket latency budget; this increment does not introduce an executor, watchdog or
 asynchronous disk layer.
 
-Regression source covers a cold authenticated submission with exactly one source
-read, disconnect plus authenticated exact retry after deleting the evidence file,
+Tests cover a cold authenticated submission with exactly one source read,
+disconnect plus authenticated exact retry after deleting the evidence file,
 wrong-PID rejection before any source I/O or durable request admission, and
 read-free authenticated Poll/Cancel operations. These use actual Unix socket pairs
 and Linux SO_PEERCRED observations.

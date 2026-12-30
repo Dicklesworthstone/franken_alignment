@@ -69,7 +69,7 @@ requirements. Topology and separate held-out publication qualification remain
 outside this constructor. Recovery uses the
 [complete predictive accounted cursor](LEARNED_ANDON_RECOVERY.md#recover-required-prediction-and-accounting-together).
 
-Six regression definitions in
+Six regression tests in
 `tests/learned_text_stream_durable/continuation/forecast_reserve/predictive_andon.rs`
 cover raw and owned predictors, marginal and joint evaluation, actual numerical
 output, independent censored/benign labels and original false-stop costs, exact
@@ -136,23 +136,17 @@ They reuse original numerical and durable APIs; fixture judgments are not
 empirical detector evidence.
 
 Two further regressions in `andon/recovery_profile.rs` exercise that fail-closed
-recovery boundary and paired ordinary evaluated-only recovery. After the
-workspace connection recovered, qualified `nightly-2026-09-08` parsing and
-formatting checks passed for the scoped sources, as did whitespace checks and
-independent source review. Roadmap FA-105 remains in progress.
+recovery boundary and paired ordinary evaluated-only recovery. Roadmap FA-105
+remains in progress.
 
 ## Joint bootstrap verification boundary
 
-Five additional public regression definitions in `andon/joint.rs` exercise
-original learned publication requiring both keys, independent labeled cases
-feeding the native joint report, exact recovery of every joint-policy field,
-late false-stop accounting in the original occurrence window, stale role/ticket
+Five additional public regression tests in `andon/joint.rs` exercise original
+learned publication requiring both keys, independent labeled cases feeding the
+native joint report, exact recovery of every joint-policy field, late
+false-stop accounting in the original occurrence window, stale role/ticket
 refusal, exhausted joint replay work and terminal-reserve admission. The joint
 fixture admits an actual weight change, so its work-bound cases reach the
 original joint reducer instead of stopping at an unchanged-weight refusal.
 
-Independent source review checked those native contracts and test API bindings.
-The execution workspace disconnected, then recovered long enough for the final
-sources to pass Rust parsing and scoped formatting checks. The joint test module
-passed complete formatting with rustfmt 1.10.0-nightly (2026-08-30). These source
-cases neither establish detector quality nor close the FA-105 execution gate.
+These cases do not establish detector quality.

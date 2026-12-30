@@ -79,7 +79,7 @@ Frame witnesses contain sensitive operator evidence. They create no actor-facing
 telemetry channel. Manifest digest provenance, clock provenance, model deployment
 correspondence and empirical fingerprint discrimination remain host obligations.
 
-## Authored checks
+## Tests
 
 Thirteen regression functions cover parity with the original token-stepped engine;
 actual computed identity through sidecar/congress/two-key publication; same-label

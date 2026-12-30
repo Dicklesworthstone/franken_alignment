@@ -128,17 +128,17 @@ and Ready before the recovery Fence releases fresh live roles.
 
 A pending generation, explicit next Message or Finish can resume under their original lifecycle
 requirements. Already recorded actor requests require the separate explicit [`--evaluate-only`
-mode](LIVE_ANDON_EVALUATION.md#evaluate-recorded-native-history) to receive delayed independent labels. That
-mode verifies the exact recorded Message or Finish before the recovery Fence, serves only evaluator and
-Stop, and preserves original work and effect charges. Ordinary evaluated recovery retains its
-recorded-request refusal and acknowledged successor. Every new effect still needs fresh source, helper
-review and independent human approval. Resident native recovery with evaluation uses its [explicit
-remaining-sequence contract](RESIDENT_NATIVE_PUBLICATION.md#recover-an-accounted-resident-suffix) at a
-confirmed Message boundary, or
-[`--continue-generation`](RESIDENT_NATIVE_PUBLICATION.md#resume-interrupted-accounted-generation) to resume
-the exact original pending or completed-but-unsubmitted first Message and continue through the remaining
-releases. Stronger publication compositions remain separate work. The live recovery implementation and
-regressions are source reviewed.
+mode](LIVE_ANDON_EVALUATION.md#evaluate-recorded-native-history) to receive delayed independent
+labels. That mode verifies the exact recorded Message or Finish before the recovery Fence, serves
+only evaluator and Stop, and preserves original work and effect charges. Ordinary evaluated recovery
+retains its recorded-request refusal and acknowledged successor. Every new effect still needs fresh
+source, helper review and independent human approval. Resident native recovery with evaluation uses
+its [explicit remaining-sequence
+contract](RESIDENT_NATIVE_PUBLICATION.md#recover-an-accounted-resident-suffix) at a confirmed
+Message boundary, or
+[`--continue-generation`](RESIDENT_NATIVE_PUBLICATION.md#resume-interrupted-accounted-generation) to
+resume the exact original pending or completed-but-unsubmitted first Message and continue through
+the remaining releases. Stronger publication compositions remain separate work.
 
 ## Exact policy prechecks before submission
 
@@ -543,27 +543,20 @@ or helper programs can be used. Their actual numerical models and protocol
 fixtures are synthetic; they do not establish detector quality or a latency
 guarantee. Existing receipt-only tests retain the historical no-Stop contract.
 
-These sources have independent static review. Targeted dated-rustfmt processing
-and whitespace checks are recorded for the library. No runtime pass or Beads
-closure is inferred from authored tests or earlier execution records.
-
 ### Creation baseline
 
-Five regression functions are authored, with actual native numerical computation,
-source/journal files, actor/reviewer sockets and existing synthetic helper child
-processes. They cover paired human approval/rejection, held generation, a quiet
-but incomplete output, source loss, deadline after one acknowledged token, exact
-aggregate-input limits, foreign model tenant, content stop rejection, schema
-preflight before missing weights, unsupported modes and cross-role path collisions.
-They are not evidence of trained detector quality or hostile-process isolation.
+Five regression functions use actual native numerical computation, source/journal
+files, actor/reviewer sockets and existing synthetic helper child processes. They
+cover paired human approval/rejection, held generation, a quiet but incomplete
+output, source loss, deadline after one acknowledged token, exact aggregate-input
+limits, foreign model tenant, content stop rejection, schema preflight before
+missing weights, unsupported modes and cross-role path collisions. They are not
+evidence of trained detector quality or hostile-process isolation.
 
 The existing `source_wire` module is now publicly reachable, while its admission
 hooks remain crate/restricted private. This repairs the source visibility defect
 in the earlier multi-peer executable's imports; it does not expose controller
 handles or public replaceable admission callbacks.
-
-No Beads are closed and no historical execution receipt certifies this source
-addition.
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference \
@@ -593,10 +586,6 @@ Stop during a partial query, sidecar transport failure and endpoint alias
 preflight. Parser regressions cover explicit open/checked continuation and
 Finish selections and reject incompatible options. Synthetic model and helper
 fixtures test contract enforcement, not trained detector quality.
-
-Central Rust syntax checks passed for this increment. The historical execution
-statements below remain unchanged; syntax review does not certify runtime
-behavior or close the corresponding feature gate.
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference \

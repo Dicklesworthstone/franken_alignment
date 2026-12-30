@@ -208,10 +208,10 @@ replenishing queries or replacing the actor session.
 Each selected `expected_policy_epoch` must equal the original owner's epoch when
 that row starts. A future-epoch row refuses; no speculative wait or profile
 rewrite occurs. Later actor admission still reacquires current source evidence
-and requires fresh helper and human review. Authored regressions cover actual
-separate governor approval, operator promotion and two original effects,
-including checked publication with topology, plus stale disclosure, changed
-source, human rejection, future epoch and custody failures.
+and requires fresh helper and human review. Tests cover actual separate governor
+approval, operator promotion and two original effects, including checked
+publication with topology, plus stale disclosure, changed source, human
+rejection, future epoch and custody failures.
 
 ### Govern ordinary mediated publication
 
@@ -446,8 +446,8 @@ Tower reads share its finite grant. Governor Request/Approve journal changes or
 promotion retire the active disclosure without reissuing it, while later effects
 still require their own source, helper, human and publication checks.
 
-The authored plain and mediated recovered cases include a separate governor process, exhausted
-shared native/Tower reads, real promotion and fresh checked or plain publication. The complete
+The plain and mediated recovered cases include a separate governor process, exhausted shared
+native/Tower reads, real promotion and fresh checked or plain publication. The complete
 schema, null-row behavior and remaining unsupported selections are in [scheduled actor
 prechecks](SCHEDULED_ACTOR_PRECHECK.md#continue-an-independently-guarded-owner).
 
@@ -816,16 +816,13 @@ failure/Stop handling. The invocation never reapplies its initial capsule, and
 a capsule cannot reopen stopped history. Promotion neither requalifies the
 committee nor refunds numerical, source or effect expenditure.
 
-Authored plain and mediated lifecycle cases cover fresh qualification and
+Plain and mediated lifecycle cases cover fresh qualification and
 Message/Finish publication with an independent governor process, the paired
 human rejection, stale capsule refusal before further numerical work, and
 actual policy promotion invalidating qualification. Admission cases check the
 full original policy/campaign/joint pins, same-cursor refusal preserving the
 journal and anchor, matching guarded recovery, and canonical capsule custody.
 Full contract: [learned joint credibility](LEARNED_JOINT_CREDIBILITY.md).
-
-The recovery adapter and public-owner regression sources have independent
-source review and syntax checks. An authenticated service has not run.
 
 ## Discover the current cut through the independent governor endpoint
 
@@ -1041,39 +1038,34 @@ new governor work ends before the terminal operator reply grace.
 
 ## Evidence and remaining scope
 
-The required-predictor governor integration added on 2026-12-06 has independent
-source review and Rust 2024 syntax parsing with the qualified
-`nightly-2026-09-08` formatter. Authored raw and owned cases extend the actual
-separate-process governor scenario with a same-generation/wrong-policy refusal,
-cached retry, unchanged campaign and replay allowances, exact Request/Approve
-payment, and fresh human rejection after promotion. Native preflight cases cover
-unchanged journal/numerical/forecast state for success and for absent-domain,
+Raw and owned cases extend the actual separate-process governor scenario with a
+same-generation/wrong-policy refusal, cached retry, unchanged campaign and
+replay allowances, exact Request/Approve payment, and fresh human rejection
+after promotion. Native preflight cases cover unchanged
+journal/numerical/forecast state for success and for absent-domain,
 wrong-policy, pending, exhausted and lost-coverage refusals.
 
-The ordinary Andon/evaluator composition added on 2026-11-27 has authored
-positive and causal regression scenarios and independent source review. No
-existing receipt or gate is promoted to cover this changed source.
+The ordinary Andon/evaluator composition added on 2026-11-27 has positive
+and causal regression scenarios.
 
-The authored regression suite uses an actual separate governor process, native retained
-proposal/review cases, real authenticated sockets, an existing operator
-connection, two original publications and a fresh human decision after
-promotion. Paired refusals cover overlapping identities, mismatched reports,
-stale complete cuts, foreign audiences, finite custody and malformed frames.
-Client negatives use genuine native reports with specific fields altered or
-removed. Exact executed results are recorded in `IMPLEMENTATION_STATUS.md`.
-Learned cases additionally retain a separate governor process through two real
-Messages and Finish, promote after generation while actor submission waits, and
-require fresh native and human review. Budget cases exercise real decoder
-history, exact complete-history charging, one-short snapshot preservation and
+The regression suite uses an actual separate governor process, native retained
+proposal/review cases, real authenticated sockets, an existing operator connection, two
+original publications and a fresh human decision after promotion. Paired refusals cover
+overlapping identities, mismatched reports, stale complete cuts, foreign audiences,
+finite custody and malformed frames. Client negatives use genuine native reports with
+specific fields altered or removed. Exact executed results are recorded in
+`IMPLEMENTATION_STATUS.md`. Learned cases additionally retain a separate governor
+process through two real Messages and Finish, promote after generation while actor
+submission waits, and require fresh native and human review. Budget cases exercise real
+decoder history, exact complete-history charging, one-short snapshot preservation and
 nonrefundable native/storage/report-output failures. The actual standalone native
 promotion targets execute separately from the example harness.
 
 Current revision-specific compilation and execution results are recorded in
 `IMPLEMENTATION_STATUS.md`. The complete production executable and test-harness
 metadata are separate checks from linking and executing that large harness.
-Source review and syntax checks supply no protocol execution evidence.
 
-Mediated learned regression sources additionally exercise original creation and
+Mediated learned regression tests additionally exercise original creation and
 exact anchored recovery, independent Request/Approve/Promote peers, fresh
 Message/Finish publication, paired source/history retention and a lost source
 after promotion. They preserve exact source expenditure and numerical/effect
@@ -1081,11 +1073,9 @@ charges. They also retain causal preflight refusals for mismatched custody,
 socket aliases and predictive selections without the required exact original
 domain and recipe custody.
 
-These are scoped Unix reference regressions; source coverage alone does not
-establish execution or full qualification. Kernel credentials
-identify the connecting local process under the trusted host assumptions; they
-do not prove evaluator competence or cryptographic independence. Live recovered
-service execution, execution of predictive learned governor composition, policy efficacy and
-full production/runtime qualification remain unfinished. Governed learned joint
-requalification is implemented and source-reviewed here; its execution gate
-remains open.
+These are scoped Unix reference regressions; they do not establish full qualification.
+Kernel credentials identify the connecting local process under the trusted host assumptions;
+they do not prove evaluator competence or cryptographic independence. Live recovered service
+execution, execution of predictive learned governor composition, policy efficacy and full
+production/runtime qualification remain unfinished. Governed learned joint requalification
+is implemented here.

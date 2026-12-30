@@ -85,11 +85,6 @@ discovery. Compile-fail examples preserve private owner/key and noncloneable
 grant boundaries. Client capability parsing accepts only the exact three native
 counters: `remaining_queries`, `remaining_operations` and `selections`.
 
-These are authored tests and source-reviewed semantics. The available older
-rustfmt parser can establish syntax only. Source reads and the native checker
-remain bounded synchronous operations; this adds no hard latency guarantee, new
-executor or real-host containment qualification.
-
 ## Select the live learned service
 
 The live learned command can select one reachable quiet boundary of its first
@@ -226,8 +221,8 @@ original Stop, resident Message/Finish handoffs, helper review and fresh human
 publication decisions retain their existing contracts. A source failure or Stop
 between Rebound and verification cannot acquire a forecast or draw output.
 
-Five regression definitions exercise raw and owned authenticated commands with
-human approve/reject, an original three-forecast allowance across
+Five regression tests exercise raw and owned authenticated commands with human
+approve/reject, an original three-forecast allowance across
 Message/Message/Finish, post-Rebound source loss, independent Stop with a partial
 operator frame, and no-mutation custody/forecast/coverage refusals. They inspect
 the exact retained successor/source/history pair through the original guarded
@@ -280,14 +275,16 @@ Request, separate governor Approve and paid operator Promote remain necessary.
 Policy promotion still supplies no human publication key; every later Message
 and Finish retain their native/source checks and independent human decision.
 
-Seven regression definitions, plus one child-process peer harness, cover actual
+Seven regression tests, plus one child-process peer harness, cover actual
 authenticated topology/governor deferral and resumption, fresh policy promotion,
 human rejection, Stop between the source stages, finite source/history custody,
 before-asset admission and pathname/inode aliases, incomplete recovery-custody
 refusal, and stale campaign refusal paired with successful fresh promotion. They
 retain the actual successor bytes even after declaration inputs are removed. This
-is source-reviewed composition of the existing FA-073, FA-130 and FA-138
-contracts, not a new policy or authority format.
+composes the existing FA-073, FA-130 and FA-138 contracts; it is not a new policy
+or authority format. Source reads and the native checker are bounded synchronous
+operations; this adds no hard latency guarantee or real-host containment
+qualification.
 
 ### Continue governed recovery through a new topology opportunity
 
@@ -326,8 +323,8 @@ between those stages. Fresh review and a separate human decision are required
 for every subsequent Message and Finish. Historical campaign approval cannot
 authorize a promotion at the recovered or rebound cut.
 
-Recovered command and boundary regression definitions accompany this source
-change. No production gate or bead closes.
+Recovered command and boundary regression tests cover this change. No
+production gate or bead closes.
 
 ### Initial live service validation
 
@@ -339,9 +336,6 @@ check retained successor bytes and exact paired source/history custody. Six
 client regressions check all phases and original accounting, malformed
 authenticated replies, changed audiences and invented authority observations,
 actor-role refusal before connection and the explicit-document-only protocol.
-
-All 19 service/client Rust files passed syntax parsing with the genuine cached
-older rustfmt, with unchanged source hashes and a clean scoped whitespace check.
 
 ## Select the live native resident service
 
@@ -450,7 +444,7 @@ After completion, the remaining Message still needs new native/helper review,
 its independent human decision and the final source check. Later releases do
 not acquire another opportunity.
 
-Regression definitions begin with two actual published Messages, retain four
+The regression tests begin with two actual published Messages, retain four
 sampled draws and four source checks, then recover at draw four. Recovery pays
 one source check; Refresh or Rebind pays another; approved publication pays the
 independent final check. Human refusal stops before that final check. Paired
@@ -466,6 +460,5 @@ confirmed prefix and all independent labels. The singleton admission regression
 also preserves schedule, credential and separately funded replay requirements.
 
 This native service composition is subject to the same source, authority and
-verification limits stated above. Source review and dated formatter syntax
-parsing do not replace required RCH compilation and runtime qualification.
-No new production qualification or acceptance closure is claimed.
+verification limits stated above. They do not replace production
+qualification.

@@ -45,7 +45,7 @@ admission with a valid control; and repeated fresh work. One compile-fail exampl
 keeps checkpoints distinct from fitted models. All prior tests are unchanged.
 
 No roadmap or Beads item is closed, and no production feature qualification
-follows from this source addition.
+follows.
 
 ## Portable archive and actual consumer
 

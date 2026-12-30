@@ -113,19 +113,15 @@ wrong/missing bootstrap profiles without fencing or staging cleanup; rejection
 of richer profiles and malformed flags; replay and Ready expiry; human rejection;
 and the real top-level checked continuation command.
 
-A sparse patch-review tree is not a full build checkout; file identity and patch
-application checks do not establish Rust syntax, type correctness, formatting,
-Clippy, runtime behavior or release qualification.
-
 The original source baseline for both modified files was checked by Git blob
 identity against `454385b441bf0858a929a8aeef8b8b7f40009805` and remained unchanged
 at `5e0dba55cd7d179f7a4441f619c3cf2a8d03795f`. The concurrent checked-creation and
 process-backed learned-review changes are preserved. This work composes the
 existing FA-014 recovery and FA-107 actor boundaries; it does not close either
-broader packet. The unavailable `br` tool was not replaced by manual Beads edits.
-No existing test assertion, dependency, journal tag or qualification gate changes.
+broader packet. No existing test assertion, dependency, journal tag or
+qualification gate changes.
 
-Required qualification in a complete authorized checkout:
+The tests run with:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --example supervise_publication workflow::continuation::guarded::mediated -- --test-threads=1
@@ -156,6 +152,5 @@ The original post-dispatch phantom, missing-witness, missing-topology, both-loss
 human-rejection, profile-selection, replay-expiry, receipt-only and CLI assertions
 remain intact. No production checker, source identity, complete-frame comparison,
 authority, bound, deadline or format changed. This is fixture repair and bounded
-execution evidence, not new product capability or full qualification. The initial
-exit-127 history above remains historical; dependency admission, Clippy and the
-original P0 acceptance remain open.
+execution evidence, not new product capability or full qualification. Dependency
+admission and the original P0 acceptance remain open.

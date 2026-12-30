@@ -27,7 +27,7 @@ Malformed replies and fatal I/O latch a per-connection failure and leave that wo
 
 ## Verification source
 
-Source tests compare reconstructed inputs with the originals, use an independent manual all-part-kind/closed-absence frame, preserve full-width epochs, reject every truncated prefix, unsupported headers, oversized lengths, trailing fields and malformed member encoding. Foreign member/round commitments are processed before the deadline to isolate their binding failure from timeout behavior.
+Tests compare reconstructed inputs with the originals, use an independent manual all-part-kind/closed-absence frame, preserve full-width epochs, reject every truncated prefix, unsupported headers, oversized lengths, trailing fields and malformed member encoding. Foreign member/round commitments are processed before the deadline to isolate their binding failure from timeout behavior.
 
 Scripted I/O tests exercise bytewise delivery, the complete-roster barrier, blocked flushes without request replay, malformed commitments beside a valid peer, truncated reveals, oversized salts without body consumption, interrupted writes and permanent broken pipes. These are deterministic fault fixtures, not claims of real provider isolation or empirical model safety.
 

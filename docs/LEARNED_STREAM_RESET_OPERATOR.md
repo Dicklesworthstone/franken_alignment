@@ -515,12 +515,12 @@ reset/Stop/StopProgress suffix.
 
 ## Source and verification
 
-The operator, strict request decoder, and authored regressions are in
+The operator, strict request decoder, and regressions are in
 `examples/supervise_publication/workflow/actor_service/learned/stream_reset.rs`,
 its `stream_reset/request.rs` and `recovery/stream_reset.rs` modules, and
 `tests/stream_reset.rs` with `tests/stream_reset/topology.rs` and its
-`native_terminal.rs` and `terminal.rs` children. The native source
-successor and sealed mediated cursor are in the corresponding
+`native_terminal.rs` and `terminal.rs` children. The native source successor and
+sealed mediated cursor are in the corresponding
 `observed/driver/topology/checkpoint/stream_reset.rs` and
 `observed/guarded/mediated/stream_reset.rs` modules. Recovery delegates to the
 original numerical stream-reset finalizer; there is no replacement reset algorithm.

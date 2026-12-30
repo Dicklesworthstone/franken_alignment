@@ -38,7 +38,7 @@ Numerical event tags 0 through 7 and their byte layouts remain unchanged. Tag 8 
 
 ## Verification targets
 
-Seven new numerical-session tests cover segmentation against the original stepwise sampler, partial/terminal distinctions, stale calls and terminal polling, cumulative/full-prompt budgets, stop-token review, held draws, post-computation failures, and unfinished-owner extraction. Thirteen new durable tests cover parity, recovery without budget reset, idempotent progress, alternate-route refusal, stop/containment behavior, all five Store failure barriers on quiet and alarming steps, witness/key corruption, the independent wire vector, whole-mode event admission, intervening control work, native prompt refusals and whole-image inspection. These tests are added source, not passing execution evidence. Two new compile-fail examples cover mutable-owner bypass and progress-to-permit conversion.
+Seven new numerical-session tests cover segmentation against the original stepwise sampler, partial/terminal distinctions, stale calls and terminal polling, cumulative/full-prompt budgets, stop-token review, held draws, post-computation failures, and unfinished-owner extraction. Thirteen new durable tests cover parity, recovery without budget reset, idempotent progress, alternate-route refusal, stop/containment behavior, all five Store failure barriers on quiet and alarming steps, witness/key corruption, the independent wire vector, whole-mode event admission, intervening control work, native prompt refusals and whole-image inspection. Two new compile-fail examples cover mutable-owner bypass and progress-to-permit conversion.
 
 The required revision-bound verifier remains:
 

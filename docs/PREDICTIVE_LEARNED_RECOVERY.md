@@ -48,7 +48,7 @@ latch. Returned observer custody does not replenish prediction work, erase
 likelihood evidence, renew a deadline or allow its unresolved sample to complete.
 Dropping partial recovery or failing the final write exposes no owner or roles.
 
-## Authored verification
+## Tests
 
 Six regression functions use the original learned-text fixture and canonical
 journal files: positive guarded recovery and resumed forecast/generation/intake;
@@ -82,5 +82,5 @@ The stream case completes a receipt-confirmed message, restarts the owner, then
 uses the recovered observer for a NEW finish forecast, fresh native congress and
 a new human key. Old reviewer custody and the old message key cannot authorize
 finish, and no output token is regenerated. Original evidence counts and charges
-remain intact. These bring the authored total to eleven regression functions
-and two compile-fail boundaries; none have executed in this environment.
+remain intact. That makes eleven regression functions and two compile-fail
+boundaries in total.

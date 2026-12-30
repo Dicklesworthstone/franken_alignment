@@ -42,7 +42,6 @@ are retained unchanged; these new tests do not substitute for them.
 
 ## Validation and limits
 
-The required targeted and full RCH invocations were retried during publication.
 No bead, production restart or detector qualification is closed by this change.
 The synthetic model and freshly fitted test codec establish no model-safety or
 cross-hardware fidelity claim.

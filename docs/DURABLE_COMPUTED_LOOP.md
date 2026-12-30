@@ -1,6 +1,6 @@
 # One host loop for computed congress and durable publication
 
-Status: unqualified source integration for FA-113 and the existing FA-014 recovery
+Status: reference implementation for FA-113 and the existing FA-014 recovery
 boundary. This extends the explicit [learned driver](DURABLE_LEARNED_DRIVER.md)
 without changing its evaluator, original journal format, source contracts or
 mandatory effect keys. It serves the existing plan sections 9, 10.15, 16 and 17;
@@ -109,5 +109,5 @@ extraction; real policy-file refinement and two-key publication with exact read
 counts; missing/incomplete/wrong-scope/context-bearing/changed-version files;
 policy change at the final boundary; native-source loss before any file read;
 clock/policy unwinds before and after refinement; and recovered unknown-effect
-settlement without rereading. Together fourteen new regression functions are
-authored for the combined loop. No gate is promoted.
+settlement without rereading. Together fourteen new regression functions cover
+the combined loop. No gate is promoted.

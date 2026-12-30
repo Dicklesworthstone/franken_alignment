@@ -217,20 +217,19 @@ unconfirmed outcome and exports no stale in-memory successor.
 
 ## Verification status
 
-The existing authored regressions exercise the original numerical owner and
-accounting machinery. Positive cases preserve the complete numerical snapshot,
-paused state and a real charged Unknown through registration, joint promotion,
-exact retries and another anchored recovery. Other cases check window-port
+The existing regressions exercise the original numerical owner and accounting
+machinery. Positive cases preserve the complete numerical snapshot, paused
+state and a real charged Unknown through registration, joint promotion, exact
+retries and another anchored recovery. Other cases check window-port
 preflight/mutation agreement, pending numerical and reset states, Stop, current
 time and exact predecessor requirements, marginal-only accounting, both raw and
 owned predictors, and a quiescent source-native decoder.
 
-The existing operator regression definitions use original learned historical and mediated fixtures for
-maintenance, delayed independent labels, qualified promotion, complete-cut
-refusal and output/deadline failures. Authored tests and source inspection remain
-distinct from runtime qualification.
+The existing operator regression tests use original learned historical and mediated fixtures for
+maintenance, delayed independent labels, qualified promotion, complete-cut refusal and
+output/deadline failures.
 
-The predictive extension adds five regression definitions: two native and three
+The predictive extension adds five regression tests: two native and three
 operator tests. Raw and owned native cases retain an exhausted predictor and
 prior false-stop cost across window registration/replay, and preserve original
 samples, charged effects and paused numerics across a genuinely qualified joint
@@ -240,9 +239,3 @@ forecast refusal now explicitly acquires that forecast before Fence and checks
 its retained coverage-loss state. Command fixtures cover marginal and joint
 delayed-label repair, changed forecast-allowance refusal before Fence, and exact
 paired history/source retention without live source files.
-
-Independent source review and qualified `nightly-2026-09-08` Rust 2024 syntax
-parsing passed for all twelve changed Rust files; the three added regression
-modules were formatted with the same dated formatter. These checks do not
-establish runtime execution. No production qualification or Beads gate is
-closed.

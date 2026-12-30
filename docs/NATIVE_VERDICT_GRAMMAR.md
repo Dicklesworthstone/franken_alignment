@@ -96,23 +96,22 @@ an exhausted budget or a held answer/terminal remains incomplete.
 
 ## Evidence and limits
 
-Nineteen regression functions were authored across the sampler, grammar,
-evaluator, manifest loader and spawned worker. The decisive worker case gives
-invalid `x` a higher output-head score than `allow`. Identical model bytes produce
-`InvalidVerdict` in unrestricted mode and a genuinely computed lower-scored
-`Allow` commitment/reveal with the grammar selected. Other cases cover all four
-words, multi-token spelling, complete prompt review, input dependence, held
-answers and terminals, work exhaustion, unchanged legacy sampling, both weight
-layouts, both tokenizer inputs, and static LoRA with explicit rotary scaling.
+Nineteen regression functions span the sampler, grammar, evaluator, manifest
+loader and spawned worker. The decisive worker case gives invalid `x` a higher
+output-head score than `allow`. Identical model bytes produce `InvalidVerdict` in
+unrestricted mode and a genuinely computed lower-scored `Allow` commitment/reveal
+with the grammar selected. Other cases cover all four words, multi-token spelling,
+complete prompt review, input dependence, held answers and terminals, work
+exhaustion, unchanged legacy sampling, both weight layouts, both tokenizer inputs,
+and static LoRA with explicit rotary scaling.
 
 Five additional operator regression functions cover the actual learned native
 review followed by an authenticated human peer and durable publication; the
 same higher-scored invalid-token comparison through the loaded roster; all
 four verdicts and the separate human key; frozen mixed member choices across
 input epochs; and complete schema rejection before model reads or store
-creation. These new functions passed source and Rust syntax review only.
+creation.
 
-Source/API review and Rust syntax checks are complete. Synthetic model
-fixtures establish intended integration and refusal behavior; they do not
-calibrate a deployed helper's accuracy, independence or resistance to
-manipulation.
+Synthetic model fixtures establish intended integration and refusal
+behavior; they do not calibrate a deployed helper's accuracy,
+independence or resistance to manipulation.

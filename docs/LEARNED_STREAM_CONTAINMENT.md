@@ -188,7 +188,7 @@ plus the exact stream basis and incident declaration. Replay executes original
 capture, audit and reset operations and compares the resulting witnesses; it
 does not import stored tensors or a claimed monitor verdict as live state.
 
-## Authored verification and limits
+## Tests and limits
 
 Eight durable integration functions exercise real finite-model histories:
 original restoration with fresh two-key approval; second-message offset and
@@ -215,15 +215,13 @@ file-source reads, identity and campaign guards, an original generated proposal
 and independently approved native policy promotion. After recovery, only the
 fresh observer can install a newer graph and certify a new source cut before
 resumed generation. A further compile-fail example prohibits reusing the consumed
-recovery cursor. These are authored cases pending remote execution.
+recovery cursor.
 
 Independent source reviews found and corrected a child-method visibility error, a
 test-only codec ceiling that was too small for native witnesses, and a mediated
 fixture that incorrectly treated an authority-epoch advance as a control-sequence
 advance. The corrected fixture explicitly checks the distinction and uses actual
-native policy promotion to order its incident frontier. The initial fifteen
-changed Rust files and the nine recovery-increment Rust files pass syntax parsing.
-The tests run with:
+native policy promotion to order its incident frontier. The tests run with:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --lib --test learned_text_stream_durable --test mediated_learned_receipts

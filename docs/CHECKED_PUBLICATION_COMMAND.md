@@ -90,8 +90,8 @@ assert a producer heartbeat or a complete notification feed. The current file
 can be reread without proving its producer is still alive. No process sandbox,
 remote transaction, model accuracy or production qualification is claimed.
 
-Seven authored tests exercise strict profiles, the actual helper/reviewer process
-path, valid publication, original absence versus current phantom/unrelated keys,
+Seven tests exercise strict profiles, the actual helper/reviewer process path,
+valid publication, original absence versus current phantom/unrelated keys,
 post-dispatch revalidation/settlement, missing or action-substituted originals,
 missing current sources, and receipt-only recovery with mismatched-profile refusal.
 Synthetic helper verdicts are explicitly fixtures.

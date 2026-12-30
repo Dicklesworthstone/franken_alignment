@@ -26,8 +26,8 @@ not change actor-visible responses. Durable file I/O can still occur synchronous
 during a valid exchange; socket `DriveBudget` limits socket work rather than disk
 latency.
 
-Regression source covers a kernel-authenticated durable submit followed by the
-original review/authorization/publication path, wrong-PID refusal before snapshot
+Tests cover a kernel-authenticated durable submit followed by the original
+review/authorization/publication path, wrong-PID refusal before snapshot
 consumption, and authenticated reconnection with exact retry and no second durable
 admission. These scenarios use Unix socket pairs and real SO_PEERCRED observations.
 

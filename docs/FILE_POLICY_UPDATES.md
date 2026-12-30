@@ -60,7 +60,7 @@ with the latest policy is not recovery. The original recovery fence still
 withdraws old permissions and requires fresh time for effects. An update absent
 from the recovered canonical cut is not silently rebased onto the recovery epoch.
 
-## Encoding and pending verification
+## Encoding and verification
 
 Base journal tag 14 stores the complete bounded update. The full-input journal
 explicitly admits that nested tag while still refusing one-key operations. It is

@@ -462,7 +462,7 @@ immediately after a successful activation. Both refuse new generation and
 publication while retaining the actual acknowledged failure/Stop history. The
 selected prior archive remains unchanged, and sealed replay verifies the exported
 successor without adding another recovery Fence. This coverage shares the
-qualified-success fixtures above and retains the same pending execution boundary.
+qualified-success fixtures above.
 
 ## Explicit recovery requalification
 
@@ -511,8 +511,8 @@ without additional inference. If a later approval fails, the previously
 confirmed prefix remains published and no later entry starts.
 
 Recovery and an accepted activation are durable transitions. A later refusal does
-not roll them back or promise byte-identical history. Authored regressions pair
-real Message/Message/Finish recovery with lost and historical evidence, stale
+not roll them back or promise byte-identical history. Tests pair real
+Message/Message/Finish recovery with lost and historical evidence, stale
 disclosure epochs, human refusal, source loss and Stop/deadline boundaries.
 
 ## Recover a governed native sequence
@@ -619,8 +619,7 @@ activation, and human rejection do not acquire publication authority. An
 acknowledged recovery/activation remains part of the retained failure history.
 Creation still refuses credibility activation. It may install the original
 held-out joint guard while using the unchanged baseline committee, as described
-below. The new composition and regression sources require RCH compilation and
-runtime qualification before execution credit is assigned.
+below.
 
 The remaining sequence contains 1–16 genuinely new requests and may consist
 only of the final Finish. A Finish preserves its confirmed Message predecessor
@@ -917,21 +916,21 @@ updates; it does not supply a missing held-out publication contract. No selected
 is silently removed. Single-release native and learned modes keep their separate
 grammars.
 
-Authored composition regressions cover actual fixture Message/Message/Finish
-generation, a separate evaluator process, original-case observation and labels,
-Ledger accounting, finite candidates across handoffs, a final helper Hold with
+Composition regressions cover actual fixture Message/Message/Finish generation,
+a separate evaluator process, original-case observation and labels, Ledger
+accounting, finite candidates across handoffs, a final helper Hold with
 independent false-stop accounting, independent Stop and deadline exits, custody
 aliases and the terminal reply barrier. They say nothing about a detector's
 quality.
 
-Four additional joint-service regression definitions cover actual generated
-Messages and Finish with original helper processes, independent human keys and
-separately authenticated labels; rejection of Finish's fresh key; missing joint
-or numerical grant selection; and omitted or changed recovery-policy fields
-paired with an exact resumed Finish. The evaluator/operator listeners and paid
-query allowance remain original across handoffs. Their benign-only evidence
-correctly remains marginally unqualified; these fixtures do not claim successful
-weight promotion.
+Four additional joint-service regression tests cover actual generated Messages
+and Finish with original helper processes, independent human keys and separately
+authenticated labels; rejection of Finish's fresh key; missing joint or
+numerical grant selection; and omitted or changed recovery-policy fields paired
+with an exact resumed Finish. The evaluator/operator listeners and paid query
+allowance remain original across handoffs. Their benign-only evidence correctly
+remains marginally unqualified; these fixtures do not claim successful weight
+promotion.
 
 ### Keep evaluation active through native policy promotion
 
@@ -986,9 +985,9 @@ sets, omitted recovery requirements and changed original contracts refuse.
 Topology, fresh credibility activation and the separate held-out publication
 guard still require their own compositions.
 
-Authored regressions cover plain/feed publication and marginal/joint accounting,
-separate governor and evaluator processes, policy replay while current source is
-absent, delayed old/new-policy labels, fresh human approval and rejection,
+Tests cover plain/feed publication and marginal/joint accounting, separate
+governor and evaluator processes, policy replay while current source is absent,
+delayed old/new-policy labels, fresh human approval and rejection,
 pending/completed recovery without resampling, both independent floor documents,
 credential/path conflicts and authenticated Stop.
 
@@ -1057,12 +1056,11 @@ reference or starting additional generation. The final retained archive includes
 acknowledged late labels after evaluator authority has retired.
 
 The requirements, accounting/evaluator profiles and frozen input anchor are
-reserved against the store, retained output, future service endpoints and
-selected recipe/model/source/witness inputs before numerical asset loading.
-This mode resumes a confirmed Message boundary. The next section selects an
-interrupted original generation instead. The authored positive and causal-negative
-regression cases still require remote RCH compilation and runtime qualification
-before acceptance can close.
+reserved against the store, retained output, future service endpoints and selected
+recipe/model/source/witness inputs before numerical asset loading. This mode
+resumes a confirmed Message boundary. The next section selects an interrupted
+original generation instead. Positive and causal-negative regression cases cover
+it.
 
 ### Resume interrupted accounted generation
 
@@ -1125,12 +1123,10 @@ all subsequent releases. An authenticated Stop at Ready retains the sampled
 prefix and accounted terminal history before any ordinary recovery Fence or
 fresh role is issued.
 
-Five authored regression functions cover pending and completed-unsubmitted
-first intents through Message/Finish, singleton continuation and human refusal,
-changed intent and later historical-generation collisions, Stop at Ready, and
-closed unary grammar. They still require the repository's remote compilation
-and runtime qualification; source checks alone do not establish these runtime
-outcomes.
+Five regression functions cover pending and completed-unsubmitted first intents
+through Message/Finish, singleton continuation and human refusal, changed
+intent and later historical-generation collisions, Stop at Ready, and closed
+unary grammar.
 
 ## Independent policy governance during native creation
 
@@ -1236,13 +1232,12 @@ driver once, after the sequence has completed or stopped.
 
 ## Scope and verification
 
-Eleven new regression definitions accompany ordinary interrupted-generation
+Eleven new regression tests accompany ordinary interrupted-generation
 continuation. They exercise original pending and completed work, a prior
 generation's retained spend, singleton continuation, fresh human rejection,
 changed commands, later identity collisions, source loss, independent history
 rollback, Stop during replay and nested witness/archive custody. Independent
 source review found and corrected the nested-input collision before integration.
-Existing execution receipts do not qualify these changes.
 
 The resident command creates a new native stream, explicitly selects a new
 remaining suffix with `--after-message` or `--after-stream-reset`, or resumes an
@@ -1266,29 +1261,26 @@ Exact prechecks still require their
 explicit version-two manifest selections; accounting does not imply governance
 or any additional disclosure.
 
-Regression sources exercise actual deterministic fixture inference, independently
-authenticated actor/human exchanges, cumulative Message/Finish publication,
-later rejection, independent Stop, fresh-source loss and checked witness failure.
+Regression tests exercise actual deterministic fixture inference, independently
+authenticated actor/human exchanges, cumulative Message/Finish publication, later
+rejection, independent Stop, fresh-source loss and checked witness failure.
 Recovery cases cover new suffix publication, singleton Finish without inference,
-pending or completed-unsubmitted first Message continuation, original replay
-Stop and rejection of historical or incompatible selections.
-Retained-history cases cover actual prefix/suffix and Finish publication, frozen
-input, rollback and divergent-history refusal, startup Fence retention, Ready
-Stop and deadline boundaries, and output collision without effect retry.
-Profile cases pair admitted sequences with incompatible identities, duplicate
-keys, invalid release ordering, finite limits and canonical path collisions.
-Governance cases use a separate authenticated governor process, retained-corpus
-Request/Approve and actual operator promotion before further native publication.
-They pair fresh source references with human rejection, altered release/deadline
-submissions, cumulative campaign/replay limits and the original independent Stop.
-These tests address contract enforcement; synthetic model and helper fixtures
-do not establish trained detector quality or hostile-process containment.
+pending or completed-unsubmitted first Message continuation, original replay Stop
+and rejection of historical or incompatible selections. Retained-history cases
+cover actual prefix/suffix and Finish publication, frozen input, rollback and
+divergent-history refusal, startup Fence retention, Ready Stop and deadline
+boundaries, and output collision without effect retry. Profile cases pair
+admitted sequences with incompatible identities, duplicate keys, invalid release
+ordering, finite limits and canonical path collisions. Governance cases use a
+separate authenticated governor process, retained-corpus Request/Approve and
+actual operator promotion before further native publication. They pair fresh
+source references with human rejection, altered release/deadline submissions,
+cumulative campaign/replay limits and the original independent Stop. These tests
+address contract enforcement; synthetic model and helper fixtures do not
+establish trained detector quality or hostile-process containment.
 
-The required execution gate is:
+The complete check is:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check
 ```
-
-Source review, grammar parsing and targeted formatting are separate from that
-execution gate.

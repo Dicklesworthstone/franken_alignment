@@ -56,7 +56,7 @@ records, fences old keys and pauses the numerical owner. An outstanding unknown
 forecast retains the existing coverage-loss behavior rather than receiving a
 new error budget or a replacement observer role.
 
-## Authored verification and limitations
+## Tests and limitations
 
 Eight regression functions use the existing original learned numerical and
 congress fixture. They compare forecasts with the original predictor on the

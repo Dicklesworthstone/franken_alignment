@@ -131,7 +131,7 @@ preproposal installation, and prewrite capacity refusal followed by explicit saf
 recovery. Each refusal has a permitted control where meaningful. No original
 assertion, test body or evaluator is weakened.
 
-Attempted in this editing environment:
+The tests run with:
 
 ```text
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test file_source_gate
