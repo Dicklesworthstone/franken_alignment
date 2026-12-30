@@ -228,7 +228,7 @@
       "idempotency": "fence id",
       "cost_class": "moderate",
       "response": "FenceRecord",
-      "note": "Native Tower profile: separately granted original-domain permanent admission Stop, exact journal/control/authority predecessor, one original-grant operation and historical acknowledgment. Endpoint drain, actor termination, arbitrary floors and the full distributed acknowledgment frontier are not established."
+      "note": "Native Tower profile: separately granted original-domain permanent admission Stop, takes effect at the present point if the named journal/control/authority point is the present or an earlier one of the same run, one original-grant operation and historical acknowledgment. Endpoint drain, actor termination, arbitrary floors and the full distributed acknowledgment frontier are not established."
     },
     {
       "verb": "stop-fleet",
@@ -368,7 +368,7 @@
       "idempotency": "n/a",
       "cost_class": "cheap",
       "response": "LedgerSummary",
-      "note": "supervise_publication helpers answers it for the helpers of a recorded history (fa.helper-report/1): their scores in every campaign, earned and counted weight, open live holds and refused changes. It reads the deployment's configuration and journal and changes nothing."
+      "note": "supervise_publication helpers answers it for the helpers of a recorded history (fa.helper-report/1): their scores in every campaign, earned and counted weight, open live holds and refused changes, and which helpers missed the same attacks in live reviews. It reads the deployment's configuration and journal and changes nothing."
     },
     {
       "verb": "findings",
