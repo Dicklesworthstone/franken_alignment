@@ -1,5 +1,132 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-29 · A busy run can no longer turn a remote stop away
+
+**Not yet compiled or tested.** The verb `fence` demanded the exact present point of the run and refused everything else
+as `stale_predecessor`. Every request of the AI moves that point. Now an earlier point of the same run is enough
+([contract](docs/TOWER_FENCE.md)). The older tests of the verb are unchanged, because they all try points that lie in
+the future. New tests let the AI go on asking between the operator's look and the stop: at the port, through the tower's
+JSON, and in the service over real sockets. The client refuses an answer that starts before the point it sent.
+
+How long a busy service takes to read the operator's next message isn't measured. A run can outgrow a replay allowance
+below 4,096 events, and then the stop is refused with `capacity`. The separate stop socket has neither the allowance nor
+the check. A remote narrowing or cancellation still needs the exact present point, because it carries out a plan that the
+operator was shown. A busy run can turn these away. The stop is the answer to that.
+
+## 2026-12-29 · A no that ends late still counts
+
+**Compiled, not yet tested.** The gate refused a review as `Stale` if the control sequence had moved since it began,
+whatever its result was ([rule](docs/CONSEQUENCE_REFERENCE.md)). A hold, a denial, a narrowing or a suspension was lost
+that way when another review ended first or an operator narrowed the reach of the run during the vote. Now only
+`Continue` needs the sequence at which its review began. A unit test goes through all 25 pairs of results of two
+overlapping reviews. `tests/late_reviews.rs` does it on the durable host with both keys already given. An archived
+receipt of a stop may therefore have a later position than the next one. The archive does not say what came between.
+
+A change of the fixed rules, a reset, a restart and a changed set of helpers still end the open reviews of the durable
+host, and all waiting actions are cancelled then. If the AI takes a request back, its review ends without a result, even
+if some judges have already said no. Where the operator lets the judges remember, they later see that the request was
+not released, and their own vote if they had given it. A stored history in which such a late stop was refused is refused
+at replay.
+
+## 2026-12-29 · An unsure judge no longer puts off a denial, a narrowing or a suspension
+
+**Not yet compiled or tested.** In reviews of the AI's inner state an abstention buys more evidence for a new round
+([rule](docs/SIDECAR_CONGRESS.md)). It did so even if the other votes already demanded a narrowing or a suspension, or a
+fixed rule denied the action. `refine_after` now returns `Final` in those cases, and the review is applied. A stored
+history that relied on the old behaviour is refused at replay.
+
+## 2026-12-29 · What stopped the same action before
+
+**Not yet compiled or tested.** A request to the person with the second key now carries the earlier reviews of the same
+action that did not let it pass, with the attempt, the round, the version of the evidence and every vote against, and
+the earlier requests about it that the person rejected (`franken_alignment-control-proof-4i1u.22`, plan §9.11, FI-A09).
+Until now it named only who objected in the last review. Offers of actions that nothing stopped keep their bytes
+([format](docs/FILE_REVIEWER_TRANSPORT.md#the-form-with-earlier-stops)).
+
+The same action means the same bytes for the same object, under any attempt number and also after a reset. An action
+that differs in one byte starts without this history, and only the judges' own memory covers that case. A refusal by a
+fixed rule at the proposal, before any review, is not listed.
+
+## 2026-12-29 · Which judges miss the same attacks
+
+**Its tests pass, the complete check has not run yet.** `CredibilityLedger::shared_misses` counts for every pair of judges the labelled attacks
+that both let pass in the same review, and the attacks that nobody noticed (`franken_alignment-8lzn`, plan §9.7,
+FI-A07). It counts them and never multiplies how often each of them misses something. `supervise_publication helpers`
+prints it for services that label their own reviews. A second count by names has to agree for all answers of three
+judges in two reviews, and it notices five wrong ways to count.
+
+The report changes no weight and no family. Campaigns on held-out cases do not have it yet. How many attacks are enough
+to call two judges alike is left to the reader.
+
+## 2026-12-29 · The memory of the cut planner
+
+**Not yet compiled or tested.** `mediation/planning/storage.rs` holds the projection, the residual graph and the lists of
+a search in flat arrays of their final length (`franken_alignment-fa-074-full-m1bb`, FA-074, FA-INV-024, plan §§15.7 and
+18.7). Both planners use it, `plan_minimum_cut` and the resumable one behind `FileMediationObserver::plan_and_certify`.
+The algorithm, the order of the arcs and the counted work are the same as before. New are
+`CutPlanningLimits::memory_bytes`, which refuses a plan before its projection is made, and the bytes in
+`CutPlanningWork`. `planning/tests/against_dense.rs` compares the gates with the dense solver, which stays as the check
+for small graphs.
+
+Graphs of 100,000 nodes exist only in this test. A declared topology still has at most 256 nodes, and no speed is
+claimed. The dense solver also still computes the cuts of the demonstration on the website, whose graphs are small.
+
+## 2026-12-29 · Faults between a source of facts and the standing checks
+
+**Compiled, not yet tested.** `tests/standing_oversight_campaign.rs` makes eleven kinds of fault between a source of
+facts and the incremental engine and compares every accepted cut with the batch evaluator on the source
+(`franken_alignment-fa-077-full-9sf1`, FA-077, plan §15.8). The batch evaluator is compared with a count from the
+definition of each query. The report has the faults made, refused, accepted and followed by a difference, and the costs
+of following, of a batch and of a rebuild ([details](docs/STANDING_OVERSIGHT_REFERENCE.md#when-the-messages-go-wrong)).
+
+A change that is silently missing from a complete-looking cut is found only by the comparison with the source. So far only
+the replay command uses the engine, and no running service.
+
+## 2026-12-29 · A no that was rounded away, and a second reading of votes and policies
+
+**The new tests pass, the changed older ones have not run yet.** `reducer::reduce` rounds each share of a capped family down, and the two rules that let an
+action go ahead (`congress::evaluate_round`, `CongressReview::evaluate`) compared that sum with the greatest permitted
+weight of noes (`franken_alignment-u0ir`, FA-008, plan §9.4). With a maximum of 0, a family with many judges could
+say no without effect. `reducer::weigh` now also returns `hold_at_most`, the exact weight of the noes rounded up once for
+each family, and both rules compare that. The limits for narrowing and suspending still use the rounded-down sum.
+
+`tests/vote_rule.rs` counts the votes a second time without dividing, over all small committees, and has to notice five
+wrong ways to count, the old one among them. `tests/policy_language.rs` reads exact policies a second time from their
+definition, over all policies of up to four nodes in all worlds of three keys and over random ones of up to 128 nodes
+(`franken_alignment-fa-008-full-irm5`, FA-INV-004, FA-INV-021). It has to notice seven wrong readings, and it drives the
+real gate: a permission lasts exactly as long as everything that the policy looked at is unchanged.
+
+Small cases are complete, large ones are random samples. The weights, caps and limits of a real committee are still the
+operator's choice, and no test says that they are good ones.
+
+## 2026-12-29 · Every change between the judges' yes and the publication
+
+**Not yet compiled or tested.** `tests/publication_schedules.rs` makes 17 kinds of change at each of six moments
+between the judges' yes and the receipt, on the durable service, then 1,734 ordered pairs of them
+(`franken_alignment-fa-062-full-clux`, FA-062, plan §§7.6, 7.7 and 8.8, FA-INV-001, FA-INV-003, FA-INV-021). The
+expected results come from the table in [`docs/PUBLICATION_VALIDATION.md`](docs/PUBLICATION_VALIDATION.md), not from
+watching the code. In each run a stopped action has not gone out and is paid back, any other has gone out once, an
+unknown outcome stays charged until it is known, and the evidence of the judgment is unchanged.
+
+The changes come one after another in one process, as its lock forces them to. Two machines are the subject of the race
+model below. The endpoint is the reference one, not a real service.
+
+## 2026-12-29 · Attacks on every parser that faces the AI
+
+**Not yet compiled or tested.** `tests/hostile_bytes.rs` sends 20,000 damaged messages to each of eleven targets: strict
+JSON, the AI's commands and its two kinds of questions, evidence from outside, canonical documents, a judge's report and
+sealed reasons, what a judge's process is given to read, addresses, Tower requests, and a running gate
+(`franken_alignment-fa-007-full-d4ex`, FA-007, FA-INV-013). `tests/support/hostile.rs` has the damage, a second JSON
+reader and the formats written down as data. Five parsers with a planted fault have to be found by the same attack, and
+each target names the refusals that the attack must have reached.
+
+`tests/hostile_shapes.rs` does the same for shapes, strides and offsets of captured tensors and for keys and values in
+one buffer (`franken_alignment-fa-085-full-l4s5`, FA-085). It does not touch a real inference host.
+
+`Address::parse` refuses a generation with leading zeros, so an object has one address.
+
+These are random attacks without coverage guidance: they show faults, not their absence.
+
 ## 2026-12-29 · A model of races, crashes and lost messages
 
 TLC 1.8.0 finds no fault in `formal/tla/Authority.tla` on this Mac, over all 280,204 states of three small cases, and

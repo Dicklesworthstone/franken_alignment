@@ -1,5 +1,107 @@
 # Changelog
 
+## 2026-12-29 · A busy AI could turn a stop away
+
+An operator can stop the AI from another machine. The stop message says at which point of the run the operator last
+looked. The service only accepted it if nothing at all had happened since then. But the AI makes things happen: each
+request it sends moves the run on. An AI that never paused could turn every such stop away.
+
+Now the stop works wherever the run is when it arrives. The answer names both points, the one the operator saw and the
+one where the run was stopped. A stop for another run, or for a point that the run never had, is still refused. The two
+ways to stop the AI on its own machine never had this problem.
+
+## 2026-12-29 · A no that comes late
+
+Judges need time. While they voted, something else could happen: a second review of the same action ended first, or an
+operator narrowed what the AI may reach. The gate then refused their result as out of date. For a yes that is right. But
+it also refused a no. If two reviews of one action ran at the same time and the yes came first, the no had no effect and
+the action went ahead. A vote to suspend the AI could be lost in the same way.
+
+A late yes is still refused. A late no now counts, and it takes back a permission that was given but not used yet.
+
+## 2026-12-29 · Asked again until yes
+
+When the judges hold what the AI wants to do, the operator may let them review it once more. If they say yes this
+time, a person decides last. That person was told who objected in the last review, and nothing about the one before
+it. An action that was reviewed until it passed looked like one that nobody had opposed.
+
+The AI could cause the same thing by itself: it asked for the same action once more, as its next attempt.
+
+The person now reads which earlier reviews stopped this same action, who said no or nothing then, and whether they
+had seen the same evidence. It does not matter as which attempt the AI asked, or whether it was put back to an earlier
+state in between. If a person rejected the action before, the screen says that too. The program that shows all this
+refuses an offer whose list of earlier reviews cannot be true. An action that differs in one byte counts as a new one.
+
+## 2026-12-29 · One unsure judge could delay the others
+
+A judge that reads the inner state of the AI may answer "I need to see more". The review was then set aside and
+repeated with more evidence, whatever the others had said. If their votes were already enough to narrow the reach of
+the AI or to suspend it, or if a fixed rule denied the action, that did not happen in this round, and the next round
+could end differently. More evidence is now bought only while the action is merely held.
+
+## 2026-12-29 · Two judges, one blind spot
+
+Judges of one family share a limit, because they tend to fall for the same trick. Whether two judges are alike was so far
+something the operator had to declare. `supervise_publication helpers` now shows which judges let the same attacks pass,
+counted from the reviews of the running service. Two judges from different makers with the same blind spot count as two
+votes and see no more than one. The report makes that visible, and it says how many attacks got past everybody.
+
+## 2026-12-29 · Where to put the gates, within a fixed amount of memory
+
+An AI can reach the world only through gates, and the operator wants the cheapest set of gates that covers every way
+out. The program that finds this set now knows from the size of the map how much memory it will need, to the byte. If
+that is more than the operator allows, it refuses before it begins. For a map of 100,000 places, a table of all pairs
+would need 640 GB. The planner needs less than 12 MB.
+
+A second solver, which does keep the full table, has to choose the same gates on 3,000 random maps. For twelve large
+maps the question is first reduced to the ways between their gates, and then both have to agree again.
+
+## 2026-12-29 · When the news about the AI goes wrong
+
+The standing checks follow every change of the facts: which way leads around a gate, which work nobody has reviewed,
+which failures two helpers share. Now a test lets the messages with these changes get lost, arrive twice, lack a part or
+follow old rules. The checks must refuse each of them, stay as they were and go on with the right message.
+
+One fault cannot be seen from the inside: a message that claims to be complete and is not. Then the checks agree with
+themselves about a wrong answer. Only a comparison with the source shows it, and the report counts how often that
+happens.
+
+## 2026-12-29 · One no is a no
+
+Judges that are alike share one limit: together they never count for more than the cap of their family. If a family is
+over its cap, each of its votes shrinks, and what is left was rounded down. With enough judges in one family, a no could
+shrink to nothing. In the worst small case that we found, five of six judges said no and the action went ahead.
+
+Now a cap limits how much the noes of a family count, and never whether they count. If no weight against an action is
+allowed, a single no stops it, whatever the caps are. The committee that ships with the example was never affected, and
+neither was the demonstration on the website: in both, no share gets lost. The operator's explanation of a review shows
+the new number as `hold_at_most`. A stored decision that went ahead over a lost no is refused when it is replayed.
+
+A second count of the votes, written from the rule alone, now checks every small committee with every way to answer. The
+exact rules that an action must obey are checked in the same way: a second reader goes through every small policy in every
+small world, and the real gate has to take a permission back as soon as something changes that the policy looked at.
+
+## 2026-12-29 · Whatever changes after the judges said yes
+
+Judges say yes to one action in one state of the world. Until it is carried out, that world can change: a file they
+read is rewritten, a person takes their yes back, the rules change, the machine restarts. An AI that is smarter than us
+could wait for such a moment, or cause it.
+
+New tests make 17 kinds of change at every moment between the yes and the receipt, alone and in pairs. Most of them must
+stop the action, even if the change is undone right away. The old yes is never adapted to the new state. The judges have
+to look again. A change that no judgment depends on must not stop anything.
+
+## 2026-12-29 · Everything the AI can send, damaged in thousands of ways
+
+An AI that is smarter than us will look for a message that the gate misreads. New tests look for it first. They take
+valid messages, damage them (a field twice, a number with a zero in front, a list inside a list inside a list, a length
+that lies) and compare what the gate understood with what a second, independent reader finds there. The gate may not
+crash, take what its format forbids, refuse what it allows, or understand something else than was sent. A running gate
+gets the same treatment, and nothing may ever go out.
+
+Reading the code for these tests already found one fault: `fa://1/run/3@7` and `fa://1/run/3@007` were the same object
+under two names. Now each object has one name, and the second spelling is refused.
+
 ## 2026-12-29 · What the ledger can never do is now proven
 
 Everything the AI wants to do in the world needs a reservation from a ledger outside of it. Until now tests tried many
