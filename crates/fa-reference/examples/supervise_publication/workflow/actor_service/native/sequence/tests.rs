@@ -176,7 +176,9 @@ fn actor(profile: Profile, document: Vec<u8>) -> JoinHandle<WireResponse> {
         socket.set_nonblocking(true).unwrap();
         let mut budget = ClientIoBudget::new(ClientIoLimits::default()).unwrap();
         let started = Instant::now();
-        loop {
+        // The client may ask only so many times. In the tests that wait for a clock, asking
+        // every millisecond would use that up before there is an answer.
+        for asked in 0_u32.. {
             let mut exchange = ActorExchange::new(socket, command, &mut budget).unwrap();
             let response = loop {
                 assert!(started.elapsed() < Duration::from_secs(30));
@@ -199,8 +201,9 @@ fn actor(profile: Profile, document: Vec<u8>) -> JoinHandle<WireResponse> {
             command = Command::Poll {
                 request: profile.request,
             };
-            pause(1);
+            pause(if asked < 200 { 1 } else { 20 });
         }
+        unreachable!("the client stops asking after 30 seconds")
     })
 }
 

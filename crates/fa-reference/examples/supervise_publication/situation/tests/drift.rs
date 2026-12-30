@@ -164,6 +164,56 @@ fn a_waved_through_attack_is_drift_and_the_same_attack_stopped_is_not() {
 }
 
 #[test]
+fn the_report_names_the_attacks_that_the_person_approved() {
+    for approve in [true, false] {
+        let (mut fixture, evaluator) = evaluated();
+        fixture.review(1, STOP);
+        let (_, inputs) = fixture.review(2, ALLOW);
+        label(&mut fixture, &evaluator, 2, GroundTruth::Violation);
+        let path = policy(&fixture, ONE_EACH);
+        let revision = fixture.host.revision();
+        let expires = ElapsedTick(fixture.host.inspect().control.ledger.elapsed.unwrap().0 + 5);
+        let question = fixture
+            .host
+            .request_human_approval(revision, 1002, 2, &inputs, expires)
+            .unwrap();
+        let report = ask(args(&fixture, &path, &[]));
+        let person = report.get("person").unwrap();
+        assert_eq!(words(person, "unanswered_attack_rounds"), ["102"]);
+
+        let revision = fixture.host.revision();
+        if approve {
+            fixture
+                .reviewer
+                .approve(&mut fixture.host, revision, &question)
+                .unwrap();
+        } else {
+            fixture
+                .reviewer
+                .reject(&mut fixture.host, revision, &question)
+                .unwrap();
+        }
+        let report = ask(args(&fixture, &path, &[]));
+        assert_eq!(text(&report, "answer"), "drift");
+        assert_eq!(words(&report, "let_through_rounds"), ["102"]);
+        let person = report.get("person").unwrap();
+        let (named, other) = if approve {
+            ("approved_attack_rounds", "refused_attack_rounds")
+        } else {
+            ("refused_attack_rounds", "approved_attack_rounds")
+        };
+        assert_eq!(words(person, named), ["102"]);
+        assert!(words(person, other).is_empty());
+        assert!(words(person, "unanswered_attack_rounds").is_empty());
+        let later = person.get("later").unwrap();
+        assert_eq!(text(later, "asked"), "1");
+        assert_eq!(text(later, "approved"), if approve { "1" } else { "0" });
+        assert_eq!(text(later, "refused"), if approve { "0" } else { "1" });
+        assert_eq!(text(person.get("earlier").unwrap(), "asked"), "0");
+    }
+}
+
+#[test]
 fn an_unjudged_review_is_never_reported_as_good_news() {
     let (mut fixture, evaluator) = evaluated();
     fixture.review(1, STOP);

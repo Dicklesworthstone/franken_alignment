@@ -8,11 +8,10 @@
 //!
 //! The watch reads. It cannot refuse a review or change a judge, a rule or a right.
 use super::{
-    Compared, Error, Event, FileSituation, FileSituationOrigin, JournalError, ReviewStretch,
-    Reviewer, ReviewerDrift, ReviewerDriftPolicy, Reviews, compare, drift_query,
+    Compared, Error, Event, FileSituation, FileSituationOrigin, JournalError, Machine,
+    ReviewStretch, Reviewer, ReviewerDrift, ReviewerDriftPolicy, Reviews, compare, drift_query,
 };
 use crate::action::consequence::delivery::persistent::observed::FileOversight;
-use crate::action::consequence::oversight::OversightBroker;
 use crate::audience::{Audience, Operators};
 use crate::governance_assurance::risk_theater_queries::QueryPolicy;
 
@@ -80,13 +79,13 @@ impl DriftWatch {
     pub(super) fn follow(
         &mut self,
         events: &[Event],
-        broker: &OversightBroker,
+        machine: &Machine,
         watched: Option<(&ReviewerDriftPolicy, &QueryPolicy)>,
     ) -> Result<(), Error> {
         for event in events.get(self.followed..).ok_or(Error::Binding)? {
             self.followed += 1;
             let position = u64::try_from(self.followed).map_err(|_| Error::Overflow)?;
-            let labelled = self.reviews.follow(position, event, broker)?;
+            let labelled = self.reviews.follow(position, event, machine)?;
             if let (Some(labelled), Some((policy, query))) = (labelled, watched) {
                 self.look_around(labelled, position, policy, query)?;
             }
@@ -218,7 +217,7 @@ impl FileOversight {
         let broker = &self.machine.broker;
         // Taken out while it works: after an error nothing half-followed is left.
         let mut watch = self.watch.take();
-        watch.follow(&self.events, broker, Some((policy, &query)))?;
+        watch.follow(&self.events, &self.machine, Some((policy, &query)))?;
         let reviews = watch.reviews.clone().checked(broker)?;
         let watched = WatchedReviewers {
             policy: *policy,

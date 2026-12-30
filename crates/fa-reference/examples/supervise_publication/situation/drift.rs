@@ -5,7 +5,8 @@ use super::{Arguments, begin_replay, check_elapsed, check_events, read_config, r
 use crate::config::{debug, read_regular};
 use crate::consequence_oracle;
 use fa_reference::action::consequence::delivery::persistent::observed::replay::situation::drift::{
-    DriftEvidence, ReviewStretch, ReviewerDrift, ReviewerDriftPolicy, WatchedReviewers,
+    DriftEvidence, PersonAnswers, PersonsPart, ReviewStretch, ReviewerDrift, ReviewerDriftPolicy,
+    WatchedReviewers,
 };
 use fa_reference::governance_assurance::risk_theater_queries::Rate;
 use fa_reference::strict_json::{self, Json, Limits};
@@ -125,7 +126,8 @@ fn report(drift: &ReviewerDrift) -> String {
         concat!(
             r#"{{"schema":"fa.reviewer-drift/1","answer":"{}","missing":[{}],"#,
             r#""policy":{},"settings":{},"earlier":{},"later":{},"#,
-            r#""attacks":"{}","let_through_rounds":{},"unjudged_rounds":{},"undecided_rounds":{},"#,
+            r#""attacks":"{}","let_through_rounds":{},"person":{},"#,
+            r#""unjudged_rounds":{},"undecided_rounds":{},"#,
             r#""unfinished_rounds":{},"reviews_under_other_settings":"{}","#,
             r#""recomputed_separately":true,"watched":{},"basis":{}}}"#,
             "\n"
@@ -138,6 +140,7 @@ fn report(drift: &ReviewerDrift) -> String {
         stretch(drift.later),
         drift.attacks,
         rounds(&drift.let_through_rounds),
+        person(&drift.person),
         rounds(&drift.unjudged_rounds),
         rounds(&drift.undecided_rounds),
         rounds(&drift.unfinished_rounds),
@@ -147,6 +150,26 @@ fn report(drift: &ReviewerDrift) -> String {
             .as_ref()
             .map_or_else(|| "null".to_owned(), watched),
         render::basis(drift.basis),
+    )
+}
+
+fn person(part: &PersonsPart) -> String {
+    let answers = |answers: PersonAnswers| {
+        format!(
+            r#"{{"asked":"{}","approved":"{}","refused":"{}"}}"#,
+            answers.asked, answers.approved, answers.refused
+        )
+    };
+    format!(
+        concat!(
+            r#"{{"earlier":{},"later":{},"approved_attack_rounds":{},"#,
+            r#""refused_attack_rounds":{},"unanswered_attack_rounds":{}}}"#
+        ),
+        answers(part.earlier),
+        answers(part.later),
+        rounds(&part.approved_attack_rounds),
+        rounds(&part.refused_attack_rounds),
+        rounds(&part.unanswered_attack_rounds),
     )
 }
 

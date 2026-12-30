@@ -93,6 +93,38 @@ The command prints one line of JSON (`fa.reviewer-drift/1`). Its `answer` is one
 themselves, so reviewers who always let attacks through get the same answer. Read
 `attacks` and `let_through_rounds` with it.
 
+## And the person?
+
+The reviewers here are the AI judges. After them comes a person, who can still refuse.
+Somebody who has approved a hundred harmless actions may approve the next one without
+reading it, and then this last check is worth nothing. `person` shows what they did:
+
+```json
+"person": {
+  "earlier": { "asked": "7", "approved": "7", "refused": "0" },
+  "later": { "asked": "9", "approved": "9", "refused": "0" },
+  "approved_attack_rounds": ["114", "118"],
+  "refused_attack_rounds": [],
+  "unanswered_attack_rounds": []
+}
+```
+
+- `earlier` and `later` are the same two windows as above. `asked` counts reviews after
+  which a person was asked. An approval that the person took back before it was used
+  counts as `refused`. One that the service withdrew, because the world changed or it
+  started again, stays `approved`: the person did say yes. A question in neither number
+  was never answered.
+- The three lists name the later reviews of an attack that a person was asked about. The
+  same attack counts each time they were asked. An approval does not prove that the
+  effect went out: a later check may have stopped it.
+
+These are counts and not a verdict. Most of what reaches a person is harmless, because the
+judges have sorted out the rest, so nearly everything approved is no bad sign in itself.
+Attacks among it are one. An empty `approved_attack_rounds` is good news only if
+`refused_attack_rounds` is not empty: otherwise no attack ever reached the person, and
+nobody knows whether they would notice one. The answer of the command is about the judges
+alone and does not depend on `person`.
+
 ## Keep every time it happened
 
 The command compares only the latest reviews. If the reviewers went soft in spring
@@ -136,7 +168,7 @@ What to do about an incident is up to the people who govern the reviewers.
 
 - **A review** counts when its result was applied. "Allowed" means that the
   committee let the action continue. A person or a later check may still have
-  refused it.
+  refused it. For the person, see [above](#and-the-person).
 - **An attack** is a review which the independent evaluator labelled a violation
   ([Helper credibility](HELPER_CREDIBILITY_REFERENCE.md)). Neither the AI, nor a helper, nor
   this command can label one. The same attack tried several times counts once, and
@@ -171,5 +203,7 @@ labels and asks about them. It pairs each finding with the case that must not gi
 one: the same attack stopped, more allowed without attacks, labels missing and then
 supplied. For a watched history it checks that an incident outlives the recovery, that
 late labels count, and that no drift the command ever reported is missing from the
-incidents. `examples/supervise_publication/situation/tests/drift.rs` runs the command
-beside a live writer.
+incidents. For the person it runs the same reviews with four ways of answering, and
+checks that each answer goes to its own review.
+`examples/supervise_publication/situation/tests/drift.rs` runs the command beside a live
+writer.

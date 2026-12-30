@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-30 · Does the person at the end still look?
+
+After the AI judges comes a person, who can still say no. Somebody who has approved a hundred harmless actions may wave the
+next one through without reading it, and nobody would have noticed. The report on the judges now also says how often a person
+was asked, how often they said no, and which known attacks they approved. It counts and does not judge anybody.
+
 ## 2026-12-30 · What control costs, next to the AI itself
 
 The first founding essay says: whoever spends billions on a smart AI should be ready to spend as much again on keeping it

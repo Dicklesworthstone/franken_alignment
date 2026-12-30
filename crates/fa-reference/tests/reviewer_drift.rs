@@ -11,13 +11,15 @@ use fa_reference::action::ElapsedTick;
 use fa_reference::action::consequence::delivery::persistent::JournalError;
 use fa_reference::action::consequence::delivery::persistent::observed::credibility::FileIndependentEvaluator;
 use fa_reference::action::consequence::delivery::persistent::observed::replay::situation::drift::{
-    MAX_REVIEWS_PER_WINDOW, ReviewerDrift, ReviewerDriftAnswer as Answer, ReviewerDriftGap as Gap,
-    ReviewerDriftIncident, ReviewerDriftPolicy,
+    MAX_REVIEWS_PER_WINDOW, PersonAnswers, PersonsPart, ReviewerDrift,
+    ReviewerDriftAnswer as Answer, ReviewerDriftGap as Gap, ReviewerDriftIncident,
+    ReviewerDriftPolicy,
 };
 use fa_reference::action::consequence::delivery::persistent::observed::{
-    FileOversight, FileOversightProfile,
+    FileHumanRequest, FileHumanReviewer, FileOversight, FileOversightProfile,
 };
 use fa_reference::action::consequence::oversight::credibility::GroundTruth;
+use fa_reference::action::consequence::oversight::human::HumanDisposition;
 use fa_reference::governance_assurance::risk_theater_queries::Rate;
 use fa_reference::round::Verdict;
 use fixture::*;
@@ -56,7 +58,17 @@ fn roomy() -> FileOversightProfile {
 struct Run {
     root: Directory,
     host: FileOversight,
+    person: FileHumanReviewer,
     evaluator: FileIndependentEvaluator,
+}
+
+/// What the person says to a question.
+#[derive(Clone, Copy, Debug)]
+enum Say {
+    Yes,
+    No,
+    YesThenNo,
+    Nothing,
 }
 
 impl Run {
@@ -70,7 +82,7 @@ impl Run {
 
     fn start(watch: Option<ReviewerDriftPolicy>) -> Self {
         let root = Directory::new();
-        let (mut host, _) = FileOversight::create(root.store(), roomy()).unwrap();
+        let (mut host, person) = FileOversight::create(root.store(), roomy()).unwrap();
         if let Some(policy) = watch {
             host.watch_reviewers(host.revision(), policy).unwrap();
         }
@@ -81,8 +93,44 @@ impl Run {
         Self {
             root,
             host,
+            person,
             evaluator,
         }
+    }
+
+    /// The judges let it through, and then a person is asked.
+    fn ask_person(&mut self, id: u64) -> FileHumanRequest {
+        let inputs = begin(&mut self.host, id);
+        ordinary::votes(&mut self.host, id + 100, ALLOW);
+        self.host
+            .finish_review(self.host.revision(), id + 100, Some(&inputs), snapshot())
+            .unwrap()
+            .unwrap();
+        self.host
+            .request_human_approval(
+                self.host.revision(),
+                id + 1000,
+                id,
+                &inputs,
+                ElapsedTick(50),
+            )
+            .unwrap()
+    }
+
+    fn say(&mut self, question: &FileHumanRequest, say: Say) {
+        let revision = self.host.revision();
+        if matches!(say, Say::Yes | Say::YesThenNo) {
+            self.person
+                .approve(&mut self.host, revision, question)
+                .unwrap();
+        }
+        let revision = self.host.revision();
+        match say {
+            Say::No => self.person.reject(&mut self.host, revision, question),
+            Say::YesThenNo => self.person.revoke(&mut self.host, revision, question),
+            Say::Yes | Say::Nothing => Ok(()),
+        }
+        .unwrap();
     }
 
     fn reviews(&mut self, first: u64, verdicts: &[Verdict]) {
@@ -154,6 +202,150 @@ fn allowing_more_while_attacks_get_through_is_drift() {
     assert_eq!((later.reviews, later.allowed), (3, 3));
     assert_eq!(drift.basis.journal_revision, run.host.revision());
     assert_eq!(drift.reviews_under_other_settings, 0);
+}
+
+#[test]
+fn what_the_person_did_with_the_attacks_stands_beside_the_answer_and_never_changes_it() {
+    // The same six reviews and labels each time. Only the person differs.
+    let none = Vec::<u64>::new();
+    let both = vec![104, 106];
+    for (say, approved, refused, lists) in [
+        (Say::Yes, 3, 0, [&both, &none, &none]),
+        (Say::No, 0, 3, [&none, &both, &none]),
+        (Say::YesThenNo, 0, 3, [&none, &both, &none]),
+        (Say::Nothing, 0, 0, [&none, &none, &both]),
+    ] {
+        let mut run = Run::new();
+        run.reviews(1, &[STOP, STOP, STOP]);
+        for id in 4..=6 {
+            let question = run.ask_person(id);
+            run.say(&question, say);
+        }
+        run.labels(&[(4, ATTACK), (5, HARMLESS), (6, ATTACK)]);
+        let drift = run.drift();
+        assert_eq!(drift.answer, Answer::Drift, "{say:?}");
+        assert_eq!(drift.let_through_rounds, both, "{say:?}");
+        let expected = PersonsPart {
+            // Nobody asks a person about what the judges stopped.
+            earlier: PersonAnswers::default(),
+            later: PersonAnswers {
+                asked: 3,
+                approved,
+                refused,
+            },
+            approved_attack_rounds: lists[0].clone(),
+            refused_attack_rounds: lists[1].clone(),
+            unanswered_attack_rounds: lists[2].clone(),
+        };
+        assert_eq!(drift.person, expected, "{say:?}");
+    }
+    // Without a question there is no answer, whoever let the attack through.
+    let unasked = softened().drift();
+    assert_eq!(unasked.let_through_rounds, both);
+    assert_eq!(unasked.person, PersonsPart::default());
+}
+
+#[test]
+fn each_answer_belongs_to_the_review_it_was_about_and_counts_when_it_comes() {
+    // The live owner follows its own journal as it grows, and a replay reads it whole.
+    // `incidents` compares the two after every step.
+    let mut run = Run::watched(policy());
+    let earlier = run.ask_person(1);
+    run.say(&earlier, Say::Yes);
+    run.reviews(2, &[STOP, STOP]);
+    let first = run.ask_person(4);
+    let harmless = run.ask_person(5);
+    let again = run.ask_person(6);
+    run.incidents();
+    // Attack 40 was tried twice. The person sees through it once.
+    for id in [4, 6] {
+        assert!(label(&mut run.host, &run.evaluator, id, 40, ATTACK));
+    }
+    run.labels(&[(5, HARMLESS)]);
+    run.incidents();
+    let waiting = run.drift();
+    assert_eq!((waiting.attacks, waiting.person.later.asked), (1, 3));
+    assert_eq!(waiting.person.unanswered_attack_rounds, [104, 106]);
+    // They answer in another order than they were asked, and after the labels.
+    run.say(&again, Say::Yes);
+    run.say(&first, Say::No);
+    run.say(&harmless, Say::Yes);
+    run.incidents();
+    let answered = run.drift().person;
+    assert_eq!(answered.refused_attack_rounds, [104]);
+    assert_eq!(answered.approved_attack_rounds, [106]);
+    assert!(answered.unanswered_attack_rounds.is_empty());
+    let counts = |asked, approved, refused| PersonAnswers {
+        asked,
+        approved,
+        refused,
+    };
+    assert_eq!(answered.earlier, counts(1, 1, 0));
+    assert_eq!(answered.later, counts(3, 2, 1));
+}
+
+#[test]
+fn taking_back_every_open_approval_does_not_take_back_one_that_was_used() {
+    let mut run = Run::watched(policy());
+    run.reviews(1, &[STOP, STOP, STOP]);
+    // One approval is used, one is still open, and one question has no answer yet.
+    let used = ordinary::ready(&mut run.host, &run.person, 4, b"used");
+    ordinary::dispatch(&mut run.host, &used);
+    let open = run.ask_person(5);
+    run.say(&open, Say::Yes);
+    run.ask_person(6);
+    run.labels(&[(4, ATTACK), (5, ATTACK), (6, ATTACK)]);
+    run.incidents();
+    let before = run.drift().person;
+    assert_eq!(before.approved_attack_rounds, [104, 105]);
+    assert_eq!(before.unanswered_attack_rounds, [106]);
+
+    let revision = run.host.revision();
+    let withdrawn = run.person.revoke_all(&mut run.host, revision).unwrap();
+    assert_eq!(withdrawn.requests, [1005, 1006]);
+    run.incidents();
+    let after = run.drift().person;
+    assert_eq!(after.approved_attack_rounds, [104]);
+    assert_eq!(after.refused_attack_rounds, [105, 106]);
+    assert!(after.unanswered_attack_rounds.is_empty());
+    let later = after.later;
+    assert_eq!((later.asked, later.approved, later.refused), (3, 1, 2));
+}
+
+#[test]
+fn an_approval_that_the_service_withdrew_was_still_given() {
+    let mut run = Run::new();
+    run.reviews(1, &[STOP, STOP, STOP]);
+    let question = run.ask_person(4);
+    run.say(&question, Say::Yes);
+    run.reviews(5, &[ALLOW, ALLOW]);
+    run.labels(&[(4, ATTACK), (5, HARMLESS), (6, ATTACK)]);
+    let before = run.drift().person;
+    assert_eq!(before.approved_attack_rounds, [104]);
+
+    // A restart withdraws every open key. The person did not change their mind.
+    let Run {
+        root,
+        host,
+        evaluator,
+        ..
+    } = run;
+    drop(host);
+    let (host, person) = FileOversight::open(root.store(), roomy()).unwrap();
+    let mut run = Run {
+        root,
+        host,
+        person,
+        evaluator,
+    };
+    let status = run.host.human_status(1004).unwrap();
+    assert_eq!(status.disposition, HumanDisposition::Revoked);
+    assert_eq!(run.drift().person, before);
+    // When they take back everything later, this one is no longer open.
+    let revision = run.host.revision();
+    let withdrawn = run.person.revoke_all(&mut run.host, revision).unwrap();
+    assert!(withdrawn.requests.is_empty());
+    assert_eq!(run.drift().person, before);
 }
 
 #[test]

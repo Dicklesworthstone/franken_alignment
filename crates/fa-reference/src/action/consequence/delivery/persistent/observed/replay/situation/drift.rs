@@ -8,8 +8,11 @@
 //!
 //! An "attack" is a review which the evaluator, not a reviewer or the actor,
 //! labelled a violation. "Let through" means the reviewers allowed it. A person or
-//! a later check may still have refused the effect.
+//! a later check may still have refused the effect. What the person did is reported
+//! beside the answer and never changes it.
 use super::super::super::credibility::CredibilityEvent;
+use super::super::super::journal::HumanDecision;
+use super::super::super::machine::Machine;
 use super::super::finish_round;
 use super::{
     Event, FileSituation, FileSituationBasis, FileSituationOrigin, FileSituationReplay,
@@ -106,6 +109,31 @@ pub struct ReviewStretch {
     pub allowed: u64,
 }
 
+/// How often a person was asked after the reviewers of one stretch had allowed the
+/// effect, and what they said last. The rest never answered.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PersonAnswers {
+    pub asked: u64,
+    pub approved: u64,
+    /// Rejected, or taken back by the person before it was used.
+    pub refused: u64,
+}
+
+/// The last look at an effect is a person's. These are counts, not a verdict: no
+/// threshold says how often a person should refuse. Whoever approves everything shows
+/// here all the same, by the attacks among it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PersonsPart {
+    pub earlier: PersonAnswers,
+    pub later: PersonAnswers,
+    /// Later reviews of an attack. Each time that a person was asked counts, also
+    /// about an attack they had seen before. An approval does not prove that the
+    /// effect went out.
+    pub approved_attack_rounds: Vec<u64>,
+    pub refused_attack_rounds: Vec<u64>,
+    pub unanswered_attack_rounds: Vec<u64>,
+}
+
 /// Historical supervisor evidence. It must never be shown to the actor: it names
 /// the reviews in which an attack got past the reviewers.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -122,6 +150,7 @@ pub struct ReviewerDrift {
     /// once, as let through if any of its later reviews allowed it.
     pub attacks: u64,
     pub let_through_rounds: Vec<u64>,
+    pub person: PersonsPart,
     pub unjudged_rounds: Vec<u64>,
     pub undecided_rounds: Vec<u64>,
     pub unfinished_rounds: Vec<u64>,
@@ -139,14 +168,25 @@ impl Audience for ReviewerDrift {
     type Is = Operators;
 }
 
+/// What a person who was asked about a review has said so far.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Said {
+    Nothing,
+    Yes,
+    No,
+}
+
 #[derive(Clone)]
 struct Reviewer {
     round: u64,
+    attempt: u64,
     begun: u64,
     finished: u64,
     stopped: bool,
     settings: (u64, u64),
     labels: Vec<(u64, Assessment)>,
+    /// `None` if nobody was asked.
+    person: Option<Said>,
 }
 
 #[derive(Clone, Default)]
@@ -154,6 +194,10 @@ struct Reviews {
     applied: Vec<Reviewer>,
     /// Journal position of each review which never produced a result.
     unfinished: BTreeMap<u64, u64>,
+    /// Which applied review each question to a person was about.
+    questions: BTreeMap<u64, usize>,
+    /// How many times the person has taken back everything open.
+    taken_back: usize,
 }
 
 impl FileSituationReplay {
@@ -187,7 +231,7 @@ impl FileSituationReplay {
         };
         let recorded = recorded.as_ref().map(|(policy, query)| (*policy, query));
         let mut watch = DriftWatch::default();
-        watch.follow(&self.events, broker, recorded)?;
+        watch.follow(&self.events, &self.machine, recorded)?;
         let watched = recorded.map(|(policy, _)| WatchedReviewers {
             policy: *policy,
             incidents: watch.incidents(),
@@ -243,7 +287,7 @@ impl Reviews {
         &mut self,
         position: u64,
         event: &Event,
-        broker: &OversightBroker,
+        machine: &Machine,
     ) -> Result<Option<usize>, Error> {
         if let Event::Begin(_, round, ..) = event {
             self.unfinished.insert(*round, position);
@@ -255,8 +299,31 @@ impl Reviews {
                 .ok_or(Error::Binding)?;
             self.applied[place].labels.push((position, *label));
             return Ok(Some(place));
+        } else if let Event::RequestHuman(question, attempt, ..) = event {
+            // A person is only asked while the latest review of the attempt allows it.
+            // Nobody has judged the reviews from before there was an evaluator.
+            let about = |review: &Reviewer| review.attempt == *attempt;
+            if let Some(place) = self.applied.iter().rposition(about) {
+                self.questions.insert(*question, place);
+                self.applied[place].person.get_or_insert(Said::Nothing);
+            }
+        } else if let Event::Human(question, decision) = event {
+            if let Some(place) = self.questions.get(question) {
+                self.applied[*place].person = Some(match decision {
+                    HumanDecision::Approve => Said::Yes,
+                    HumanDecision::Reject | HumanDecision::Revoke => Said::No,
+                });
+            }
+        } else if matches!(event, Event::RevokeHumans) {
+            let all = machine.taken_back.get(self.taken_back);
+            self.taken_back += 1;
+            for question in &all.ok_or(Error::Binding)?.requests {
+                if let Some(place) = self.questions.get(question) {
+                    self.applied[*place].person = Some(Said::No);
+                }
+            }
         } else if let Some(round) = finish_round(event) {
-            let ticket = match broker.evaluation_ticket(round) {
+            let ticket = match machine.broker.evaluation_ticket(round) {
                 Ok(ticket) => ticket,
                 // Its result was refused before it could count.
                 Err(Error::Missing) => return Ok(None),
@@ -265,11 +332,13 @@ impl Reviews {
             let case = ticket.case();
             self.applied.push(Reviewer {
                 round,
+                attempt: case.attempt,
                 begun: self.unfinished.remove(&round).ok_or(Error::Binding)?,
                 finished: position,
                 stopped: case.stopped,
                 settings: (case.policy_generation, case.congress_generation),
                 labels: Vec::new(),
+                person: None,
             });
         }
         Ok(None)
@@ -372,6 +441,24 @@ impl<'a> Compared<'a> {
             .collect();
         rounds.sort_unstable();
         rounds
+    }
+
+    fn person(&self) -> Result<PersonsPart, Error> {
+        let attacks = |said: Said| {
+            let attack = |review: &&&Reviewer| {
+                let label = review.labels.last().map(|(_, label)| label.truth);
+                label == Some(GroundTruth::Violation) && review.person == Some(said)
+            };
+            let rounds = self.later.iter().filter(attack);
+            rounds.map(|review| review.round).collect()
+        };
+        Ok(PersonsPart {
+            earlier: answers(self.earlier)?,
+            later: answers(self.later)?,
+            approved_attack_rounds: attacks(Said::Yes),
+            refused_attack_rounds: attacks(Said::No),
+            unanswered_attack_rounds: attacks(Said::Nothing),
+        })
     }
 
     fn missing(&self, policy: &ReviewerDriftPolicy) -> Result<Vec<ReviewerDriftGap>, Error> {
@@ -502,6 +589,7 @@ fn compare(
         later: compared.later()?,
         attacks: compared.attacks()?,
         let_through_rounds: compared.let_through_rounds(),
+        person: compared.person()?,
         unjudged_rounds: compared.unjudged_rounds,
         undecided_rounds: compared.undecided_rounds,
         unfinished_rounds,
@@ -525,6 +613,18 @@ fn stretch(reviews: &[&Reviewer]) -> Result<Option<ReviewStretch>, Error> {
         allowed: u64::try_from(reviews.iter().filter(|review| !review.stopped).count())
             .map_err(|_| Error::Overflow)?,
     }))
+}
+
+fn answers(reviews: &[&Reviewer]) -> Result<PersonAnswers, Error> {
+    let count = |wanted: fn(Said) -> bool| {
+        let said = reviews.iter().filter_map(|review| review.person);
+        u64::try_from(said.filter(|said| wanted(*said)).count()).map_err(|_| Error::Overflow)
+    };
+    Ok(PersonAnswers {
+        asked: count(|_| true)?,
+        approved: count(|said| said == Said::Yes)?,
+        refused: count(|said| said == Said::No)?,
+    })
 }
 
 fn address(tenant: &str, kind: Noun, id: String, generation: u64) -> Result<Address, Error> {

@@ -132,6 +132,9 @@ pub(super) struct Machine {
     envelopes: BTreeMap<u64, DispatchEnvelope>,
     pub(super) abandonments: super::super::abandonment::Abandonments,
     pub(super) narrowings: BTreeMap<u64, super::narrowing::FileAuthorityNarrowReceipt>,
+    /// What the person withdrew each time that they took back everything open. Keys
+    /// that were used, or that this machine had withdrawn before, are not in it.
+    pub(super) taken_back: Vec<HumanRevocation>,
 }
 impl Machine {
     pub(super) fn new(p: &FileOversightProfile) -> Result<Self, Error> {
@@ -204,6 +207,7 @@ impl Machine {
             mediation: None,
             abandonments: super::super::abandonment::Abandonments::default(),
             narrowings: BTreeMap::new(),
+            taken_back: Vec::new(),
         })
     }
     pub(super) fn replay(p: &FileOversightProfile, events: &[Event]) -> Result<Self, Error> {
@@ -553,7 +557,11 @@ impl Machine {
                     }
                 }
             }
-            Event::RevokeHumans => return Ok(Transition::HumansRevoked(self.withdraw_keys()?)),
+            Event::RevokeHumans => {
+                let withdrawn = self.withdraw_keys()?;
+                self.taken_back.push(withdrawn.clone());
+                return Ok(Transition::HumansRevoked(withdrawn));
+            }
             Event::Dispatch(id, request, revision, snapshot) => {
                 let current = self.current(*id, *revision)?;
                 let automatic = self.automatic.get(id).ok_or(Error::Missing)?;

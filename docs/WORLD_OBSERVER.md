@@ -37,6 +37,9 @@ says so, writes nothing into its history, and waits. A stop still works. When th
 heard again, the judges look, even if the evidence is the same as before: votes and approvals
 from before the silence are lost. A request whose time runs out meanwhile is cancelled.
 
+This is about a request that the service has already taken in. A new one is not taken in
+during the silence. The AI hears `unavailable`, without a reason, and can ask again.
+
 Only silence can be waited for. If the file is gone, damaged, older than before or about
 something else, the service stops the run, because then something is wrong that no sign of
 life repairs. Without `max_silence_ms` the service expects no signs of life and cannot notice

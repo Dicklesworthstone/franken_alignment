@@ -170,9 +170,8 @@ The existing `stop-peer` command and this fleet command use the same
 The fourteen tests exercise real file-backed live drivers, authenticated named
 sockets and the original reserved stop/drain path, alongside protocol faults,
 lost receipts, partial drain, full-roster admission, deadline/step limits,
-output failure, broken and double profiles, and a member whose queue is full. Eleven
-of them passed on Linux at revision `c6ce0592` on 2026-12-29. The ones about broken
-and double profiles are new and have not run yet. They run on one machine,
+output failure, broken and double profiles, and a member whose queue is full. All
+fourteen passed on Linux at revision `1b1adc08` on 2026-12-30. They run on one machine,
 and nothing here has been qualified for production. The full FA-120 distributed
 fence, leases and durable frontier acceptance conditions remain open.
 

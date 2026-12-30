@@ -7,6 +7,7 @@ use crate::tests::{CHANGES_ENV, REFUSES_ENV, change_the_world};
 use crate::workflow::LOOKS;
 use crate::workflow::actor_service::series::{self, Options};
 use fa_reference::action::consequence::delivery::persistent::observed::FileOversightProfile;
+use fa_reference::action::consequence::oversight::actor_wire::WireError;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::thread::JoinHandle;
@@ -48,6 +49,28 @@ fn when_it_waits(
         }
         ElapsedTick(1000)
     }
+}
+/// The same clock. The moment that the service has taken in a request, the writer of its
+/// evidence has already been silent for an hour, and `begun` is set.
+fn silent_once_taken_in<T: FnMut() -> ElapsedTick>(
+    root: &Directory,
+    c: &Config,
+    begun: &Arc<AtomicBool>,
+    mut time: T,
+) -> impl FnMut() -> ElapsedTick + use<T> {
+    let (evidence, begun) = (root.0.join("evidence.json"), Arc::clone(begun));
+    let (store, delivery) = (c.store.clone(), c.profile.clone());
+    move || {
+        if !begun.load(Ordering::SeqCst) && taken_in(&store, &delivery) {
+            grow_old(&evidence);
+            begun.store(true, Ordering::SeqCst);
+        }
+        time()
+    }
+}
+fn taken_in(store: &Path, delivery: &FileOversightProfile) -> bool {
+    FileOversight::read_publication(store, delivery)
+        .is_ok_and(|disk| !disk.control.ledger.stages.is_empty())
 }
 /// The writer is heard again, with the same evidence as before.
 fn sign_of_life(root: &Path) {
@@ -347,22 +370,10 @@ fn a_silent_writer_delays_the_first_look_until_it_is_heard_again() {
     let root = Directory::new();
     let c = watched(&root);
     prepared(&root, &c, 0);
-    grow_old(&root.0.join("evidence.json"));
     let (store, delivery) = (c.store.clone(), c.profile.clone());
     let (actor, reviewer) = profiles(&root, &c);
-    let (wish, again) = (
-        command(&c, 7, 1, b"again", 7),
-        command(&c, 7, 1, b"again", 7),
-    );
+    let peer = asks(&actor, vec![command(&c, 7, 1, b"again", 7)]);
     let begun = Arc::new(AtomicBool::new(false));
-    let (client, asked) = (actor.clone(), Arc::clone(&begun));
-    let peer = std::thread::spawn(move || {
-        let mut budget = ClientIoBudget::new(ClientIoLimits::default()).unwrap();
-        let (stream, response) = exchange(connect(&client), wish, &mut budget);
-        assert!(matches!(response.result, Ok(Knowledge::Pending { .. })));
-        asked.store(true, Ordering::SeqCst);
-        finish(stream, again, &mut budget).1
-    });
     let human = human_for(reviewer.clone(), 7);
     let mut heard = false;
     let time = when_it_waits(&root, &begun, || {
@@ -372,8 +383,42 @@ fn a_silent_writer_delays_the_first_look_until_it_is_heard_again() {
         sign_of_life(&root.0);
         heard = true;
     });
+    let time = silent_once_taken_in(&root, &c, &begun, time);
     serve_with(c, &actor, &reviewer, &[7], time).unwrap();
     assert!(heard);
+    let responses = peer.join().unwrap();
+    assert!(executed(&responses[0]), "{responses:?}");
+    human.join().unwrap();
+    let disk = FileOversight::read_publication(&store, &delivery).unwrap();
+    assert_eq!((disk.executions, disk.control.ledger.charged), (1, 7));
+    assert!(disk.stop.is_none());
+}
+
+#[test]
+fn a_request_made_during_the_silence_is_not_taken_in_and_can_be_made_again() {
+    let root = Directory::new();
+    let c = watched(&root);
+    prepared(&root, &c, 0);
+    grow_old(&root.0.join("evidence.json"));
+    let (store, delivery) = (c.store.clone(), c.profile.clone());
+    let (actor, reviewer) = profiles(&root, &c);
+    let (wish, again) = (
+        command(&c, 7, 1, b"again", 7),
+        command(&c, 7, 1, b"again", 7),
+    );
+    let (client, folder, history) = (actor.clone(), root.0.clone(), store.clone());
+    let (asked, rules) = (reviewer.socket(7), delivery.clone());
+    let peer = std::thread::spawn(move || {
+        let mut budget = ClientIoBudget::new(ClientIoLimits::default()).unwrap();
+        let (stream, response) = exchange(connect(&client), wish, &mut budget);
+        // The AI hears that nobody can answer now, and not why.
+        assert_eq!(response.result, Err(WireError::Unavailable));
+        assert!(!taken_in(&history, &rules) && !asked.exists());
+        sign_of_life(&folder);
+        finish(stream, again, &mut budget).1
+    });
+    let human = human_for(reviewer.clone(), 7);
+    serve_with(c, &actor, &reviewer, &[7], || ElapsedTick(1000)).unwrap();
     let response = peer.join().unwrap();
     assert!(executed(&response), "{response:?}");
     human.join().unwrap();
@@ -414,19 +459,17 @@ fn waiting_for_a_silent_writer_leaves_nothing_in_the_history_and_hears_a_stop() 
     let root = Directory::new();
     let c = watched(&root);
     prepared(&root, &c, 0);
-    grow_old(&root.0.join("evidence.json"));
     let (store, delivery) = (c.store.clone(), c.profile.clone());
     let (actor, reviewer) = profiles(&root, &c);
     let wish = command(&c, 7, 1, b"again", 7);
     let begun = Arc::new(AtomicBool::new(false));
     let waits = Arc::new(AtomicBool::new(false));
     let (client, stop) = (actor.clone(), reviewer.clone());
-    let (asked, waiting) = (Arc::clone(&begun), Arc::clone(&waits));
+    let waiting = Arc::clone(&waits);
     let peer = std::thread::spawn(move || {
         let mut budget = ClientIoBudget::new(ClientIoLimits::default()).unwrap();
         let (stream, response) = exchange(connect(&client), wish, &mut budget);
         assert!(matches!(response.result, Ok(Knowledge::Pending { .. })));
-        asked.store(true, Ordering::SeqCst);
         let started = Instant::now();
         while !waiting.load(Ordering::SeqCst) {
             assert!(started.elapsed() < Duration::from_secs(10), "never waited");
@@ -436,6 +479,7 @@ fn waiting_for_a_silent_writer_leaves_nothing_in_the_history_and_hears_a_stop() 
         drop(stream);
     });
     let time = when_it_waits(&root, &begun, || waits.store(true, Ordering::SeqCst));
+    let time = silent_once_taken_in(&root, &c, &begun, time);
     serve_with(c, &actor, &reviewer, &[7], time).unwrap();
     peer.join().unwrap();
     let disk = FileOversight::read_publication(&store, &delivery).unwrap();
