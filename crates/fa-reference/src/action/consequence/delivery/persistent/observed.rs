@@ -92,6 +92,7 @@ pub struct FileOversight {
     machine: Machine,
     // At most one prior acknowledged machine, usable ONLY as a learned replay
     // continuation. Never persisted, never an alternate live authority owner.
+    // The machine that an earlier step replaced, for ordinary owners too.
     learned_replay: Option<decoder::learned::FileLearnedReplayContinuation>,
     issuer: Rc<()>,
     fault: Option<JournalFailure>,
@@ -676,6 +677,9 @@ impl FileOversight {
         self.source_operation_committed(&event);
         self.events.push(event);
         let retired = std::mem::replace(&mut self.machine, candidate);
+        if self.machine.numerical() && !retired.numerical() {
+            self.learned_replay = None;
+        }
         self.fault = None;
         Ok((result, retired))
     }

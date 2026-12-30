@@ -41,9 +41,31 @@ as authoritative replay input.
 
 The original ceilings remain 4,096 events and 16 MiB, with smaller configured
 limits permitted. Original helper-input, round, human-request, attempt and receipt
-retention bounds remain enforced. History replay/rewrite is bounded but quadratic
-across a sequence of appends. A full journal can block stop/drain/recovery; no
-unaccounted emergency capacity or implicit new authority domain is invented.
+retention bounds remain enforced. Every append still encodes and rewrites the
+whole file, so writing stays quadratic across a sequence of appends. A full journal
+can block stop/drain/recovery; no unaccounted emergency capacity or implicit new
+authority domain is invented.
+
+### What a step replays
+
+The private candidate does not have to start from the first event every time. An
+owner keeps the machine that its last acknowledged step replaced. The next step
+applies only the events that this machine lacks, usually one, and then its own.
+That machine was built by the same replay from the same events. It is never
+written, never handed out, and never read from anywhere else.
+
+- A step that is refused or cannot be stored throws it away. The next step then
+  replays everything once.
+- Opening a store always replays the whole history, so recovery does not depend on it.
+- An owner that does numerical work (a decoder or learned generation) keeps one only
+  from its first learned step on, as before. Ending a stop, publishing from a captured
+  source, publishing with a credential through `complete_credentialed_publication` and
+  recording a changed witness still replay everything. `FileSupervisedDriver` takes none
+  of these ways for an ordinary action.
+- The price is memory: two machines live beside each other instead of one.
+
+`observed/kept_machine_tests.rs` takes one run through both ways and compares every
+answer, every stored byte and the state after each step.
 
 ## Real full-input reviews, not reconstructed summaries
 

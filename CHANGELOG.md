@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-30 · A long run no longer slows the gate down
+
+The gate checks every step against its written history. Until now it went through the whole history again each time, so the
+64th action of a run took seven times as long as the first. Now it carries on from where it was. When it starts again, it
+still checks everything from the beginning.
+
 ## 2026-12-30 · A second pair of eyes on finished work
 
 Two independent readers checked 22 finished tasks against what had been promised, and found something missing in nine. The

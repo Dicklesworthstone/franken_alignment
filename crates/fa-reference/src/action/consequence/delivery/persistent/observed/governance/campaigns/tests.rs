@@ -206,6 +206,30 @@ fn failure(error: JournalError, stage: JournalIo) {
 }
 
 #[test]
+fn a_review_that_was_handed_out_stays_as_it_was() {
+    for fails in [true, false] {
+        let root = Directory::new();
+        let (mut host, governor) = owner(&root);
+        let review = request(&mut host);
+        // The machine that this review came from is kept and takes the step after this one.
+        host.observe_time(host.revision(), ElapsedTick(2)).unwrap();
+        if fails {
+            host.store.fail_once(JournalIo::Stage);
+        }
+        let revision = host.revision();
+        let approved = governor.approve(&mut host, revision, &review, false);
+        assert_eq!(approved.is_err(), fails);
+        assert_eq!(review.observed_disposition(), CampaignDisposition::Pending);
+        if !fails {
+            assert_eq!(
+                host.policy_campaign(9).unwrap().observed_disposition(),
+                CampaignDisposition::Approved
+            );
+        }
+    }
+}
+
+#[test]
 fn failed_approval_returns_no_key_and_reopen_revokes_even_visible_unacknowledged_approval() {
     for stage in BARRIERS {
         let root = Directory::new();

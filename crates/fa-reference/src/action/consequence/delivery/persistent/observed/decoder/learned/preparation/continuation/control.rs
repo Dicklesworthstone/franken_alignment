@@ -1,5 +1,9 @@
-//! Reuse an existing learned replay cache in the ORIGINAL control transactions.
+//! Reuse the machine that an earlier step replaced in the ORIGINAL control transactions.
 //! No public prepared-event executor, cache constructor or second authority.
+//!
+//! Without it every step replays the whole history, so a run gets slower with each action.
+//! An ordinary owner keeps its predecessor from the first step on. One with numerical work
+//! stays cold until learned generation seeds the cache. Opening always replays everything.
 use super::{Error, FileLearnedReplayContinuation, FileOversight, JournalError, Machine, Rc};
 use crate::action::consequence::delivery::persistent::observed::{Event, Transition};
 
@@ -18,7 +22,8 @@ impl FileOversight {
         &mut self,
     ) -> Result<(Machine, bool), JournalError> {
         let Some(carry) = self.learned_replay.take() else {
-            return Ok((Machine::replay(&self.profile, &self.events)?, false));
+            let ordinary = self.machine.ordinary_through(self.events.len());
+            return Ok((Machine::replay(&self.profile, &self.events)?, ordinary));
         };
         if !Rc::ptr_eq(&carry.issuer, &self.issuer) || carry.through > self.events.len() {
             return Err(Error::Binding.into());
@@ -35,7 +40,7 @@ impl FileOversight {
     // Use ONLY where the live Machine represents all current acknowledged
     // events. In particular generic persist_candidate and recovery must NOT
     // call this: cooperative recovery retires an empty placeholder, not a
-    // verified predecessor. A cold owner stays cold until learned generation
+    // verified predecessor. A cold NUMERICAL owner stays cold until learned generation
     // explicitly seeds its existing cache; no new per-owner slot is allocated.
     pub(in crate::action::consequence::delivery::persistent::observed) fn persist_control_candidate(
         &mut self,
@@ -63,6 +68,12 @@ impl FileOversight {
         through: usize,
         retired: Machine,
     ) {
+        // The first numerical event leaves its ordinary predecessor behind, and a machine
+        // that does not hold the whole prefix is no predecessor at all.
+        if !retired.numerical() && (self.machine.numerical() || !retired.ordinary_through(through))
+        {
+            return;
+        }
         self.learned_replay = Some(FileLearnedReplayContinuation::new(
             Rc::clone(&self.issuer),
             through,

@@ -38,6 +38,9 @@ pub(in super::super) enum CampaignEvent {
 pub struct FilePolicyCampaignReview {
     issuer: Rc<()>,
     evidence: PolicyCampaignReview,
+    // Copied: the evidence itself follows the machine it came from, and that machine may
+    // decide on this campaign in a step which is never stored.
+    disposition: CampaignDisposition,
     revision: u64,
 }
 impl FilePolicyCampaignReview {
@@ -51,7 +54,7 @@ impl FilePolicyCampaignReview {
         self.revision
     }
     pub fn observed_disposition(&self) -> CampaignDisposition {
-        self.evidence.disposition()
+        self.disposition
     }
     pub fn control_sequence(&self) -> u64 {
         self.evidence.control_sequence()
@@ -200,9 +203,11 @@ impl FileOversight {
         if self.fault.is_some() {
             return Err(JournalError::Unavailable);
         }
+        let evidence = self.machine.broker.policy_campaign(id)?;
         Ok(FilePolicyCampaignReview {
             issuer: Rc::clone(&self.issuer),
-            evidence: self.machine.broker.policy_campaign(id)?,
+            disposition: evidence.disposition(),
+            evidence,
             revision: self.revision(),
         })
     }

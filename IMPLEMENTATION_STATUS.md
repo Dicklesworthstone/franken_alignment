@@ -1,5 +1,26 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-30 · A step no longer replays the whole run
+
+Every step of a stored gate replayed its complete history before it took the new event, so a run got slower with each action.
+Measured with a release build (log `growth2`, about 15 steps for one action): the first small action took 20.9 ms, the 64th
+143.3 ms. A cache for this existed, but only owners with a learned generation used it.
+
+An ordinary owner now keeps the machine that its last step replaced (`replay_control_candidate` in
+`observed/decoder/learned/preparation/continuation/control.rs`). The next step applies only what that machine lacks. A step
+that is refused or not stored throws it away, and opening a store replays everything, as before. Two machines are in memory
+instead of one.
+
+- The change brought one trap with it. A policy review that was handed out shared its answer with the machine it came from,
+  and that machine may now decide again in a step that is never stored. The review keeps its own copy now.
+- `reconcile_attempt_at`, with which the driver settles an unknown outcome, uses the kept machine too. The rarer ways that still
+  replay everything are named in the guide (`docs/FILE_OVERSIGHT_RECOVERY.md`).
+- **Tests and the measurement after the change have been submitted and have not run yet.**
+
+Tests: `observed/kept_machine_tests.rs` (one run with and without the kept machine: same answers, same stored bytes, same
+state after each step; a refused step and all five storage faults leave no machine behind) and
+`a_review_that_was_handed_out_stays_as_it_was`.
+
 ## 2026-12-30 · Nine finished tasks had gaps, and two of the gaps were in the program
 
 Two independent readers held 22 tasks that counted as finished against their acceptance conditions, at the fully checked

@@ -70,7 +70,7 @@ impl FileOversight {
         attempt: u64,
         observed_tick: crate::action::ElapsedTick,
     ) -> Result<super::Reconciliation, JournalError> {
-        use super::{JournalFailure, JournalIo, Machine, Transition, journal};
+        use super::{JournalFailure, JournalIo, Transition, journal};
         use crate::Error;
 
         if self.fault.is_some() {
@@ -119,7 +119,7 @@ impl FileOversight {
             }
             history.push(event.clone());
         }
-        let mut candidate = Machine::replay(&self.profile, &self.events)?;
+        let (mut candidate, retain_replay) = self.replay_control_candidate()?;
         let mut outcome = None;
         for event in &next {
             candidate.preflight_consistency(event)?;
@@ -144,9 +144,13 @@ impl FileOversight {
         for event in &next {
             self.source_operation_committed(event);
         }
+        let through = self.events.len();
         self.events = history;
-        self.machine = candidate;
+        let retired = std::mem::replace(&mut self.machine, candidate);
         self.fault = None;
+        if retain_replay {
+            self.retain_control_replay(through, retired);
+        }
         Ok(outcome)
     }
 }

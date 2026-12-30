@@ -7,6 +7,8 @@ mod abandonment_tests;
 mod containment_storage_tests;
 #[path = "journal_tests.rs"]
 mod journal_tests;
+#[path = "kept_machine_tests.rs"]
+mod kept_machine_tests;
 #[path = "governance_storage_tests.rs"]
 mod policy_update_storage_tests;
 #[path = "recovery_capacity_faults.rs"]
@@ -201,6 +203,14 @@ fn create(root: &Directory) -> (FileOversight, FileHumanReviewer) {
 fn prepared(
     host: &mut FileOversight,
 ) -> (FrozenAction, CommitteeInput, FilePermit, FileHumanRequest) {
+    prepared_each(host, &mut |_| ())
+}
+/// The same nine steps, with something to do before each of them.
+fn prepared_each(
+    host: &mut FileOversight,
+    before: &mut dyn FnMut(&mut FileOversight),
+) -> (FrozenAction, CommitteeInput, FilePermit, FileHumanRequest) {
+    before(host);
     let action = host
         .propose(
             host.revision(),
@@ -262,8 +272,10 @@ fn prepared(
         BTreeMap::from([("reviewer".to_owned(), manifest)]),
     )
     .unwrap();
+    before(host);
     host.record_inputs(host.revision(), 1, 0, inputs.clone())
         .unwrap();
+    before(host);
     host.begin_review(
         host.revision(),
         1,
@@ -284,9 +296,12 @@ fn prepared(
         b"a salt for tests",
     )
     .unwrap();
+    before(host);
     host.commit_review(host.revision(), 101, "reviewer", digest)
         .unwrap();
+    before(host);
     host.open_reveals(host.revision(), 101).unwrap();
+    before(host);
     host.reveal_review(
         host.revision(),
         101,
@@ -295,12 +310,15 @@ fn prepared(
         b"a salt for tests".to_vec(),
     )
     .unwrap();
+    before(host);
     host.finish_review(host.revision(), 101, Some(&inputs), snapshot())
         .unwrap()
         .unwrap();
+    before(host);
     let automatic = host
         .authorize(host.revision(), 1, &inputs, snapshot())
         .unwrap();
+    before(host);
     let request = host
         .request_human_approval(host.revision(), 1001, 1, &inputs, ElapsedTick(10))
         .unwrap();

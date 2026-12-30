@@ -5,7 +5,7 @@ use crate::action::consequence::delivery::persistent::observed::containment::{
 };
 use crate::action::consequence::gate::ReviewBinding;
 
-fn changed(host: &FileOversight) -> FileStateUpdate {
+pub(super) fn changed(host: &FileOversight) -> FileStateUpdate {
     let actor = host.actor_snapshot().unwrap();
     FileStateUpdate {
         operation: 1,
@@ -21,7 +21,7 @@ fn changed(host: &FileOversight) -> FileStateUpdate {
         .unwrap(),
     }
 }
-fn reset_request(host: &FileOversight) -> FileResetRequest {
+pub(super) fn reset_request(host: &FileOversight) -> FileResetRequest {
     FileResetRequest {
         operation: 1,
         expected_control_sequence: host.inspect().control.sequence,

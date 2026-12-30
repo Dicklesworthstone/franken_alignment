@@ -86,6 +86,8 @@ pub(super) enum Transition {
 pub(super) struct Machine {
     // Available only until the FIRST accepted event; never a live reset path.
     bootstrap: Option<FileOversightProfile>,
+    // How many events of its owner's history an ordinary machine holds.
+    applied: usize,
     // On the heap: this owner is moved by value through every opener, and the
     // broker is most of its size.
     pub(super) broker: Box<OversightBroker>,
@@ -171,6 +173,7 @@ impl Machine {
         broker.confirm_fence(endpoint.install_fence(broker.fence_request())?)?;
         Ok(Self {
             bootstrap: Some(p.clone()),
+            applied: 0,
             containment: ContainmentHistory::default(),
             policy_updates: PolicyUpdates::default(),
             requests: RequestBook::default(),
@@ -380,7 +383,17 @@ impl Machine {
                 .insert(source.request, std::rc::Rc::new(source.clone()));
         }
         self.bootstrap = None;
+        self.applied = self.applied.checked_add(1).ok_or(Error::Overflow)?;
         Ok(result)
+    }
+    pub(super) fn numerical(&self) -> bool {
+        self.decoder.is_some() || self.learned.is_some()
+    }
+    /// Whether this machine holds the first `through` events of its owner completely and
+    /// does no numerical work. Only then may it be kept when the next one replaces it. An
+    /// empty placeholder, or a machine that is still being recovered, never may.
+    pub(super) fn ordinary_through(&self, through: usize) -> bool {
+        !self.numerical() && self.applied == through
     }
 
     fn apply_inner(&mut self, event: &Event) -> Result<Transition, Error> {
