@@ -101,10 +101,20 @@ This is scoped reference progress toward plan 22.7 / FA-130, serving FI-A14 and
 FI-A18, not completion of that production packet. Only the exact-policy lane is
 replayed. Old congress consequences are historical annotations: no helper is
 rerun, no changed-policy helper answer is fabricated, and `NewlyReviewable` is
-not `Continue`. Live congress-threshold promotion, independently labelled campaign
-outcomes, authenticated governance, durable campaign publication, and an actual
-shadow-evaluation/promotion route remain outstanding. A new unsupported observation
-requirement cannot currently be promoted through this bounded profile.
+not `Continue`. A new unsupported observation requirement cannot currently be promoted
+through this bounded profile.
+
+This module works in memory. Other parts build on it:
+
+- [Durable campaigns](DURABLE_POLICY_CAMPAIGN_GUARD.md) keep the request, the approval and
+  the promotion in the store.
+- The [policy governor](LIVE_POLICY_GOVERNOR.md) is a separate process that a running
+  service authenticates.
+- [`policy-replay`](POLICY_REPLAY_OPERATOR.md) counts what the evaluator later said about
+  the requests that a new rule would have stopped or let through.
+
+A running service still cannot change the thresholds by which the judges' votes are
+counted, and no part shows what the judges would have said under another rule.
 
 Even an unchanged finite corpus does not prove that a candidate has no relaxation
 on unseen actions. The governor sees the complete candidate and must assess that

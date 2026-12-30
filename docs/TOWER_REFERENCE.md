@@ -4,8 +4,8 @@
 situation fold and predicate explanations through one Rust request/response API.
 It implements eight read operations, branch-only paired policy `replay`, and the
 sixteen-field common envelope in
-[`registry/vocabulary.json`](../registry/vocabulary.json). The vocabulary has
-**38** registered verbs; the older dispatcher bead's title says 35.
+[`registry/vocabulary.json`](../registry/vocabulary.json). That file lists every
+registered verb. This facade answers the nine in the table below.
 
 The host-provisioned imports remain fixed. An enabled experiment can append its
 actual outcome only to its owned branch journal; production reads remain
@@ -33,7 +33,8 @@ shared query allowance through the original informational native response.
 Discovery remains unavailable on the imported reference snapshot.
 The native profile also connects separately granted operator `situation`,
 historical exact-admission `explain`, and
-[`policy-replay`](TOWER_POLICY_REPLAY.md), for seven native verbs in total.
+[`policy-replay`](TOWER_POLICY_REPLAY.md). The complete list of the verbs that it
+answers is `CONNECTED_PUBLICATION_VERBS` in `crates/fa-reference/src/tower/publication.rs`.
 Policy replay evaluates a candidate against the original owner's complete
 retained current-policy corpus, including denials and applied reviews, without
 changing policy or rerunning helpers. Its separate grant, Experiment purpose,

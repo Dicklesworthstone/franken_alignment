@@ -27,9 +27,9 @@ There is no generated summary, replacement favorable context or new actor prose.
 
 The original journal view codec is reused unchanged. Six private primitive
 forwarders expose the existing u32/scope/target encoding within the persistent
-family. The journal format and its original reducers are unchanged. Unsupported
-private required-witness fields are REFUSED, never silently omitted; the existing
-file profile already excludes them. The packet is read-only data, not a decoded
+family. The journal format and its original reducers are unchanged. Read witnesses
+that the action requires travel in the packet as well
+([read witnesses](REVIEWER_WITNESSES.md)). The packet is read-only data, not a decoded
 HumanRequest, approval key or authority-bearing context.
 
 A native human request exists only after the original Continue judgment. The rule
