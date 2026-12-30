@@ -77,6 +77,13 @@ not prove a provider was freshly sampled: capture freshness remains the host's
 responsibility. `inputs_unavailable` durably invalidates prior approval without
 requiring a new observation.
 
+Closing a vote and a checked publication take the whole inputs too. If they are the
+recorded ones, byte for byte, the event names their revision. Anything that differs is
+stored whole, so that the refusal it leads to can still be explained. Until 2026-12-30
+both steps stored the inputs again, so each judge's input was on disk three times.
+Histories from that time open as before and what is in them is never rewritten. A
+program from that time refuses a history with the new form.
+
 ## Separate reviewer custody and no one-key fallback
 
 Trusted `create` and `open` return `(FileOversight, FileHumanReviewer)`. The role is

@@ -365,7 +365,7 @@ impl FileOversight {
         if let Some(input) = current {
             self.check_action(attempt, input.action())?;
         }
-        let supplied = current.map(|input| input.views().clone());
+        let supplied = self.machine.name_or_store(attempt, current);
         match self.transact(
             revision,
             Event::PublishCredentialed(attempt, supplied, snapshot, now),

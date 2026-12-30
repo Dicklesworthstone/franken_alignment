@@ -15,6 +15,40 @@ use std::collections::BTreeMap;
 
 pub(super) type Views = BTreeMap<String, EvidenceViewManifest>;
 
+/// What the caller supplied with a step after `record_inputs`. The journal names inputs
+/// that it already holds, byte for byte, instead of storing them again: every judge's
+/// whole input would otherwise be written once more to close the vote and once more to
+/// publish. `Machine::name_or_store` decides and `Machine::supplied` reads it back.
+#[derive(Clone)]
+pub(super) enum Supplied {
+    Nothing,
+    Whole(Views),
+    Recorded(u64),
+}
+impl Supplied {
+    pub(super) fn write(&self, w: &mut Writer) -> Result<(), Error> {
+        match self {
+            Self::Nothing => w.u8(0),
+            Self::Whole(views) => {
+                w.u8(1)?;
+                write(w, views)
+            }
+            Self::Recorded(revision) => {
+                w.u8(2)?;
+                w.u64(*revision)
+            }
+        }
+    }
+    pub(super) fn read(r: &mut Reader<'_>) -> Result<Self, Error> {
+        match r.u8()? {
+            0 => Ok(Self::Nothing),
+            1 => read(r).map(Self::Whole),
+            2 => r.u64().map(Self::Recorded),
+            _ => Err(Error::InvalidInput),
+        }
+    }
+}
+
 pub(super) fn write_profile(w: &mut Writer, p: &InputProfileBinding) -> Result<(), Error> {
     for value in [
         p.profile_id,

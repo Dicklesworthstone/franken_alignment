@@ -308,13 +308,13 @@ where
             Err(_) => (None, Snapshot::default()),
         };
         let now = (self.clock)();
-        let views = inputs.as_ref().map(CommitteeInput::views).cloned();
+        let supplied = cut.machine.name_or_store(attempt, inputs.as_ref());
         let publication = match self.keys.credential {
             Some(permit) => {
                 host.check_credential_permit(permit)?;
-                Event::PublishCredentialed(attempt, views, snapshot, now)
+                Event::PublishCredentialed(attempt, supplied, snapshot, now)
             }
-            None => Event::PublishChecked(attempt, views, snapshot, now),
+            None => Event::PublishChecked(attempt, supplied, snapshot, now),
         };
         let Transition::PublicationChecked(publication) = cut.stage(host, publication)? else {
             return Err(Error::Binding.into());

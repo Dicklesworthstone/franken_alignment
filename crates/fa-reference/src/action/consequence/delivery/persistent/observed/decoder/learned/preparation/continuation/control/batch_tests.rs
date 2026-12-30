@@ -6,7 +6,7 @@ use crate::action::consequence::delivery::persistent::observed::decoder::learned
     bind_history, journal,
 };
 use crate::action::consequence::delivery::persistent::observed::{
-    Event, publication::CheckedCompletion,
+    Event, publication::CheckedCompletion, views::Supplied,
 };
 use crate::action::consequence::delivery::persistent::{Event as BaseEvent, Reconciliation};
 // Use the original numerical and authority fixture without copying its engines.
@@ -55,7 +55,12 @@ fn atomic_publication_matches_the_cold_original_four_event_cut_and_replays_its_w
     let events = [
         Event::Core(BaseEvent::Time(ElapsedTick(2))),
         Event::Dispatch(1, 1001, input_revision, snapshot()),
-        Event::PublishChecked(1, Some(inputs.views().clone()), snapshot(), ElapsedTick(2)),
+        Event::PublishChecked(
+            1,
+            Supplied::Recorded(input_revision),
+            snapshot(),
+            ElapsedTick(2),
+        ),
         Event::Core(BaseEvent::Reconcile(1)),
     ];
     let mut expected_history = host.events.clone();

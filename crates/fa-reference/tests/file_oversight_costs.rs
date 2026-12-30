@@ -123,7 +123,17 @@ fn act(
         request: question,
     };
     dispatch(host, &keys);
-    let outcome = host.publish(host.revision(), id).unwrap();
+    // As the service does it: everything is checked once more before it goes out.
+    let outcome = host
+        .publish_checked(
+            host.revision(),
+            id,
+            Some(&keys.inputs),
+            snapshot(),
+            ElapsedTick(1),
+        )
+        .unwrap()
+        .outcome;
     assert!(matches!(outcome, EndpointOutcome::Executed { .. }));
     assert_eq!(
         host.reconcile(host.revision(), id).unwrap(),
@@ -168,6 +178,7 @@ fn control_adds_the_same_few_bytes_to_every_action_of_a_run() {
         let selected = roomy(case);
         let (mut host, person) = FileOversight::create(root.store(), selected.clone()).unwrap();
         host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
+        host.enable_publication_guard(host.revision()).unwrap();
         for id in 1..=ACTIONS {
             let cost = act(&root, &mut host, &person, id, case);
             control.push((cost.steps, cost.control_bytes));

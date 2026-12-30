@@ -11,7 +11,7 @@ use super::super::{
 use super::{
     FileOversightProfile, JournalError,
     journal::{Event, HumanDecision},
-    views::Views,
+    views::{Supplied, Views},
 };
 use crate::Error;
 use crate::action::consequence::gate::TargetCeiling;
@@ -258,17 +258,48 @@ impl Machine {
             views.clone(),
         )
     }
-    fn current(&self, attempt: u64, revision: u64) -> Result<CommitteeInput, Error> {
+    fn recorded(&self, attempt: u64, revision: u64) -> Result<CommitteeInput, Error> {
         if self.broker.input_revision(attempt)? != revision {
             return Err(Error::Stale);
         }
-        let current = self
-            .broker
+        self.broker
             .current_inputs(attempt)?
             .cloned()
-            .ok_or(Error::Incomplete)?;
+            .ok_or(Error::Incomplete)
+    }
+    fn current(&self, attempt: u64, revision: u64) -> Result<CommitteeInput, Error> {
+        let current = self.recorded(attempt, revision)?;
         self.check_source_inputs(attempt, &current)?;
         Ok(current)
+    }
+    /// How an event stores these inputs. Anything that differs from what is recorded for
+    /// this attempt is stored whole, so that a refusal can still be explained later.
+    pub(super) fn name_or_store(&self, attempt: u64, inputs: Option<&CommitteeInput>) -> Supplied {
+        let Some(inputs) = inputs else {
+            return Supplied::Nothing;
+        };
+        match (
+            self.broker.current_inputs(attempt),
+            self.broker.input_revision(attempt),
+        ) {
+            (Ok(Some(recorded)), Ok(revision)) if recorded == inputs => {
+                Supplied::Recorded(revision)
+            }
+            _ => Supplied::Whole(inputs.views().clone()),
+        }
+    }
+    /// The inputs that an event was given. A revision that is not the recorded one is
+    /// refused: what it stood for is gone.
+    pub(super) fn supplied(
+        &self,
+        attempt: u64,
+        supplied: &Supplied,
+    ) -> Result<Option<CommitteeInput>, Error> {
+        match supplied {
+            Supplied::Nothing => Ok(None),
+            Supplied::Whole(views) => self.capture(attempt, views).map(Some),
+            Supplied::Recorded(revision) => self.recorded(attempt, *revision).map(Some),
+        }
     }
     fn withdraw_keys(&mut self) -> Result<HumanRevocation, Error> {
         let result = self
@@ -452,11 +483,11 @@ impl Machine {
             Event::Report(id, revision, report) => {
                 return self.file_report(*id, *revision, report);
             }
-            Event::PublishChecked(id, views, snapshot, tick) => {
-                return self.publish_checked(*id, views.as_ref(), snapshot, *tick, false);
+            Event::PublishChecked(id, supplied, snapshot, tick) => {
+                return self.publish_checked(*id, supplied, snapshot, *tick, false);
             }
-            Event::PublishCredentialed(id, views, snapshot, tick) => {
-                return self.publish_checked(*id, views.as_ref(), snapshot, *tick, true);
+            Event::PublishCredentialed(id, supplied, snapshot, tick) => {
+                return self.publish_checked(*id, supplied, snapshot, *tick, true);
             }
             Event::Core(event) => return self.apply_core(event),
             Event::Inputs(id, revision, views) => {
@@ -509,10 +540,7 @@ impl Machine {
             }
             Event::Finish(round, supplied, snapshot) => {
                 let id = self.sessions.get(round).ok_or(Error::Missing)?.0;
-                let current = supplied
-                    .as_ref()
-                    .map(|views| self.capture(id, views))
-                    .transpose()?;
+                let current = self.supplied(id, supplied)?;
                 let now = self.now()?;
                 let review = self
                     .sessions

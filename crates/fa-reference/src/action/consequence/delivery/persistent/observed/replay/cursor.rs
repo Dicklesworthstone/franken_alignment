@@ -350,16 +350,9 @@ impl FileReviewReplayCursor {
             archive.verify(anchor)?;
             let outcome = match (event, transition) {
                 (Event::Finish(_, supplied, snapshot), Transition::Reviewed(application)) => {
-                    let inputs = supplied
-                        .as_ref()
-                        .map(|views| {
-                            CommitteeInput::capture(
-                                archive.inputs.action(),
-                                self.machine.broker.contracts(),
-                                views.clone(),
-                            )
-                        })
-                        .transpose()?;
+                    // Closing a vote leaves the recorded inputs as they are.
+                    let attempt = reviewed_attempt.ok_or(Error::Missing)?;
+                    let inputs = self.machine.supplied(attempt, supplied)?;
                     CompletedOutcome::Applied {
                         application: application.map(|receipt| *receipt),
                         inputs,

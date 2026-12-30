@@ -14,7 +14,7 @@ use super::mediation::MediationEvent;
 use super::publication::witness_gate::{self, WitnessEvent};
 use super::replay::situation::drift::ReviewerDriftPolicy;
 use super::stream::generated;
-use super::views::{self, Views};
+use super::views::{self, Supplied, Views};
 use super::{FileOversightProfile, ReviewWindow};
 use crate::action::ElapsedTick;
 use crate::action::consequence::delivery::credential_broker::{
@@ -59,7 +59,7 @@ pub(super) enum Event {
     Commit(u64, String, Digest),
     OpenReveals(u64),
     Reveal(u64, String, Verdict, Vec<u8>),
-    Finish(u64, Option<Views>, Snapshot),
+    Finish(u64, Supplied, Snapshot),
     Authorize(u64, u64, Snapshot),
     RequestHuman(u64, u64, u64, ElapsedTick),
     Human(u64, HumanDecision),
@@ -77,10 +77,10 @@ pub(super) enum Event {
     WatchReviewers(ReviewerDriftPolicy),
     /// About the inputs that an attempt has at this revision of them.
     Report(u64, u64, EscalationReport),
-    PublishChecked(u64, Option<Views>, Snapshot, ElapsedTick),
+    PublishChecked(u64, Supplied, Snapshot, ElapsedTick),
     Source(super::source::SourceEvent),
     CredentialGuard(FileCredentialPolicy),
-    PublishCredentialed(u64, Option<Views>, Snapshot, ElapsedTick),
+    PublishCredentialed(u64, Supplied, Snapshot, ElapsedTick),
     CredentialRotate(CredentialRotationRequest),
     CredentialRevoke(CredentialRevocationRequest),
     Campaign(CampaignEvent),
@@ -416,13 +416,7 @@ fn write_event(w: &mut Writer, event: &Event) -> Result<(), Error> {
         Event::Finish(round, current, snapshot) => {
             w.u8(7)?;
             w.u64(*round)?;
-            match current {
-                None => w.u8(0)?,
-                Some(views) => {
-                    w.u8(1)?;
-                    views::write(w, views)?;
-                }
-            }
+            current.write(w)?;
             w.snapshot(snapshot)?;
         }
         Event::Authorize(id, revision, snapshot) => {
@@ -513,13 +507,7 @@ fn write_event(w: &mut Writer, event: &Event) -> Result<(), Error> {
         Event::PublishChecked(id, current, snapshot, tick) => {
             w.u8(14)?;
             w.u64(*id)?;
-            match current {
-                None => w.u8(0)?,
-                Some(views) => {
-                    w.u8(1)?;
-                    views::write(w, views)?;
-                }
-            }
+            current.write(w)?;
             w.snapshot(snapshot)?;
             w.u64(tick.0)?;
         }
@@ -538,13 +526,7 @@ fn write_event(w: &mut Writer, event: &Event) -> Result<(), Error> {
         Event::PublishCredentialed(id, current, snapshot, tick) => {
             w.u8(20)?;
             w.u64(*id)?;
-            match current {
-                None => w.u8(0)?,
-                Some(views) => {
-                    w.u8(1)?;
-                    views::write(w, views)?;
-                }
-            }
+            current.write(w)?;
             w.snapshot(snapshot)?;
             w.u64(tick.0)?;
         }
@@ -650,11 +632,7 @@ fn read_event(r: &mut Reader<'_>) -> Result<Event, Error> {
         }
         7 => {
             let round = r.u64()?;
-            let current = match r.u8()? {
-                0 => None,
-                1 => Some(views::read(r)?),
-                _ => return Err(Error::InvalidInput),
-            };
+            let current = Supplied::read(r)?;
             Event::Finish(round, current, r.snapshot()?)
         }
         8 => Event::Authorize(r.u64()?, r.u64()?, r.snapshot()?),
@@ -699,11 +677,7 @@ fn read_event(r: &mut Reader<'_>) -> Result<Event, Error> {
         }),
         14 => {
             let id = r.u64()?;
-            let current = match r.u8()? {
-                0 => None,
-                1 => Some(views::read(r)?),
-                _ => return Err(Error::InvalidInput),
-            };
+            let current = Supplied::read(r)?;
             Event::PublishChecked(id, current, r.snapshot()?, ElapsedTick(r.u64()?))
         }
         15 => Event::Source(super::source::read(r)?),
@@ -719,11 +693,7 @@ fn read_event(r: &mut Reader<'_>) -> Result<Event, Error> {
         }
         20 => {
             let id = r.u64()?;
-            let current = match r.u8()? {
-                0 => None,
-                1 => Some(views::read(r)?),
-                _ => return Err(Error::InvalidInput),
-            };
+            let current = Supplied::read(r)?;
             Event::PublishCredentialed(id, current, r.snapshot()?, ElapsedTick(r.u64()?))
         }
         21 => Event::CredentialRotate(CredentialRotationRequest {

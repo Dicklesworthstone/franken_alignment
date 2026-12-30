@@ -3,7 +3,7 @@
 use super::super::publication::witness_gate::WitnessEvent;
 use super::super::publication::witness_gate::freshness::FreshnessEvent;
 use super::super::publication::{CheckedPublication, PublicationBasis};
-use super::super::views::Views;
+use super::super::views::Supplied;
 use super::{Machine, Transition};
 use crate::action::ElapsedTick;
 use crate::action::consequence::delivery::EndpointStatus;
@@ -188,7 +188,7 @@ impl Machine {
     pub(super) fn publish_checked(
         &mut self,
         attempt: u64,
-        supplied: Option<&Views>,
+        supplied: &Supplied,
         snapshot: &Snapshot,
         now: ElapsedTick,
         credentialed: bool,
@@ -232,8 +232,7 @@ impl Machine {
         let checked = self
             .broker
             .revalidate_publication_witnesses(attempt)
-            .and_then(|()| supplied.ok_or(Error::Incomplete))
-            .and_then(|views| self.capture(attempt, views))
+            .and_then(|()| self.supplied(attempt, supplied)?.ok_or(Error::Incomplete))
             .and_then(|current| {
                 self.broker
                     .revalidate_publication(attempt, approval, Some(&current), snapshot)

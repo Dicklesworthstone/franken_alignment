@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-30 · The history no longer says everything three times
+
+Before the AI's action goes out, the gate writes down what every judge saw. It wrote the same text down again when the vote
+closed, and a third time when the action went out. Now it is stored once, and the later steps point to it. Old histories
+still open.
+
 ## 2026-12-30 · Everything passes its tests at once
 
 For the first time since September, the complete check has passed: 11,652 tests, none failed, together with the checks of the

@@ -308,16 +308,7 @@ fn extract(
     let attempt = machine.sessions.get(&round).ok_or(Error::Missing)?.0;
     // Reconstruct the exact supplied FINISH input too: it may differ from the
     // original reviewed input and explain a committed Stale/Incomplete refusal.
-    let current = supplied
-        .as_ref()
-        .map(|views| {
-            CommitteeInput::capture(
-                machine.actions.get(&attempt).ok_or(Error::Missing)?,
-                machine.broker.contracts(),
-                views.clone(),
-            )
-        })
-        .transpose()?;
+    let current = machine.supplied(attempt, supplied)?;
     let now = machine
         .broker
         .inspect()

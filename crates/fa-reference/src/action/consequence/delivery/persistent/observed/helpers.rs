@@ -384,7 +384,7 @@ impl FileHelperPool {
             self.close();
             return Err(error);
         }
-        let supplied = current.map(|input| input.views().clone());
+        let supplied = session.host.machine.name_or_store(self.attempt, current);
         let result = session.host.transact(
             session.host.revision(),
             Event::Finish(self.round, supplied, snapshot),

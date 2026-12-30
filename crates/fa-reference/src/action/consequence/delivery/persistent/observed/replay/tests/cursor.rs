@@ -2,6 +2,7 @@
 use super::*;
 use crate::action::consequence::delivery::persistent::MAX_JOURNAL_EVENTS;
 use crate::action::consequence::delivery::persistent::observed::BaseEvent;
+use crate::action::consequence::delivery::persistent::observed::views::Supplied;
 
 fn finish(mut cursor: FileReviewReplayCursor, quantum: usize) -> FileReviewReplay {
     while cursor.progress().status == FileReviewReplayStatus::Replaying {
@@ -48,6 +49,15 @@ fn original_whole_input_application_and_complete_suffix_match_all_quanta() {
             1 => assert_eq!(applied, Err(Error::Incomplete)),
             _ => assert_eq!(applied, Err(Error::Stale)),
         }
+        // Only what is recorded already is named. What differs is kept whole, so that the
+        // refusal can be explained.
+        let Some(Event::Finish(_, stored, _)) = host.events.last() else {
+            panic!("finish");
+        };
+        assert!(matches!(
+            (supplied, stored),
+            (0, Supplied::Recorded(_)) | (1, Supplied::Nothing) | (2, Supplied::Whole(_))
+        ));
         let completed = host.inspect();
         host.observe_time(host.revision(), ElapsedTick(2)).unwrap();
         let end = host.inspect();
@@ -61,6 +71,7 @@ fn original_whole_input_application_and_complete_suffix_match_all_quanta() {
                 let result = finish(cursor, quantum);
                 assert_eq!(result, oracle);
                 assert_eq!(result.application(), &applied);
+                assert_eq!(result.application_inputs(), current);
                 assert_eq!(result.completed_snapshot(), &completed);
                 assert_eq!(result.journal_snapshot(), &end);
                 result.archive().verify(&anchor).unwrap();
@@ -261,7 +272,11 @@ fn deadline_closed_missing_votes_use_original_finish_not_an_alternate_reducer() 
         .unwrap();
     let mut events = host.events[..=begin].to_vec();
     events.push(Event::Core(BaseEvent::Time(ElapsedTick(8))));
-    events.push(Event::Finish(101, Some(inputs.views().clone()), snapshot()));
+    events.push(Event::Finish(
+        101,
+        Supplied::Whole(inputs.views().clone()),
+        snapshot(),
+    ));
     let at_end = Machine::replay(&profile(), &events)
         .unwrap()
         .snapshot(events.len());

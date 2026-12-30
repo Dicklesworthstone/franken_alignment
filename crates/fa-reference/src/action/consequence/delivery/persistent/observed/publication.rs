@@ -5,6 +5,7 @@ pub mod capture;
 mod settlement;
 pub(super) mod witness_gate;
 pub mod witnesses;
+use super::views::Supplied;
 use super::{Event, FileOversight, JournalError, Transition};
 use crate::action::ElapsedTick;
 use crate::action::consequence::delivery::EndpointOutcome;
@@ -90,7 +91,7 @@ impl FileOversight {
         if let Some(input) = current {
             self.check_action(attempt, input.action())?;
         }
-        let supplied = current.map(|input| input.views().clone());
+        let supplied = self.machine.name_or_store(attempt, current);
         match self.transact(
             revision,
             Event::PublishChecked(attempt, supplied, snapshot, now),
@@ -162,7 +163,7 @@ impl FileOversight {
             &[
                 Event::Core(super::BaseEvent::Time(now)),
                 Event::Dispatch(attempt, human.request, input_revision, snapshot.clone()),
-                Event::PublishChecked(attempt, Some(current.views().clone()), snapshot, now),
+                Event::PublishChecked(attempt, Supplied::Recorded(input_revision), snapshot, now),
                 Event::Core(super::BaseEvent::Reconcile(attempt)),
             ],
         )?;
@@ -366,6 +367,7 @@ fn finish_publication_recovery(
 
 #[cfg(test)]
 mod completion_tests {
+    mod naming;
     mod settlement;
     use super::super::super::{FileDeliveryProfile, JournalLimits};
     use super::super::{

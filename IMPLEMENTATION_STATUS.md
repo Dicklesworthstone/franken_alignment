@@ -1,5 +1,23 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-30 · Each judge's input is stored once for each action
+
+The history of a run stored the complete input of every judge three times for each action that went out: when the review
+opened, when the vote closed, and when the effect was published. A test that counts the bytes of a growing run found it. For
+an action with 16 KiB of payload, control added 18,397 bytes, and with much evidence 100,309, against 2,045 for a small one
+(release build, log `growth2`, before the change).
+
+The closing and publishing events now name the recorded inputs by their revision (`Supplied` in `observed/views.rs`). Only
+inputs that are byte for byte the recorded ones are named. Anything else is stored whole, as before. A name for a revision that
+isn't the recorded one is refused as stale, and one without a record as incomplete.
+
+- Histories written before open and mean the same. A program from before this change refuses the new form.
+- Clippy with `-D warnings` passed remotely on the library, the cost test and the example (log `named-lint`).
+- **The tests have been submitted and have not run yet**, and neither has the measurement after the change.
+
+Tests: `publication/completion_tests/naming.rs` (old and new form give the same machine; a vote and an effect are refused on
+another revision), `replay/tests/cursor.rs`, and `tests/file_oversight_costs.rs`, whose limit is the same for every action size.
+
 ## 2026-12-30 · The complete official check passes
 
 **Passed at `48e318b0` on Linux x86_64 with the required compiler

@@ -356,7 +356,7 @@ impl FileOversight {
         if let Some(input) = current {
             self.check_action(attempt, input.action())?;
         }
-        let supplied = current.map(|input| input.views().clone());
+        let supplied = self.machine.name_or_store(attempt, current);
         match self.transact(revision, Event::Finish(round, supplied, snapshot))? {
             Transition::Reviewed(result) => Ok(result.map(|receipt| *receipt)),
             _ => unreachable!("completed review transition"),

@@ -3,6 +3,7 @@
 //! This is not a transaction over a remote provider or an independent file sink.
 
 use super::super::publication::{CheckedCompletion, CheckedPublication};
+use super::super::views::Supplied;
 use super::super::{
     BaseEvent, Event, FileOversight, JournalError, JournalFailure, JournalIo, Machine,
     Reconciliation, Transition, journal,
@@ -65,7 +66,7 @@ impl FileOversight {
         let events = [
             Event::Core(BaseEvent::Time(now)),
             Event::Dispatch(attempt, human.request, input_revision, snapshot.clone()),
-            Event::PublishCredentialed(attempt, Some(current.views().clone()), snapshot, now),
+            Event::PublishCredentialed(attempt, Supplied::Recorded(input_revision), snapshot, now),
             Event::Core(BaseEvent::Reconcile(attempt)),
         ];
         for event in &events {
