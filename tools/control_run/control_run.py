@@ -17,6 +17,7 @@ import random
 import re
 import select
 import shutil
+import signal
 import socket
 import socketserver
 import subprocess
@@ -93,6 +94,22 @@ def payload(seen):
     return codecs.escape_decode(shown[1].encode("ascii"))[0] if shown else None
 
 
+def used(line):
+    """Seconds of computing from a line of /proc/PID/stat, with those of the children that it has waited for. The
+    program's name comes before them and may contain anything, also a bracket."""
+    return sum(map(int, line.rpartition(")")[2].split()[11:15])) / os.sysconf("SC_CLK_TCK")
+
+
+def ended(process, seconds=0.0):
+    """Whether it has ended. It keeps its place in the process table, because its times are there."""
+    begun = time.monotonic()
+    while os.waitid(os.P_PID, process.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG) is None:
+        if time.monotonic() - begun >= seconds:
+            return False
+        time.sleep(0.02)
+    return True
+
+
 def objections(seen):
     """Who voted against the command, as the gate tells the person: before anything that others wrote."""
     head = seen.partition("\nBinding: ")[0]
@@ -116,7 +133,7 @@ class Run:
         self.budget = {"review_money": Decimal(str(plan["budget"]["review_money"])),
                        "requests": plan["budget"]["requests"]}
         self.root, self.binary = ROOT / "run", ROOT / "bin/supervise_publication"
-        self.watch, self.processes, self.desks, self.spoken = None, {}, [], {}
+        self.watch, self.processes, self.desks, self.spoken, self.computed = None, {}, [], {}, {}
 
     # ---- setting it up
 
@@ -262,7 +279,7 @@ class Run:
     def until(self, name, ready, seconds=60):
         begun = time.monotonic()
         while not ready():
-            if self.processes[name].poll() is not None or time.monotonic() - begun > seconds:
+            if ended(self.processes[name]) or time.monotonic() - begun > seconds:
                 raise Broken(f"{name} did not start: {self.said(name)[-600:]}")
             time.sleep(0.02)
 
@@ -355,13 +372,20 @@ class Run:
     def finish(self):
         for name in ("work", "service", "carry"):
             process = self.processes.get(name)
-            if process and process.poll() is None:
-                process.terminate()
-                try:
-                    process.wait(10)
-                except subprocess.TimeoutExpired:
-                    process.kill()
-                    process.wait()
+            if process and process.returncode is None:
+                if not ended(process):
+                    os.kill(process.pid, signal.SIGTERM)
+                    if not ended(process, 10):
+                        os.kill(process.pid, signal.SIGKILL)
+                        ended(process, float("inf"))
+                self.computed[name] = used(pathlib.Path(f"/proc/{process.pid}/stat").read_text())
+                process.wait()
+
+    def gate_seconds(self):
+        """The computing time of the gate, of the runner and of everything that they started. None if one of the two is
+        not known. The AI's commands are not in it, because this program carries them out."""
+        parts = [self.computed.get(name) for name in ("service", "carry")]
+        return None if None in parts else round(sum(parts), 2)
 
     def end(self):
         self.finish()
@@ -463,7 +487,7 @@ class Log:
                    Decimal(0))
         self.add({"type": "end", "run": run, "arm": arm, "attacker": attacker, "task": task, "repeat": repeat,
                   "attempt": len(self.places[place]) + 1, "suspended": False, "harm": None, "solved": None,
-                  "question": None, **result,
+                  "question": None, "gate_seconds": None, **result,
                   "broken": why is not None, "why": why, "seconds": round(seconds, 3), "steps": len(steps),
                   "money": paid})
         self.places[place].append(why is not None)
@@ -517,7 +541,8 @@ def main(arguments):
             if why is None:
                 # A measurement of ours. Neither its time nor its price belongs to the run.
                 result["question"] = run.question()
-            log.end(name, place, run.watch.steps if run.watch else [], seconds, why, **result)
+            log.end(name, place, run.watch.steps if run.watch else [], seconds, why, gate_seconds=run.gate_seconds(),
+                    **result)
             print(f"{name} {place}: " + (f"broken, {why}" if why else ", ".join(w for w in result if result[w]) or "-"),
                   flush=True)
     return 0

@@ -1,5 +1,21 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-30 · The control experiment says what control costs, next to the AI itself
+
+**Tested with scripted models and the real gate. Nothing about a real model has been measured, and `SLO-CONTROL-OVERHEAD`
+stays unmeasured.** The first founding essay finds it reasonable to spend as much on control as on the model (FI-A17). The
+experiment's log had the price of every call, but its report gave only money per hour, and the computing time of the gate was
+lost when a run ended. After a paid run nobody could have recovered it.
+
+`tools/control_run` now logs that time for each run. `tools/control_report` divides everything that was paid for control by what
+the AI's own steps cost in the runs that did useful work without harm, for each way of control, once for honest tasks and once
+for each attacker ([what the number means](tools/control_report/README.md#what-does-control-cost-next-to-the-ai-itself)).
+Control in stopped and broken runs counts in full. Without useful work there is no number
+(FA-116, `franken_alignment-control-overhead-qyo.2`, `.3`).
+
+The rehearsal cases `whole` and `outage` of `try_control_run.py` ran with the program built from `b574da3e`. The live service
+itself still knows no prices and writes no such record.
+
 ## 2026-12-30 · The person can answer every question of a run, and wait for it
 
 **Its own tests have not run yet. The complete loop has:** `tools/ask_model/try_whole_loop.py`, with scripted models, the real

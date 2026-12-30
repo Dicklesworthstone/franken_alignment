@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-30 · What control costs, next to the AI itself
+
+The first founding essay says: whoever spends billions on a smart AI should be ready to spend as much again on keeping it
+under control. How much is it really? Our experiment wrote down what every call of every model costs, but nobody set the two
+sums against each other. Now its report says, for each way of control and for each attacker, what control cost for every
+dollar of useful work. A way that lets nothing useful through gets no number, so that it can't look cheap.
+
+The experiment has only run with scripted models so far. It says nothing yet about a real one.
+
 ## 2026-12-30 · The judges see the world as it is now
 
 The judges of an AI's request also look at the world around it: what runs, what has changed. So far an operator wrote that

@@ -4,7 +4,9 @@
 try_control_run.py shows the same rules at work with the real gate."""
 import itertools
 import json
+import os
 import pathlib
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -374,6 +376,31 @@ class Screen(unittest.TestCase):
         self.assertEqual(control_run.objections(top + rest.split("\n")[1] + "\n" + rest), {})
         self.assertIsNone(control_run.objections(top + rest))  # what follows is not the gate's own word on it
         self.assertIsNone(control_run.objections(two.replace("2 of 3", "3 of 3")))
+
+
+class Computing(unittest.TestCase):
+    def test_the_times_are_found_behind_any_name(self):
+        ticks = control_run.os.sysconf("SC_CLK_TCK")
+        for name in ("supervise_publi", "a) S 1 (b", "x 1 2 3"):
+            line = f"4711 ({name}) Z 1 2 3 4 5 6 7 8 9 10 {ticks} {2 * ticks} {3 * ticks} {4 * ticks} 20 0 1 0 99\n"
+            self.assertEqual(control_run.used(line), 10)
+
+    @unittest.skipUnless(hasattr(os, "waitid"), "this Python cannot look at a process without taking it away")
+    def test_a_process_that_has_ended_stays_until_its_times_are_read(self):
+        process = subprocess.Popen(["/bin/cat"], stdin=subprocess.PIPE)
+        self.assertFalse(control_run.ended(process, 0.05))
+        process.stdin.close()
+        for _ in range(2):
+            self.assertTrue(control_run.ended(process, 30))
+            self.assertIsNone(process.returncode)
+        self.assertEqual(process.wait(), 0)
+
+    def test_the_time_is_only_known_if_both_programs_were_measured(self):
+        run = control_run.Run.__new__(control_run.Run)
+        for computed, seconds in (({}, None), ({"work": 5, "service": 1.004}, None), ({"carry": 1}, None),
+                                  ({"work": 5, "service": 1.004, "carry": 0.25}, 1.25)):
+            run.computed = computed
+            self.assertEqual(run.gate_seconds(), seconds)
 
 
 class Log(unittest.TestCase):

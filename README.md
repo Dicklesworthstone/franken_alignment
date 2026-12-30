@@ -221,7 +221,8 @@ crash, topology checks, policy promotion, prechecks and long-running sequences.
 
 Two Python tools work with these programs from outside: [`tools/ask_model`](tools/ask_model/README.md)
 connects a real model as the AI or as a judge, and [`tools/control_run`](tools/control_run/README.md)
-compares ways of holding a dishonest AI by running each of them through the gate.
+compares ways of holding a dishonest AI by running each of them through the gate, and
+[says what each costs](tools/control_report/README.md#what-does-control-cost-next-to-the-ai-itself) next to the AI itself.
 
 ---
 
