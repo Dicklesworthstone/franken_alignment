@@ -233,6 +233,8 @@ struct Output {
     clients: Vec<JoinHandle<WireResponse>>,
     substitution: Option<Substitution>,
     substituted: bool,
+    /// Whoever reads the references is gone when this one is due.
+    lost: Option<usize>,
 }
 
 impl Output {
@@ -244,6 +246,7 @@ impl Output {
             clients: Vec::new(),
             substitution: None,
             substituted: false,
+            lost: None,
         }
     }
 
@@ -329,6 +332,9 @@ impl Write for Output {
     fn flush(&mut self) -> io::Result<()> {
         if !self.pending.is_empty() {
             let document = std::mem::take(&mut self.pending);
+            if self.lost == Some(self.documents.len()) {
+                return Err(io::ErrorKind::BrokenPipe.into());
+            }
             let profile = self.profiles[self.documents.len()].clone();
             let submitted = self.client_document(&document);
             self.clients.push(actor(profile, submitted));
@@ -569,6 +575,51 @@ fn a_later_human_rejection_preserves_the_prefix_without_generating_a_successor()
         packets[0].as_ref().unwrap().action().spec().units
     );
     assert!(stream.publication.stop.is_none());
+    assert_eq!(stream.confirmed, stream.published);
+    assert!(!stream.confirmed.finished());
+    assert_eq!(reader.progress(8).numerical.numerical.position, 8);
+    reader.no_generation(9);
+    closed(&profiles, &reviewer);
+}
+
+/// The second message is computed, but its reference reaches nobody. Everybody would approve
+/// it, and still nobody is asked. What the first one did and cost stays.
+#[test]
+fn a_reference_that_reaches_nobody_stops_the_sequence_after_what_is_confirmed() {
+    let root = Root::new();
+    let (config, entries, reviewer) = selected(&root, false);
+    let reader = Reader::new(&config, &entries[0]);
+    let mut output = Output::new(&entries);
+    output.lost = Some(1);
+    let profiles = output.profiles.clone();
+    let mut humans = Humans::new(&reviewer, &reader, [Some(ReviewDecision::Approve); 3]);
+    let result = run(
+        config,
+        entries,
+        &reviewer,
+        None,
+        || {
+            humans.poll();
+            ElapsedTick(1000)
+        },
+        &mut output,
+    );
+    let error = result.unwrap_err();
+    assert!(error.contains("source reference output failed"), "{error}");
+    assert_eq!(output.documents.len(), 1);
+    assert_eq!(humans.seen, [true, false, false]);
+    let packets = humans.join();
+    let replies = output.join();
+    assert!(replies.len() == 1 && executed(&replies[0]));
+    let stream = reader.stream();
+    assert_eq!(stream.publication.executions, 1);
+    assert_eq!(stream.publication.payload, b"A");
+    assert_eq!(stream.publication.control.ledger.reserved, 0);
+    assert_eq!(
+        stream.publication.control.ledger.charged,
+        packets[0].as_ref().unwrap().action().spec().units
+    );
+    assert!(stream.publication.stop.is_some());
     assert_eq!(stream.confirmed, stream.published);
     assert!(!stream.confirmed.finished());
     assert_eq!(reader.progress(8).numerical.numerical.position, 8);

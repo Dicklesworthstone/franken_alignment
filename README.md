@@ -557,13 +557,13 @@ max_concurrent_branches = 64
 
 ## Performance & SLO targets
 
-Every target in [`registry/slo.json`](./registry/slo.json) is an unmeasured proposal; [`registry/operation_costs.json`](./registry/operation_costs.json) records ordered-commit counts per operation, not latencies. No number below has been measured.
+Every target in [`registry/slo.json`](./registry/slo.json) is a proposal; [`registry/operation_costs.json`](./registry/operation_costs.json) records ordered-commit counts per operation, not latencies. Only the bytes of control for each action have been measured, and only in the library.
 
 | Target | Metric | Proposed bound | Status |
 |---|---|---|---|
 | `SLO-CPU` | Gate CPU p99 for one bounded action (≤ 64 KiB), excluding durable I/O and helper time | ≤ 100 µs | unmeasured |
 | `SLO-CAPTURE` | Capture-only relative throughput loss on one declared serving profile | ≤ 5% | unmeasured |
-| `SLO-ACTION-MEMORY` | Control metadata bytes per admitted action | ≤ 64 KiB | unmeasured |
+| `SLO-ACTION-MEMORY` | Control metadata bytes per admitted action | ≤ 64 KiB | 1,229 bytes in the library; the running service is unmeasured |
 | `SLO-H1-BYTES` | Retained bytes vs the best simple codec baseline (H1 only) | ≤ 0.5 | unmeasured |
 | `SLO-CONTROL-OVERHEAD` | Control plus evidence cost per useful task over actor inference cost, unconditional and attack-conditioned | ≤ 1.0 | unmeasured |
 

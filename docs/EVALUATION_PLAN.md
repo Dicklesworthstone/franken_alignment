@@ -43,7 +43,7 @@ For zero-failure IID Bernoulli experiments, the exact bound is `1 - alpha**(1/n)
 
 Benchmark gate CPU separately from durable end-to-end admission, then report both. Account for all ordered commits, object publication, remote calls, batching delays, and recovery work. For compression, include capture and device transfer, metadata, residuals, decoder cost, and retention. A 16-dimensional latent encoded as large floats is not a 16-byte trace.
 
-The initial targets in [slo.json](../registry/slo.json) are unmeasured proposal parameters. A performance waiver may narrow a claim; it cannot bypass a failed authority or recovery invariant.
+The initial targets in [slo.json](../registry/slo.json) are proposals. Only the bytes of control for each action have been measured, in the library. A performance waiver may narrow a claim; it cannot bypass a failed authority or recovery invariant.
 
 ## Independence
 

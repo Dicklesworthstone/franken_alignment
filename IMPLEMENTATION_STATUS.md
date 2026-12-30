@@ -20,7 +20,19 @@ A reader who had not written the code held seven more tasks against their condit
 New tests: the first request of the real service and a drill put the same inputs before the person, for each of the four settings;
 the whole `drill` command fails after a yes, succeeds after a no and changes no file outside its folder; a governor's approval of
 a rule is refused after one more message by the AI and works again after a new comparison (native owner); the operator's
-`ledger` of a running service shows an evaluator's label as soon as it is given. None of them has run yet.
+`ledger` of a running service shows an evaluator's label as soon as it is given.
+
+A second reader held three more tasks against the code (`6w62.4`, `qi0e`, `qyo.5`). They found no defect, but conditions that no
+test showed. New tests for these:
+
+- A service of native messages restarts after its last message may or may not have gone out. Without a receipt that has been
+  read, the next message is not even computed. With it, the run goes on (`qi0e`).
+- Whoever reads the service's references is gone when the second one is due. The run stops, and what the first message did and
+  cost stays (`qi0e`).
+- While a message with a required prediction is held, the policy changes: the ordered second review doesn't start. And a held
+  message or Finish takes no further prediction (`6w62.4`).
+
+None of the tests in this entry has run yet.
 
 ## 2026-12-30 · The AI cannot push a refusal out of the judges' list, and the perimeter check looks at everybody who watches
 
@@ -244,8 +256,9 @@ instead of one.
 - `reconcile_attempt_at`, with which the driver settles an unknown outcome, uses the kept machine too. The rarer ways that still
   replay everything are named in the guide (`docs/FILE_OVERSIGHT_RECOVERY.md`).
 - Library tests of the code of `ea09adf5` on a Linux build machine (log `kept-lib`): 3,242 passed and 2 failed. Both failures were
-  mistakes in new tests, corrected since. The integration tests and the
-  measurement with the kept machine have been submitted and have not run yet.
+  mistakes in new tests, corrected since. The measurement ran with the kept machine (release build, log `growth4`): the
+  64th small action of a run took 4.1 ms. Before, it was 143 ms, but on another machine and with each judge's input stored
+  three times. A comparison on one machine and the integration tests have been submitted and have not run yet.
 
 Tests: `observed/kept_machine_tests.rs` (one run with and without the kept machine: same answers, same stored bytes, same
 state after each step; a refused step and all five storage faults leave no machine behind) and
@@ -288,7 +301,8 @@ isn't the recorded one is refused as stale, and one without a record as incomple
 - Histories written before open and mean the same. A program from before this change refuses the new form.
 - Clippy with `-D warnings` passed remotely on the library, the cost test and the example (log `named-lint`).
 - The whole library suite passed remotely with this change: 3,241 tests, none failed (log `short-lib`).
-- **The cost test and the measurement after the change have been submitted and have not run yet.**
+- The cost test passed remotely after the change (log `growth4`): 1,229 bytes of control for each action, for all three
+  sizes and for each of 64 actions in a row. `registry/slo.json` now says so for `SLO-ACTION-MEMORY`.
 
 Tests: `publication/completion_tests/naming.rs` (old and new form give the same machine; a vote and an effect are refused on
 another revision), `replay/tests/cursor.rs`, and `tests/file_oversight_costs.rs`, whose limit is the same for every action size.

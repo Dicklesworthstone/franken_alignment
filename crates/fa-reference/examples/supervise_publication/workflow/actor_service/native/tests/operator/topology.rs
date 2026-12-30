@@ -24,7 +24,7 @@ mod cancellation;
 #[path = "topology/narrowing.rs"]
 mod narrowing;
 #[path = "topology/resolution.rs"]
-mod resolution;
+pub(in crate::workflow::actor_service::native) mod resolution;
 
 fn disclosure(root: &Root, epoch: u64, path: Option<&Path>) -> exact_precheck::Selection {
     let socket = path

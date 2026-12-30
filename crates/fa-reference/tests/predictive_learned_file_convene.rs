@@ -24,7 +24,7 @@ use fa_reference::action::consequence::congress::{CongressPolicy, MemberPolicy};
 use fa_reference::action::consequence::delivery::{
     EndpointOutcome, StopRequest,
     persistent::{
-        JournalError, Reconciliation, RecoveryReserve,
+        JournalError, PolicyUpdate, Reconciliation, RecoveryReserve,
         observed::{
             FileHumanPermit, FileHumanReviewer, FileOversight, FileOversightProfile,
             containment::FileResetRequest,
@@ -54,6 +54,7 @@ use fa_reference::action::consequence::delivery::{
     stream::StreamProfile,
 };
 use fa_reference::action::consequence::gate::ReviewBinding;
+use fa_reference::action::consequence::gate::containment::session::policy::Policy;
 use fa_reference::action::consequence::oversight::{
     ReviewWindow,
     actor::{ActorOutcome, Knowledge},
@@ -353,10 +354,16 @@ fn a_rewound_actor_or_a_new_epoch_ends_the_waiting_predictive_review() {
         Nothing,
         Rewound,
         NewEpoch,
+        NewPolicy,
     }
     for owned in [false, true] {
         for mode in [Mode::Fixed, Mode::Reserved] {
-            for since in [Since::Nothing, Since::Rewound, Since::NewEpoch] {
+            for since in [
+                Since::Nothing,
+                Since::Rewound,
+                Since::NewEpoch,
+                Since::NewPolicy,
+            ] {
                 let ((mut case, port, grant), saved) =
                     Case::held_of(owned, mode, Owner::Rewindable);
                 let saved = saved.unwrap();
@@ -382,6 +389,24 @@ fn a_rewound_actor_or_a_new_epoch_ends_the_waiting_predictive_review() {
                         let revision = host.revision();
                         host.fence(revision).unwrap();
                         assert_eq!(host.inspect().control.ledger.epoch, epoch + 1);
+                    }
+                    Since::NewPolicy => {
+                        // It would allow this message as well. The judges were asked
+                        // under the old one.
+                        let mut host = case.run.supervisor_mut().host_mut().unwrap();
+                        let control = host.inspect().control;
+                        let old = host.current_policy().unwrap().clone();
+                        let next = Policy::new(old.generation() + 1, old.nodes().to_vec()).unwrap();
+                        let update = PolicyUpdate::new(
+                            901,
+                            control.sequence,
+                            control.ledger.epoch,
+                            next.clone(),
+                        )
+                        .unwrap();
+                        let revision = host.revision();
+                        host.replace_policy(revision, &update).unwrap();
+                        assert_eq!(host.current_policy().unwrap(), &next);
                     }
                 }
                 let image = case.image();
@@ -543,6 +568,37 @@ fn rewind(case: &mut Case, saved: &FileLearnedStreamCheckpoint) {
         .complete_learned_stream_reset(revision, 900)
         .unwrap()
         .unwrap();
+}
+
+/// A forecast that is still open would make a second review wrong: nobody could say yet what
+/// comes of it. An owner never gets there, because it takes no further forecast while a message
+/// or a Finish is held. Having tried costs the held one nothing.
+#[test]
+fn a_held_message_or_finish_takes_no_further_forecast_and_still_gets_its_second_review() {
+    for owned in [false, true] {
+        for mode in [Mode::Fixed, Mode::Reserved] {
+            for finish in [false, true] {
+                let (mut case, port, _grant) = Case::held(owned, mode, finish, &[b"allow"]);
+                let proof = PredictorProof::capture(&case);
+                assert_eq!(proof.evidence.pending_attempt, None);
+                {
+                    let mut host = case.run.supervisor_mut().host_mut().unwrap();
+                    let further = fixture::forecast(&mut host, &case.observer, owned, REQUEST + 1);
+                    assert!(further.is_err(), "owned: {owned}, finish: {finish}");
+                    assert!(host.request_status(REQUEST + 1).is_err());
+                }
+                assert_eq!(PredictorProof::capture(&case), proof);
+                let selected = command(&port, NEXT_ROUND);
+                receipt(&port, selected);
+                let ticket = case.run.take_pending_convene().unwrap().unwrap();
+                case.convene(ticket, ElapsedTick(1)).unwrap();
+                case.complete(Consequence::Continue, ElapsedTick(1));
+                let human = case.approve(ElapsedTick(1));
+                case.publish(&human, ElapsedTick(1));
+                assert_eq!(PredictorProof::capture(&case), proof);
+            }
+        }
+    }
 }
 
 /// An installed decoder binds no generated output to a crossed forecast, so the

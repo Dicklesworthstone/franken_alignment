@@ -58,10 +58,13 @@ written, never handed out, and never read from anywhere else.
   replays everything once.
 - Opening a store always replays the whole history, so recovery does not depend on it.
 - An owner that does numerical work (a decoder or learned generation) keeps one only
-  from its first learned step on, as before. Ending a stop, publishing from a captured
-  source, publishing with a credential through `complete_credentialed_publication` and
-  recording a changed witness still replay everything. `FileSupervisedDriver` takes none
-  of these ways for an ordinary action.
+  from its first learned step on, as before. A decoder generation therefore replays
+  everything at each step.
+- These still replay everything too: stopping and settling in one step
+  (`stop_and_drain`; `progress_stop` does not), recording that a forecast ran out,
+  publishing from a captured source, publishing with a credential through
+  `complete_credentialed_publication`, and recording a changed witness.
+  `FileSupervisedDriver` takes none of these ways for an ordinary action.
 - The price is memory: two machines live beside each other instead of one.
 
 `observed/kept_machine_tests.rs` takes one run through both ways and compares every

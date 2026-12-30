@@ -1,6 +1,8 @@
 //! Explicit remaining suffixes after an actual reviewed native prefix. Recovery
 //! uses the original cooperative opener, source guard and new post-Fence keys.
 use super::*;
+use crate::workflow::actor_service::native::tests::operator_tests::topology_services::resolution::prepare_unknown;
+use fa_reference::action::consequence::delivery::persistent::Reconciliation;
 
 #[path = "recovery/anchors.rs"]
 mod anchor_tests;
@@ -99,6 +101,8 @@ struct Reviewers {
     reviewer: PeerProfile,
     store: PathBuf,
     profile: FileOversightProfile,
+    /// What the earlier service had published.
+    executions: u64,
     requests: Vec<u64>,
     clients: Vec<Option<JoinHandle<ReviewPacket>>>,
     seen: Vec<bool>,
@@ -110,6 +114,7 @@ impl Reviewers {
             reviewer: reviewer.clone(),
             store: reader.store.clone(),
             profile: reader.profile.clone(),
+            executions: reader.publication().executions,
             requests: entries.iter().map(|entry| entry.actor.request).collect(),
             clients: std::iter::repeat_with(|| None)
                 .take(entries.len())
@@ -128,7 +133,7 @@ impl Reviewers {
                         request,
                         self.store.clone(),
                         self.profile.clone(),
-                        2 + index as u64,
+                        self.executions + index as u64,
                         ReviewDecision::Approve,
                     ));
                 }
@@ -361,6 +366,77 @@ fn recovered_suffix_admits_all_historical_ids_and_the_exact_predecessor_before_n
         assert_eq!(after.control.ledger.epoch, 1);
         assert!(after.stop.is_none());
         closed(&actor_profiles, &reviewer);
+    }
+}
+
+/// The process ended after it had handed message 91 over for publication. Whether that went out
+/// is open until its receipt has been read. Until then the next message is not even computed.
+#[test]
+fn recovered_suffix_waits_for_the_receipt_of_a_message_that_may_have_gone_out() {
+    for (published, receipt) in [(false, false), (true, false), (true, true)] {
+        let root = Root::new();
+        let (mut config, mut entries, reviewer) = selected(&root, false);
+        let reader = Reader::new(&config, &entries[0]);
+        let first = entries.remove(0).inputs;
+        let selection = bootstrap::selection(&config, &first, None).unwrap();
+        let (mut host, human) = bootstrap::prepare(&config, &first, selection, false).unwrap();
+        let attempt = prepare_unknown(&mut host, &human, &mut config, &first, false, published);
+        if receipt {
+            assert!(matches!(
+                host.reconcile(host.revision(), attempt).unwrap(),
+                Reconciliation::Resolved(EndpointOutcome::Executed { .. })
+            ));
+        }
+        drop((host, human));
+        let before = reader.publication();
+        let ledger = &before.control.ledger;
+        assert!(ledger.charged > 0);
+        assert_eq!(ledger.stages[&attempt] == ActionState::Confirmed, receipt);
+
+        let mut config = fixture::configured(&root);
+        config.programs = fixture::native_programs_at_epoch(&root, 1);
+        let entries = vec![
+            entry(&root, &config, &reader, 92, 8, Release::Message),
+            entry(&root, &config, &reader, 93, 8, Release::Finish),
+        ];
+        let mut output = Output::new(&entries);
+        let actor_profiles = output.profiles.clone();
+        let mut humans = Reviewers::new(&reviewer, &reader, &entries);
+        let result = run_selected(
+            config,
+            entries,
+            &reviewer,
+            None,
+            Some(91),
+            || {
+                humans.poll();
+                ElapsedTick(1001)
+            },
+            &mut output,
+        );
+        closed(&actor_profiles, &reviewer);
+        let documents = output.documents.len();
+        assert!(output.join().iter().all(executed));
+        let after = reader.publication();
+        if receipt {
+            assert!(result.is_ok(), "{result:?}");
+            assert_eq!((documents, humans.join().len()), (2, 2));
+            assert_eq!(after.executions, 3);
+            assert!(reader.stream().confirmed.finished());
+            continue;
+        }
+        let error = result.unwrap_err();
+        assert!(error.contains("Incomplete"), "{error}");
+        assert_eq!((documents, humans.seen), (0, vec![false; 2]));
+        reader.no_generation(8);
+        // The restart has added its Fence and nothing else.
+        assert_eq!(after.revision, before.revision + 1);
+        assert_eq!(after.executions, u64::from(published));
+        assert_eq!(after.control.ledger.charged, ledger.charged);
+        assert_eq!(
+            after.control.ledger.stages[&attempt],
+            ledger.stages[&attempt]
+        );
     }
 }
 

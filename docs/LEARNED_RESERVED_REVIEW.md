@@ -136,8 +136,9 @@ and supervisor identities, socket and finite transport limits. The actual
 loaded recipe must use native model helpers. An ordinary recipe or an exact
 required raw or owned pre-output predictor can select this same reserve.
 Predictive successors retain their original settled observation and lifetime
-work; the grant provides no forecast capacity. Process helpers fail admission
-before startup.
+work; the grant provides no forecast capacity. Judges that are separate programs
+have no such reserve. With them an operator can order only the next round that the
+recipe already fixes ([fixed process rounds](PROCESS_LEARNED_HELD_REVIEW.md)).
 
 For a recipe with one scheduled native round, startup reserves the largest
 complete cohort count that fits the grant's remaining operations, original

@@ -1,6 +1,6 @@
 {
   "schema_version": "fa.slo/0.3",
-  "all_values_are_unmeasured_proposals": true,
+  "all_targets_are_proposals": true,
   "targets": [
     {
       "id": "SLO-CPU",
@@ -20,7 +20,10 @@
       "id": "SLO-ACTION-MEMORY",
       "metric": "control_metadata_bytes_per_admitted_action",
       "target_max": 65536,
-      "status": "unmeasured",
+      "status": "measured_in_the_library",
+      "measured": 1229,
+      "measured_by": "crates/fa-reference/tests/file_oversight_costs.rs",
+      "measured_envelope": "Bytes that the stored history grows by for one action beside the action itself and what the judges were shown: two judges, one person, 15 steps from the proposal to the recorded result. The same for all 64 actions of a run and for all three sizes tried. Not measured: the running service, which records more steps, and any run with a learned model.",
       "envelope": "Excludes explicitly referenced payload/trace objects; all queues separately bounded."
     },
     {

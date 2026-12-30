@@ -192,9 +192,10 @@ fn original_learned_command_convenes_fresh_native_review_and_requires_its_human_
 
 #[test]
 fn a_fixed_second_review_keeps_the_one_required_prediction_and_still_needs_the_persons_yes() {
-    second_native_review(true, Some(false), ReviewDecision::Approve);
-    for choice in [ReviewDecision::Approve, ReviewDecision::Reject] {
-        second_native_review(true, Some(true), choice);
+    for owned in [false, true] {
+        for choice in [ReviewDecision::Approve, ReviewDecision::Reject] {
+            second_native_review(true, Some(owned), choice);
+        }
     }
 }
 

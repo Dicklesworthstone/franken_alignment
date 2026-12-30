@@ -23,7 +23,7 @@ mod history_resume_tests;
 #[path = "tests/history.rs"]
 mod history_tests;
 #[path = "tests/operator.rs"]
-mod operator_tests;
+pub(super) mod operator_tests;
 #[path = "tests/precheck.rs"]
 mod precheck_tests;
 #[path = "tests/recovery_tests.rs"]
