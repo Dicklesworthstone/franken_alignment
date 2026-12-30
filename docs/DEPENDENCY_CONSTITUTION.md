@@ -30,6 +30,11 @@ Before admission, use an upstream feature split or a narrowly factored owned cra
 
 These are source-level admission blockers, not declarations that the donor repositories are unusable.
 
+The table is from September. On 2026-12-30 Cargo resolved the graph of every package that the plan wants to
+use, for both targets: [what the foundations would bring along](FOUNDATION_CLOSURES.md). Two of them bring
+nothing from outside, and Asupersync has a small core now. None is admitted. The official check compares
+that inventory with the policy.
+
 ## Toolchain policy
 
 `rust-toolchain.toml` tracks `nightly` for development. A release campaign must freeze a dated channel and full compiler identity across all hosts. Update locally with `rustup update nightly`, inspect `rustup show` and `rustc -Vv`, and run the full gates. Freeze compiler, Cargo, components, targets, linker/flags and source closure before a campaign. No mixed-nightly release. `xtask toolchain-record` and `toolchain-agree` compare the compilers of two machines file by file ([how](LOCAL_RELEASE.md#do-two-build-machines-have-the-same-compiler)); the linker is not part of that.
@@ -81,7 +86,7 @@ What this does not show:
   build machine afterwards is not found.
 - Reading the unsafe code found no fault. That does not prove there is none.
 - The approval covers these nine packages in these versions. No package of Asupersync or the
-  FrankenSuite is admitted by it.
+  FrankenSuite is admitted by it. [What each would bring along](FOUNDATION_CLOSURES.md) is listed.
 
 ## Reviewed local closure and policy binding
 

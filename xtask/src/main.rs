@@ -15,6 +15,9 @@ mod external_rows;
 #[cfg(test)]
 mod external_rows_tests;
 mod formal;
+mod foundation_closures;
+#[cfg(test)]
+mod foundation_closures_tests;
 mod json;
 #[cfg(test)]
 mod json_tests;
@@ -430,6 +433,13 @@ fn check_admission(root: &Path, snapshot: &source_snapshot::Manifest) -> Result<
         .map_err(|error| format!("Invalid dependency policy: {error}"))?;
     let reach = os_reach::check(&policy, &roots, &rust_sources(root, snapshot)?)?;
     println!("PASS code_reach: {reach}");
+    let inventory = fs::read(root.join(foundation_closures::FILE))
+        .map_err(|error| format!("Cannot read {}: {error}", foundation_closures::FILE))?;
+    let inventory = json::parse(&inventory, json::Limits::default())
+        .map_err(|error| format!("Invalid {}: {error}", foundation_closures::FILE))?;
+    let foundations = foundation_closures::check(&policy, &inventory)
+        .map_err(|error| format!("{}: {error}", foundation_closures::FILE))?;
+    println!("PASS foundation_closures: {foundations}");
     Ok(())
 }
 

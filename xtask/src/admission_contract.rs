@@ -6,6 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::external_rows;
+use crate::foundation_closures;
 use crate::json::Json;
 use crate::os_reach::Reach;
 
@@ -64,7 +65,12 @@ pub fn check(document: &Json) -> Result<SnapshotBinding, String> {
     exact_text(root, "schema_version", "fa.dependencies/0.3", "$")?;
     external_rows::check_exceptions(root)?;
     exact_empty_array(root, "foundation_admissions", "$")?;
-    exact_text(root, "transitive_feature_audits", "pending", "$")?;
+    exact_text(
+        root,
+        "transitive_feature_audits",
+        foundation_closures::FILE,
+        "$",
+    )?;
     let admission = object(field(root, "admission", "$")?, "$.admission")?;
     let binding = snapshot_binding(admission)?;
     check_external(admission)?;

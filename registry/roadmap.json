@@ -1719,7 +1719,8 @@
         "artifacts/execution/2026-09-07-epoch4-attempt1.log",
         "artifacts/execution/2026-09-07-epoch5-receipt.json",
         "artifacts/execution/2026-09-07-epoch5-attempt1.log",
-        "artifacts/execution/2026-12-30-official-check-receipt.json"
+        "artifacts/execution/2026-12-30-official-check-receipt.json",
+        "registry/foundation_closures.json"
       ]
     },
     {

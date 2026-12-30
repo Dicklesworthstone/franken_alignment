@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-30 · What the foundations would bring along
+
+The project is to grow on Asupersync and the FrankenSuite. A new page says what each of their packages would bring into the build:
+how many packages, build scripts, macros and foreign code. Two bring nothing. Asupersync has a small core now that needs four
+packages from outside. The larger ones pull in 140 to 187, most of them because their release of Asupersync is older than that core.
+Nothing was admitted. The official check has a new step for this list, which has not been compiled yet.
+
 ## 2026-12-30 · The package policy says what is read
 
 The policy for packages now names every file whose code reads from disk, 51 of them, and the check compares the list with the code.

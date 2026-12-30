@@ -26,7 +26,7 @@
   "development_toolchain": "nightly",
   "release_toolchain": "resolved_dated_identity_required",
   "foundation_admissions": [],
-  "transitive_feature_audits": "pending",
+  "transitive_feature_audits": "registry/foundation_closures.json",
   "hosted_actions_required": false,
   "admission": {
     "schema": "fa.admission/0.1",
@@ -777,7 +777,7 @@
       "id": "initial-reviewed-workspace",
       "schema": "fa.source_snapshot/1",
       "manifest_path": "registry/source_snapshot.json",
-      "sha256": "0d68e279a3c241322dd3039b0eb8c6363bd3f5faff2d26687ce53a9ad6d9731d",
+      "sha256": "4092da6e77582e321af79ce39d07b867fd5c40f0fe814804946a4d47b6c8eb0d",
       "source_url": "https://github.com/Dicklesworthstone/franken_alignment.git",
       "identity_scope": "reviewed_snapshot_bytes"
     },

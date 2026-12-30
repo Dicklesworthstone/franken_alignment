@@ -1,5 +1,25 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-30 · Every foundation has an inventory
+
+`FA-053` asks for an exact inventory per target before any foundation enters the workspace. Until today there were only notes from
+reading Asupersync in September. More than 250 tasks wait for this packet.
+
+- **The inventory.** [`tools/foundation_closures/collect.py`](tools/foundation_closures/collect.py) takes the nine repositories
+  that the policy names, at their newest published revision, and lets Cargo resolve 22 selections for two targets. The result,
+  [`registry/foundation_closures.json`](registry/foundation_closures.json), has 433 packages with source, checksum, features, build
+  script, macro and native library, and for each selection an owner, a decision and what stands in the way. `cargo tree` counted
+  the same or one package less in five selections that were compared.
+- **What it says** is on [its own page](docs/FOUNDATION_CLOSURES.md). `fnp-ndarray` and `franken_markdown` bring nothing from
+  outside. Asupersync has had a small core since 2026-12-21, which removes the obstacle of September: five packages instead of
+  120. FrankenSQLite, FrankenSearch and FrankenGraphDB still pull in 140 to 181, because version 0.7.0 is older than that core.
+- **The check.** `xtask/src/foundation_closures.rs` refuses an inventory with a gap: a foundation, a target, a fact, an owner or a
+  decision that is missing. It works out by itself what stands in the way. The policy field `transitive_feature_audits` names the
+  file and no longer says `pending`.
+
+**Nothing is admitted by this**, and no source of a foundation was read. The collector ran on the Mac, and
+`tools/foundation_closures/test_page.py` passes there (3 tests). **The Rust check has not been compiled yet.**
+
 ## 2026-12-30 · The package policy says what is read and which tools run
 
 A separate reader held `l7wn.1`, `0bzr`, `FA-053` and `FA-054` against the evidence of `48e318b0`. None of them could close.
@@ -15,8 +35,9 @@ What was missing in `l7wn.1`:
 - **Two false statements are corrected**: `fa-journal` was admitted on 2026-10-17, not on 2026-09-07, and `fa-reference` is no
   longer a "test-only logical oracle". Plan §19.8 says that its text describes September.
 
-**None of this has been compiled yet.** `FA-053` itself stays open whatever these tests show: its contract starts from an audit of
-Asupersync, and no foundation has an inventory. The roadmap now calls it `in_progress`, as the tracker does.
+**None of this has been compiled yet.** The other thing that `FA-053` asks for, an inventory of the foundations, is
+[the entry above](#2026-12-30--every-foundation-has-an-inventory). The roadmap now calls the packet `in_progress`, as the tracker
+does.
 
 ## 2026-12-30 · An approved command must not reach the gate, and nothing outlives a stop
 
