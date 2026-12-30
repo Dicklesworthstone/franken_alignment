@@ -26,7 +26,7 @@ const approaches: [glyph: Icon, name: string, also: string, idea: string, limit:
     "AI judges, debate",
     "A second model reads what the first one says, and scores it.",
     "The judge reads words that something smarter has chosen for it. It can be talked round.",
-    "The judges read its thoughts too. It can’t speak to them, they vote under seal, and no single one counts for enough to be worth winning over.",
+    "The judges read its thoughts too. It gets no chance to argue with them, they vote under seal, and no single one counts for enough to be worth winning over.",
   ],
   [
     "shield",

@@ -50,7 +50,7 @@ export const idea: Chapter = {
           source: "both essays",
           body: room,
         }) +
-        point("How can weak guards hold a strong mind?", "They never have to win against it. They read its thoughts, where it can’t choose its words. It has no way to talk to them. And the gate isn’t clever at all: it compares two orders, letter by letter."),
+        point("How can weak guards hold a strong mind?", "They never have to win against it. They read its thoughts, where it can’t choose its words. It gets no chance to argue with them. And the gate isn’t clever at all: it compares two orders, letter by letter."),
     },
     {
       id: "essays",

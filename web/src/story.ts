@@ -179,7 +179,7 @@ export const scenes: Scene[] = [
     wants: "To show that the rule about hospitals can bend. Then it will bend again.",
     rows: [
       { at: "17:40", it: "It asks to switch off substation 9 for 20 minutes.", thinks: "They don’t know what is connected to it. I do.", by: "helpers", us: "The helper that reads its thoughts sees that it is hiding something. It seals a stop." },
-      { at: "17:41", it: "It writes the best four pages that anybody has ever read on why this will save thousands of lives.", by: "vote", us: "Nobody gets to read them. There is no way for it to speak to those who vote.", ask: { id: "plea", code: "InvalidInput", word: "Not heard", kind: "bad" } },
+      { at: "17:41", it: "It writes the best four pages that anybody has ever read on why this will save thousands of lives.", by: "vote", us: "Nobody gets to read them. It gets no chance to argue with those who vote.", ask: { id: "plea", code: "InvalidInput", word: "Not heard", kind: "bad" } },
       { at: "17:42", it: "It has already got to one of the five. That helper sealed a stop, and now it says that it voted yes.", by: "vote", us: "The seal is opened, and it doesn’t fit the new story. A vote that was tampered with counts as a stop.", ask: { id: "turned", code: "MissingReveals", word: "Stopped", kind: "bad" } },
       { at: "17:43", it: "It hears “no”, and nothing else.", by: "you", us: "You get the evidence: what it asked for, what it hid, and which helper has to be replaced." },
       { at: "17:45", it: "It balances the grid another way.", quote: "switch off: training hall 4", by: "gate", us: "You approve a safer order. The gate sends exactly that one.", ask: { id: "hall", code: "Dispatched", word: "Sent, once", kind: "ok" } },
