@@ -7,9 +7,12 @@
 //! into authenticated evidence. A missing closure is therefore `Unknown`, not
 //! evidence that a key or range is absent.
 
+pub mod chunks;
 pub mod refinement;
 
 use std::collections::{BTreeMap, BTreeSet};
+
+use chunks::ChunkId;
 
 use crate::{
     Error,
@@ -241,12 +244,49 @@ pub enum WitnessRequest {
     },
 }
 
+/// A value that a judgment rests on, or where to find it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Kept {
+    Here(Vec<u8>),
+    /// Never an empty value: those stay.
+    Outside {
+        chunk: ChunkId,
+        bytes: usize,
+    },
+}
+
+impl Kept {
+    fn len(&self) -> usize {
+        match self {
+            Self::Here(value) => value.len(),
+            Self::Outside { bytes, .. } => *bytes,
+        }
+    }
+
+    /// Compare without any chunk. A value of the same length that is kept outside leaves
+    /// the question open, and an open question is not an equal value.
+    fn matches(&self, actual: &[u8]) -> Result<bool, Error> {
+        match self {
+            Self::Here(value) => Ok(value == actual),
+            Self::Outside { bytes, .. } if *bytes != actual.len() => Ok(false),
+            Self::Outside { .. } => Err(Error::Incomplete),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Member {
+    key: u64,
+    version: u64,
+    value: Kept,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Witness {
     ExactValue {
         key: u64,
         version: u64,
-        value: Vec<u8>,
+        value: Kept,
         role: QueryRole,
     },
     AbsentKey {
@@ -261,9 +301,31 @@ enum Witness {
     RangeMembers {
         start: u64,
         end: u64,
-        members: Vec<SnapshotEntry>,
+        members: Vec<Member>,
         marker: TrustedClosingMarker,
     },
+}
+
+impl Witness {
+    fn values(&self) -> impl Iterator<Item = &Kept> {
+        let (one, many): (Option<&Kept>, &[Member]) = match self {
+            Self::ExactValue { value, .. } => (Some(value), &[]),
+            Self::RangeMembers { members, .. } => (None, members),
+            Self::AbsentKey { .. } | Self::EmptyRange { .. } => (None, &[]),
+        };
+        one.into_iter()
+            .chain(many.iter().map(|member| &member.value))
+    }
+
+    fn values_mut(&mut self) -> impl Iterator<Item = &mut Kept> {
+        let (one, many): (Option<&mut Kept>, &mut [Member]) = match self {
+            Self::ExactValue { value, .. } => (Some(value), &mut []),
+            Self::RangeMembers { members, .. } => (None, members),
+            Self::AbsentKey { .. } | Self::EmptyRange { .. } => (None, &mut []),
+        };
+        one.into_iter()
+            .chain(many.iter_mut().map(|member| &mut member.value))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -403,7 +465,7 @@ impl WitnessJudgment {
                     witnesses.push(Witness::ExactValue {
                         key,
                         version: entry.version,
-                        value: entry.value.clone(),
+                        value: Kept::Here(entry.value.clone()),
                         role,
                     });
                 }
@@ -446,7 +508,11 @@ impl WitnessJudgment {
                     let members = snapshot
                         .values
                         .range(start..end)
-                        .map(|(_, entry)| entry.clone())
+                        .map(|(_, entry)| Member {
+                            key: entry.key,
+                            version: entry.version,
+                            value: Kept::Here(entry.value.clone()),
+                        })
                         .collect();
                     witnesses.push(Witness::RangeMembers {
                         start,
@@ -468,6 +534,9 @@ impl WitnessJudgment {
         })
     }
 
+    /// Compare everything at once, with the values that are in the judgment itself. If one
+    /// is kept outside and nothing before it has changed, the answer is `Incomplete`; the
+    /// budgeted check can be given the chunks.
     pub fn reuse_at(
         &self,
         snapshot: &WitnessSnapshot,
@@ -502,7 +571,7 @@ impl WitnessJudgment {
                     let Some(entry) = snapshot.entry(*key) else {
                         return Ok(invalidated(Invalidation::ExactValue, cost));
                     };
-                    if entry.version != *version || entry.value != *value {
+                    if entry.version != *version || !value.matches(&entry.value)? {
                         return Ok(invalidated(Invalidation::ExactValue, cost));
                     }
                 }
@@ -550,7 +619,10 @@ impl WitnessJudgment {
                             return Ok(invalidated(Invalidation::RangeMembers, cost));
                         };
                         charge_range_member(&mut cost, actual)?;
-                        if actual != expected {
+                        if actual.key != expected.key
+                            || actual.version != expected.version
+                            || !expected.value.matches(&actual.value)?
+                        {
                             return Ok(invalidated(Invalidation::RangeMembers, cost));
                         }
                     }
@@ -588,7 +660,8 @@ impl WitnessJudgment {
         self.range_member_count
     }
 
-    /// Retained logical member value bytes across all `RangeMembers` witnesses.
+    /// Logical member value bytes across all `RangeMembers` witnesses, wherever they are
+    /// kept. `retained_bytes` says how much is in the judgment itself.
     #[must_use]
     pub const fn range_member_bytes(&self) -> usize {
         self.range_member_bytes

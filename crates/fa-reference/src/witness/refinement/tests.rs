@@ -181,6 +181,11 @@ fn zero_budget_is_not_validity_and_byte_exhaustion_does_not_restart_lookup() {
                 steps: 1,
                 value_bytes: 0
             },
+            // Basis, dependency, lookup and one comparison of three bytes.
+            bound: RefinementBudget {
+                steps: 4,
+                value_bytes: 3
+            },
         }
     );
     assert_eq!(zero.total, RefinementBudget::default());
@@ -201,6 +206,10 @@ fn zero_budget_is_not_validity_and_byte_exhaustion_does_not_restart_lookup() {
             minimum: RefinementBudget {
                 steps: 1,
                 value_bytes: 1
+            },
+            bound: RefinementBudget {
+                steps: 1,
+                value_bytes: 3
             },
         }
     );

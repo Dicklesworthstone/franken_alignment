@@ -89,15 +89,105 @@ fn assert_eager(
     frontiers: &ProductFrontiers,
     outcome: RefinementOutcome,
 ) {
-    match (capture.judgment().reuse_at(current, frontiers), outcome) {
-        (Ok(Reuse::StillValid { .. }), RefinementOutcome::StillValid) => {}
+    let eager = capture.judgment().reuse_at(current, frontiers);
+    assert!(
+        agrees(&eager, outcome),
+        "indexed/eager mismatch: {eager:?}, {outcome:?}"
+    );
+}
+
+fn agrees(eager: &Result<Reuse, Error>, outcome: RefinementOutcome) -> bool {
+    match (eager, outcome) {
+        (Ok(Reuse::StillValid { .. }), RefinementOutcome::StillValid) => true,
         (
             Ok(Reuse::Invalidated { reason: eager, .. }),
             RefinementOutcome::Invalidated { reason, .. },
-        ) => assert_eq!(reason, eager),
-        (Err(eager), RefinementOutcome::Refused(error)) => assert_eq!(error, eager),
-        pair => panic!("indexed/eager mismatch: {pair:?}"),
+        ) => reason == *eager,
+        (Err(eager), RefinementOutcome::Refused(error)) => error == *eager,
+        _ => false,
     }
+}
+
+/// The changed keys in a few bits, as in a Bloom filter: a key that changed always shows,
+/// and with few bits other keys seem to have changed as well.
+struct Summary {
+    bits: u64,
+    buckets: u64,
+}
+
+impl Summary {
+    fn new(changed: &BTreeSet<u64>, buckets: u64) -> Self {
+        let bits = changed
+            .iter()
+            .fold(0, |bits, key| bits | (1 << (key % buckets)));
+        Self { bits, buckets }
+    }
+
+    /// Which of the four dependencies in `requests` the changed keys may touch.
+    fn candidates(&self) -> [bool; MAX_WITNESSES] {
+        let mut touched = [false; MAX_WITNESSES];
+        for (position, mut keys) in [0..1, 1..2, 2..6, 6..9].into_iter().enumerate() {
+            touched[position] = keys.any(|key| (self.bits >> (key % self.buckets)) & 1 == 1);
+        }
+        touched
+    }
+}
+
+/// Only the index can tell the check what to skip, because it has seen every change. Here
+/// a test takes its place. A summary may report too much. One that misses a change makes
+/// the check confirm a judgment that no longer holds, and the comparison with the full scan
+/// shows it every time.
+#[test]
+fn a_summary_that_misses_a_change_is_caught_and_a_false_alarm_changes_no_answer() {
+    let (frontiers, domain) = fixture(1);
+    let first = snapshot(domain, 10, &[0, 2, 4]);
+    let judgment = WitnessJudgment::capture(&first, &frontiers, requests()).unwrap();
+    let (mut false_alarms, mut wrongly_confirmed) = (0, 0);
+    for key in 0..10 {
+        for change in [
+            None,
+            Some((1, "value")),
+            Some((2, "value")),
+            Some((1, "other")),
+            Some((1, "")),
+        ] {
+            let mut next = first.clone();
+            next.revision += 1;
+            next.control_cut += 1;
+            match change {
+                None => next.values.remove(&key),
+                Some((version, value)) => next.values.insert(
+                    key,
+                    SnapshotEntry::new(key, version, value.as_bytes().to_vec()).unwrap(),
+                ),
+            };
+            let eager = judgment.reuse_at(&next, &frontiers);
+            let check = |summary: &Summary| {
+                let mut cursor = judgment.begin_refinement(&next, &frontiers);
+                cursor.candidates = Some(summary.candidates());
+                finish(cursor, ample()).outcome
+            };
+            let (changed, _) = changed_keys(&first, &next);
+            let exact = Summary::new(&changed, 64);
+            let crowded = Summary::new(&changed, 3);
+            assert!(agrees(&eager, check(&exact)));
+            assert!(agrees(&eager, check(&crowded)));
+            false_alarms += usize::from(exact.candidates() != crowded.candidates());
+
+            let forgetful = Summary {
+                bits: 0,
+                buckets: 64,
+            };
+            let holds = matches!(eager, Ok(Reuse::StillValid { .. }));
+            assert_eq!(check(&forgetful), RefinementOutcome::StillValid);
+            assert_eq!(agrees(&eager, check(&forgetful)), holds);
+            wrongly_confirmed += usize::from(!holds);
+        }
+    }
+    // Each of keys 0, 2 and 4 can change in four ways, and each of the six others that a
+    // dependency covers in four.
+    assert_eq!(wrongly_confirmed, 9 * 4);
+    assert!(false_alarms > 20, "{false_alarms}");
 }
 
 #[test]

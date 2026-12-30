@@ -1,5 +1,24 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-30 · Judgments can share the evidence they rest on
+
+A judgment keeps a copy of every value it rests on, so that it can later be checked against fresh data without asking the judges
+again. Sixty-four overlapping judgments on 256 KiB of data kept 4,096 KiB. This is the open part of FA-060.
+
+- `WitnessChunks` (`src/witness/chunks.rs`) keeps each value once, under the SHA-256 of its bytes. The 64 judgments then need
+  381 KiB, 253 of them values. That costs hashing: 4,096 KiB when they are moved out, 253 KiB when they are read back.
+- A chunk that is missing or damaged is refused, never taken for a valid judgment. Without any chunk the check still sees
+  every change of a key, a version or a length.
+- `NeedsRefinement` now also says how much the check can still cost at most, not only what the next step needs.
+- A summary that forgets a changed key confirms judgments that no longer hold. A test puts one in the place of the change index
+  and shows that the comparison with the full scan catches every such case.
+
+`docs/WITNESS_REFINEMENT.md` has the table. Final publication checks take no chunks yet, and nothing in the live gate uses them.
+All numbers are counted bytes, not time or memory in use.
+
+The code compiles and passes Clippy with warnings denied on Linux; the first attempt found a borrowing mistake in a test. The
+tests have been submitted and have not run yet.
+
 ## 2026-12-30 · The guides describe what is there, and the demo's promises are tested
 
 **The guides.** About 350 guides still said of their own code or tests that they had only been parsed, had never been

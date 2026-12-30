@@ -8,8 +8,8 @@
 pub mod index;
 
 use super::{
-    Error, Invalidation, ProductFrontiers, SnapshotEntry, Witness, WitnessJudgment,
-    WitnessSnapshot, closed_marker,
+    Error, Invalidation, Kept, Member, ProductFrontiers, SnapshotEntry, Witness, WitnessJudgment,
+    WitnessSnapshot, chunks::WitnessChunks, closed_marker,
 };
 use std::collections::btree_map::Range;
 
@@ -35,6 +35,9 @@ pub enum RefinementOutcome {
     NeedsRefinement {
         /// Minimum budget to make the NEXT atomic step, not to finish the scan.
         minimum: RefinementBudget,
+        /// The most that finishing can still cost. A next call that may spend this much
+        /// ends the check. A judgment that is still valid needs all of it.
+        bound: RefinementBudget,
     },
     /// Incomplete evidence is a refusal, never a successful absence check.
     Refused(Error),
@@ -93,6 +96,7 @@ pub struct WitnessRefinement<'a> {
     terminal: Option<RefinementOutcome>,
     // Only the complete-tail index may install this fixed-size candidate mask.
     candidates: Option<[bool; super::MAX_WITNESSES]>,
+    chunks: Option<&'a WitnessChunks>,
 }
 
 impl WitnessJudgment {
@@ -112,13 +116,116 @@ impl WitnessJudgment {
             total: RefinementBudget::default(),
             terminal: None,
             candidates: None,
+            chunks: None,
         }
     }
 }
 
-impl WitnessRefinement<'_> {
+fn steps(steps: u64) -> RefinementBudget {
+    RefinementBudget {
+        steps,
+        value_bytes: 0,
+    }
+}
+
+/// What it costs to compare one kept value in a single step.
+fn comparison(value: &Kept) -> RefinementBudget {
+    RefinementBudget {
+        steps: u64::from(value.len() > 0),
+        value_bytes: value.len() as u64,
+    }
+}
+
+/// The same for the rest of a range: each member, its comparison and the look behind the
+/// last one.
+fn rest_of_range(members: &[Member]) -> RefinementBudget {
+    members
+        .iter()
+        .map(|member| comparison(&member.value))
+        .fold(steps(members.len() as u64 + 1), plus)
+}
+
+/// All sums here are a few hundred steps and the bounded value bytes of one judgment.
+fn plus(left: RefinementBudget, right: RefinementBudget) -> RefinementBudget {
+    RefinementBudget {
+        steps: left.steps + right.steps,
+        value_bytes: left.value_bytes + right.value_bytes,
+    }
+}
+
+impl<'a> WitnessRefinement<'a> {
+    /// Where to find the values that the judgment does not keep itself. Without the chunk
+    /// a value needs, the check ends in `Refused(Incomplete)`.
+    pub fn with_chunks(mut self, chunks: &'a WitnessChunks) -> Self {
+        self.chunks = Some(chunks);
+        self
+    }
+
     pub fn total_work(&self) -> RefinementBudget {
         self.total
+    }
+
+    /// Adds up the lengths of at most 64 dependencies and 256 members, on every pause.
+    /// This is not charged as work; it looks at no value.
+    fn bound(&self) -> RefinementBudget {
+        let whole = |index: usize| {
+            let exact = self.needs_exact(index);
+            match &self.judgment.witnesses[index] {
+                Witness::ExactValue { value, .. } if exact => plus(steps(2), comparison(value)),
+                Witness::ExactValue { .. } => steps(1),
+                _ if !exact => steps(2),
+                Witness::AbsentKey { .. } | Witness::EmptyRange { .. } => steps(3),
+                Witness::RangeMembers { members, .. } => plus(steps(2), rest_of_range(members)),
+            }
+        };
+        let in_range = |member: usize| match &self.judgment.witnesses[self.witness] {
+            Witness::RangeMembers { members, .. } => rest_of_range(&members[member..]),
+            _ => steps(1),
+        };
+        let current = match self.stage {
+            Stage::Basis => steps(1),
+            Stage::Begin => whole(self.witness),
+            Stage::Frontier | Stage::Exact => {
+                let mut rest = whole(self.witness);
+                rest.steps -= 1;
+                rest
+            }
+            Stage::Absent => steps(1),
+            Stage::Range => in_range(self.member),
+            Stage::Compare {
+                expected,
+                offset,
+                in_range: more,
+                ..
+            } => {
+                let this = RefinementBudget {
+                    steps: 1,
+                    value_bytes: (expected.len() - offset) as u64,
+                };
+                if more {
+                    plus(this, in_range(self.member + 1))
+                } else {
+                    this
+                }
+            }
+        };
+        let later = match self.stage {
+            Stage::Basis => 0,
+            _ => self.witness + 1,
+        };
+        (later..self.judgment.witnesses.len())
+            .map(whole)
+            .fold(current, plus)
+    }
+
+    fn expected(&self, value: &'a Kept) -> Result<&'a [u8], Error> {
+        match value {
+            Kept::Here(value) => Ok(value),
+            Kept::Outside { chunk, .. } => self
+                .chunks
+                .and_then(|chunks| chunks.get(*chunk))
+                .ok_or(Error::Incomplete),
+        }
     }
 
     /// Never reads another member or compares another byte without first
@@ -141,7 +248,10 @@ impl WitnessRefinement<'_> {
             };
             if spent.steps == budget.steps || bytes_left < minimum.value_bytes {
                 return RefinementReport {
-                    outcome: RefinementOutcome::NeedsRefinement { minimum },
+                    outcome: RefinementOutcome::NeedsRefinement {
+                        minimum,
+                        bound: self.bound(),
+                    },
                     spent,
                     total: self.total,
                 };
@@ -186,10 +296,8 @@ impl WitnessRefinement<'_> {
         }
     }
 
-    fn needs_exact(&self) -> bool {
-        self.candidates
-            .as_ref()
-            .is_none_or(|mask| mask[self.witness])
+    fn needs_exact(&self, witness: usize) -> bool {
+        self.candidates.as_ref().is_none_or(|mask| mask[witness])
     }
 
     fn step(&mut self, bytes: usize) -> Result<(), Error> {
@@ -224,7 +332,7 @@ impl WitnessRefinement<'_> {
                 if matches!(
                     self.judgment.witnesses[self.witness],
                     Witness::ExactValue { .. }
-                ) && !self.needs_exact()
+                ) && !self.needs_exact(self.witness)
                 {
                     self.next_witness();
                     return Ok(());
@@ -244,7 +352,7 @@ impl WitnessRefinement<'_> {
                 };
                 if closed_marker(self.snapshot, self.frontiers)? != marker {
                     self.invalidate(Invalidation::ClosingFrontier, false);
-                } else if !self.needs_exact() {
+                } else if !self.needs_exact(self.witness) {
                     // Even disjoint negative dependencies require current closure.
                     self.next_witness();
                 } else {
@@ -275,11 +383,11 @@ impl WitnessRefinement<'_> {
                 };
                 if actual.version != *version || actual.value.len() != value.len() {
                     self.invalidate(Invalidation::ExactValue, false);
-                } else if value.is_empty() {
+                } else if value.len() == 0 {
                     self.next_witness();
                 } else {
                     self.stage = Stage::Compare {
-                        expected: value,
+                        expected: self.expected(value)?,
                         actual: &actual.value,
                         offset: 0,
                         in_range: false,
@@ -314,11 +422,11 @@ impl WitnessRefinement<'_> {
                                     && expected.version == actual.version
                                     && expected.value.len() == actual.value.len() =>
                             {
-                                if expected.value.is_empty() {
+                                if expected.value.len() == 0 {
                                     self.member += 1;
                                 } else {
                                     self.stage = Stage::Compare {
-                                        expected: &expected.value,
+                                        expected: self.expected(&expected.value)?,
                                         actual: &actual.value,
                                         offset: 0,
                                         in_range: true,

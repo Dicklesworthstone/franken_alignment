@@ -1856,7 +1856,7 @@
       "id": "FA-060",
       "gate": "G2",
       "title": "Build bounded witness refinement",
-      "status": "planned",
+      "status": "in_progress",
       "depends_on": [
         "FA-059"
       ],
@@ -1868,7 +1868,12 @@
         "Produce executed local evidence; source or prose alone does not close this packet."
       ],
       "owner_role": "systems",
-      "result_artifacts": []
+      "result_artifacts": [
+        "docs/WITNESS_REFINEMENT.md",
+        "crates/fa-reference/src/witness/refinement.rs",
+        "crates/fa-reference/src/witness/chunks.rs",
+        "crates/fa-reference/tests/witness_refinement_costs.rs"
+      ]
     },
     {
       "id": "FA-061",
@@ -2687,7 +2692,7 @@
       "id": "FA-093",
       "gate": "G2",
       "title": "Implement quotient replay oracle",
-      "status": "in_progress",
+      "status": "reference_semantics_qualified_2026_12_30",
       "depends_on": [
         "FA-092"
       ],
@@ -2701,7 +2706,8 @@
       "owner_role": "systems",
       "result_artifacts": [
         "docs/QUOTIENT_REPLAY.md",
-        "crates/fa-reference/tests/quotient_replay.rs"
+        "crates/fa-reference/tests/quotient_replay.rs",
+        "artifacts/execution/2026-12-30-official-check-receipt.json"
       ]
     },
     {

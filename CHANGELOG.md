@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-30 · Verdicts share the evidence they rest on
+
+Every verdict of the judges can be checked later against fresh data. For that it kept its own copy of everything it was based
+on. Many verdicts on the same data can now share one copy. In the measured example that takes less than a tenth of the space.
+
 ## 2026-12-30 · The guides say what is there today
 
 Hundreds of guides still said that their code had never been run. All of it has been, so they no longer say so. The README shows

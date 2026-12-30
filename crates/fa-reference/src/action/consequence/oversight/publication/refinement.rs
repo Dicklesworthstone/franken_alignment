@@ -134,7 +134,7 @@ impl PublicationRefinement<'_> {
                         PublicationInvalidation::Structured { reason, witness },
                     ))
                 }
-                RefinementOutcome::NeedsRefinement { minimum } => {
+                RefinementOutcome::NeedsRefinement { minimum, .. } => {
                     Some(PublicationOutcome::NeedsRefinement { minimum })
                 }
                 RefinementOutcome::Refused(error) => Some(PublicationOutcome::Refused(error)),

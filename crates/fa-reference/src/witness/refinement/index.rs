@@ -17,7 +17,7 @@ use super::{
     Error, ProductFrontiers, Witness, WitnessJudgment, WitnessRefinement, WitnessSnapshot,
     closed_marker,
 };
-use crate::witness::{MAX_WITNESSES, WitnessRequest};
+use crate::witness::{MAX_WITNESSES, WitnessRequest, chunks::WitnessChunks};
 use std::collections::{BTreeSet, VecDeque};
 use std::rc::Rc;
 
@@ -79,6 +79,11 @@ pub struct IndexedJudgment {
 impl IndexedJudgment {
     pub fn judgment(&self) -> &WitnessJudgment {
         &self.judgment
+    }
+
+    /// See `WitnessJudgment::spill`. The judgment stays bound to this history.
+    pub fn spill(&mut self, chunks: &mut WitnessChunks) -> Result<(), Error> {
+        self.judgment.spill(chunks)
     }
 }
 

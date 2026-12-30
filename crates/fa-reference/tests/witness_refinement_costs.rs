@@ -2,13 +2,15 @@
 //! everything again (FA-060, plan section 18.7).
 //!
 //! 256 values of 1 KiB are judged, then one of them changes. Costs are logical: value
-//! bytes read or compared, runs of a judge, and value bytes that are kept for later
-//! checks. They are not time, resident memory or allocator overhead. Every number is
-//! worked out beforehand, and every judgment that is kept is compared with fresh data.
+//! bytes read or compared, runs of a judge, value bytes that are kept for later checks, and
+//! bytes hashed to keep them outside the judgments or to read them back. They are not time,
+//! resident memory or allocator overhead. Every number is worked out beforehand, and every
+//! judgment that is kept is compared with fresh data.
 
 use fa_reference::product_frontier::{
     FrontierStage, ProductFrontiers, ProjectionKey, TrustedClosingMarker,
 };
+use fa_reference::witness::chunks::{MAX_CHUNK_BYTES, WitnessChunks};
 use fa_reference::witness::refinement::index::{
     IndexFallback, IndexSelection, IndexedJudgment, WitnessChangeIndex,
 };
@@ -53,6 +55,11 @@ enum How {
     },
     /// The same after a restart. The new index does not know what changed before it.
     NewIndex,
+    /// As `Index`, with every value kept once and outside the judgments.
+    Shared {
+        /// The values were written elsewhere and all come back before the check.
+        read_back: bool,
+    },
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -60,6 +67,7 @@ struct Cost {
     read_kib: u64,
     judge_runs: u64,
     kept_kib: u64,
+    hashed_kib: u64,
 }
 
 fn fixture() -> (ProductFrontiers, AdapterDomainInput) {
@@ -112,7 +120,7 @@ fn cost(judgments: Judgments, how: How) -> Cost {
     let (frontiers, input) = fixture();
     let (before, after) = (snapshot(input, 1), snapshot(input, 2));
     let mut index = WitnessChangeIndex::new(&before, &frontiers, 4).unwrap();
-    let captured: Vec<IndexedJudgment> = judgments
+    let mut captured: Vec<IndexedJudgment> = judgments
         .ranges()
         .map(|(start, end)| {
             let request = WitnessRequest::RangeMembers { start, end };
@@ -120,13 +128,26 @@ fn cost(judgments: Judgments, how: How) -> Cost {
         })
         .collect();
 
-    let (mut read, mut judge_runs, mut kept) = (0, 0, 0);
-    if !matches!(how, How::JudgeAgain) {
-        for judgment in &captured {
-            kept += judgment.judgment().range_member_bytes() as u64;
+    let mut chunks = WitnessChunks::new(MAX_CHUNK_BYTES).unwrap();
+    if let How::Shared { read_back } = how {
+        for judgment in &mut captured {
+            judgment.spill(&mut chunks).unwrap();
+        }
+        if read_back {
+            let written = chunks;
+            chunks = WitnessChunks::new(MAX_CHUNK_BYTES).unwrap();
+            for (id, value) in written.iter() {
+                chunks.load(id, value).unwrap();
+            }
         }
     }
-    if matches!(how, How::Index { .. }) {
+    let (mut read, mut judge_runs, mut kept) = (0, 0, chunks.kept_bytes() as u64);
+    if !matches!(how, How::JudgeAgain) {
+        for judgment in &captured {
+            kept += judgment.judgment().retained_bytes() as u64;
+        }
+    }
+    if matches!(how, How::Index { .. } | How::Shared { .. }) {
         let change = index.observe(&after, &frontiers).unwrap();
         assert_eq!(change.changed_keys, 1);
         read += change.value_bytes;
@@ -147,6 +168,10 @@ fn cost(judgments: Judgments, how: How) -> Cost {
                 // One judgment against one change. This looks at keys and reads no value.
                 assert_eq!(lookup.dependency_checks, planning.min(1));
                 Some(check.advance(NO_LIMIT))
+            }
+            How::Shared { .. } => {
+                let (_, check) = index.begin_refinement(captured, &after, &frontiers, 64);
+                Some(check.with_chunks(&chunks).advance(NO_LIMIT))
             }
             How::NewIndex => {
                 let new = WitnessChangeIndex::new(&after, &frontiers, 4).unwrap();
@@ -171,11 +196,13 @@ fn cost(judgments: Judgments, how: How) -> Cost {
             read += (end - start) * KIB;
         }
     }
-    assert_eq!((read % KIB, kept % KIB), (0, 0));
+    let hashed = chunks.hashed_bytes();
+    assert_eq!((read % KIB, kept % KIB, hashed % KIB), (0, 0, 0));
     Cost {
         read_kib: read / KIB,
         judge_runs,
         kept_kib: kept / KIB,
+        hashed_kib: hashed / KIB,
     }
 }
 
@@ -268,9 +295,36 @@ fn finding_what_a_change_touched_costs_reading_and_memory_and_saves_judges() {
             Cost {
                 read_kib,
                 judge_runs,
-                kept_kib
+                kept_kib,
+                hashed_kib: 0,
             },
             "{name} {how:?}"
+        );
+    }
+}
+
+/// The 64 overlapping judgments rest on 253 different values. Kept outside, each of these
+/// is there once, and each judgment has 64 identities of 32 bytes. The first time every
+/// value of every judgment is hashed, and when they are read back, each kept one.
+#[test]
+fn values_kept_outside_the_judgments_cost_memory_once_and_hashing_instead() {
+    let overlapping = Judgments {
+        count: 64,
+        width: 64,
+        apart: 3,
+    };
+    let inside = cost(overlapping, How::Index { planning: 64 });
+    for (read_back, hashed_kib) in [(false, 64 * 64), (true, 253)] {
+        let how = How::Shared { read_back };
+        let outside = cost(overlapping, how);
+        println!("overlapping {how:?} {outside:?}");
+        assert_eq!(
+            outside,
+            Cost {
+                kept_kib: 253 + 64 * 64 * 32 / KIB,
+                hashed_kib,
+                ..inside
+            }
         );
     }
 }
