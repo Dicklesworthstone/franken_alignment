@@ -494,6 +494,11 @@ What to know before you use it:
   record that has become shorter, a returned result that was changed, and a second runner.
   An empty state is refused if commands were already published, because it may be a lost
   one.
+- **The record protects itself against damage, not against its owner.** The request and
+  what each judge was shown must agree, so a command that was changed in one of these places
+  is not carried out. Whoever changes all of them alike is not noticed. That takes the
+  service's account, so give it to nobody else and
+  [check that](PERIMETER_CHECK.md).
 - **Up to 64 commands a task**, 65,536 bytes for each. The configuration sets lower limits
   of its own: `max_attempts`, `max_deliveries`, `total_units` (one for each byte), the
   policy's `payload_at_most` and the reviewer's `max_requests`.

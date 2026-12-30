@@ -1,5 +1,24 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-30 · Two readers went through the code that no machine has compiled yet
+
+The build machines have been out of room all day, and about 3,500 lines of Rust were waiting. Two separate readers went through
+all of it as a compiler and a test run would. What they found was checked against the source and corrected:
+
+- **The build would have failed three times**: one constant that nothing used any more, and two test tables whose type is too
+  complex for Clippy.
+- **Three tests expected something wrong.** One said that a command which was changed after its approval is never carried out. That
+  holds for a change in one place. Whoever has the service's account and changes every copy alike is not noticed. The test and
+  [the guide](docs/COMMAND_RUNNER.md) say that now. The other two expected a wrong count and one finding too few.
+- **The perimeter check did not look at a key that only a program's own settings file names.** It does now, for the judges, the
+  observer and the runner. It also failed for a runner that is told the folder in which commands work, although they may change it.
+- **A runner that refuses to go on** after an earlier one was lost now still ends what that one left running.
+- **The inventory of the foundations** took a package from a stranger's repository for one of ours, and an approved name and
+  version for approved whatever the content. The list of files that read or change the disk missed `use std::fs::{self as …}`,
+  which no file uses.
+
+**None of this has been compiled yet.** Reading does not replace the run.
+
 ## 2026-12-30 · A package that was changed after its download no longer passes
 
 `FA-054` asks the admission compiler to verify the sources themselves, and [the dependency constitution](docs/DEPENDENCY_CONSTITUTION.md)

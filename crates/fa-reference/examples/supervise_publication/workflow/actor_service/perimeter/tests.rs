@@ -788,6 +788,70 @@ fn commands_may_change_where_they_work_and_nothing_beside_it() {
         place.mode(name, normal);
     }
     ask().verdict().unwrap();
+
+    // The runner's program is told where they work, by an argument and in a file.
+    let work = place.at("runner/work");
+    let told = place.at("runner/box.json");
+    place.write(
+        "runner/box.json",
+        &format!(r#"{{"folder":"{work}"}}"#),
+        0o644,
+    );
+    let runner = fs::read_to_string(place.root.join("runner.json")).unwrap();
+    let words = format!(r#""--bind","{work}","--settings={told}""#);
+    place.write("runner.json", &runner.replace("\"-s\"", &words), 0o644);
+    ask().verdict().unwrap();
+    place.mode("runner/box.json", 0o664);
+    assert_eq!(loose(&ask()), [(COMMANDS, "change", State::Open)]);
+}
+
+/// A program gets its settings by an argument. A key behind them is as secret as one
+/// that the service's own configuration names.
+#[test]
+fn a_key_that_only_a_programs_own_settings_name_is_looked_at_too() {
+    let place = Deployment::new();
+    place.write("key", "k", 0o600);
+    let settings = format!(r#"{{"key_file":"{}"}}"#, place.at("key"));
+    let ask = || place.ask(&["--groups", "none"]).unwrap();
+    let rules = place.at("judges/rules.txt");
+    let look = place.at("observer/look.sh");
+    let told = format!("\"--settings={}\"", place.at("runner/box.json"));
+    for (profile, mode, old, new, file) in [
+        (
+            "service/config.json",
+            0o600,
+            rules.as_str(),
+            "model.json",
+            "judges/model.json",
+        ),
+        (
+            "observer.json",
+            0o644,
+            look.as_str(),
+            "look.json",
+            "observer/look.json",
+        ),
+        (
+            "runner.json",
+            0o644,
+            "\"-s\"",
+            told.as_str(),
+            "runner/box.json",
+        ),
+    ] {
+        let original = fs::read_to_string(place.root.join(profile)).unwrap();
+        let changed = original.replace(old, new);
+        assert_ne!(changed, original, "{profile}");
+        place.write(profile, &changed, mode);
+        place.write(file, &settings, 0o644);
+        ask().verdict().unwrap();
+        place.mode("key", 0o604);
+        assert_eq!(loose(&ask()), [(SECRETS, "read", State::Open)], "{profile}");
+        // Nobody names it any more, so it is none of the gate's keys.
+        place.write(profile, &original, mode);
+        ask().verdict().unwrap();
+        place.mode("key", 0o600);
+    }
 }
 
 /// A judge's settings name its key and its log, and the start command names profiles
@@ -1045,7 +1109,14 @@ fn a_file_that_a_judge_will_read_may_be_new_but_not_the_actors() {
     place.ask(&["--groups", "none"]).unwrap().verdict().unwrap();
     place.mode("judges", 0o757);
     let report = place.ask(&["--groups", "none"]).unwrap();
-    assert_eq!(loose(&report), [(JUDGES, "change", State::Open)]);
+    // The configuration names the missing file by its whole path as well.
+    assert_eq!(
+        loose(&report),
+        [
+            (JUDGES, "change", State::Open),
+            (SETTINGS, "change", State::Open)
+        ]
+    );
 }
 
 #[test]

@@ -53,7 +53,8 @@ struct Package<'a> {
 fn package<'a>(
     row: &'a Object,
     path: &str,
-    approved: &BTreeSet<(&str, &str)>,
+    foundations: &BTreeSet<String>,
+    approved: &BTreeSet<(&str, &str, &str)>,
 ) -> Result<(&'a str, Package<'a>), String> {
     exact_keys(
         row,
@@ -90,12 +91,17 @@ fn package<'a>(
         }
         format!("{name} {version}")
     } else {
-        let revision = source
+        let (place, revision) = source
             .strip_prefix("git+https://github.com/")
             .and_then(|rest| rest.rsplit_once('#'))
-            .map(|(_, revision)| revision)
-            .filter(|revision| lower_hex(revision, 40))
+            .filter(|(_, revision)| lower_hex(revision, 40))
             .ok_or_else(|| format!("{path}.source names no place and exact revision"))?;
+        // Otherwise a stranger's repository would not count as outside.
+        let place = place.split('?').next().unwrap_or(place);
+        let place = place.strip_suffix(".git").unwrap_or(place);
+        if !foundations.contains(place) {
+            return Err(format!("{path}.source: `{place}` is no foundation"));
+        }
         if *checksum != Json::Null {
             return Err(format!("{path}.checksum: a revision has none"));
         }
@@ -128,14 +134,15 @@ fn package<'a>(
                 !executor && (native || name == "libc" || name.ends_with("-sys")),
                 flag("build_script")?,
                 flag("proc_macro")?,
-                outside && !approved.contains(&(name, version)),
+                outside
+                    && !approved.contains(&(name, version, checksum.as_str().unwrap_or_default())),
             ],
         },
     ))
 }
 
-/// The packages that the policy approves already, by name and version.
-fn approved(policy: &Object) -> Result<BTreeSet<(&str, &str)>, String> {
+/// The packages that the policy approves already: name, version and checksum.
+fn approved(policy: &Object) -> Result<BTreeSet<(&str, &str, &str)>, String> {
     let admission = object(field(policy, "admission", "$")?, "$.admission")?;
     let path = "$.admission.external_rows";
     array(field(admission, "external_rows", "$.admission")?, path)?
@@ -145,6 +152,7 @@ fn approved(policy: &Object) -> Result<BTreeSet<(&str, &str)>, String> {
             Ok((
                 nonblank(field(row, "name", path)?, path)?,
                 nonblank(field(row, "version", path)?, path)?,
+                nonblank(field(row, "checksum", path)?, path)?,
             ))
         })
         .collect()
@@ -204,7 +212,7 @@ pub fn check(policy: &Json, inventory: &Json) -> Result<String, String> {
         .enumerate()
     {
         let path = format!("$.packages[{index}]");
-        let (id, package) = package(object(row, &path)?, &path, &approved)?;
+        let (id, package) = package(object(row, &path)?, &path, &foundations, &approved)?;
         if packages.insert(id, package).is_some() {
             return Err(format!("{path} lists `{id}` a second time"));
         }

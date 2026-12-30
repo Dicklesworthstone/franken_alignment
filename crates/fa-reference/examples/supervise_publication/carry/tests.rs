@@ -608,12 +608,11 @@ fn what_a_finished_command_left_running_serves_the_next_one_and_ends_with_the_ru
         suspended: true,
         ..view(1, LEAVE)
     };
-    let case = |commands: u64, last: Result<View, &'static str>| {
+    let case = |commands: u64, lifetime: Duration, last: Result<View, &'static str>| {
         let place = Place::new();
         let mut profile = place.profile(commands);
         profile.cleanup = Some(shell_in(&place.0.join("work"), &["-c", CLEAN]));
-        // A suspended run waits for the end of the runner's time.
-        profile.lifetime = Duration::from_secs(3);
+        profile.lifetime = lifetime;
         let mut steps = place.script(vec![("work", view(0, "initial")), ("work", view(1, LEAVE))]);
         let mut last = Some(last);
         let returned = place.0.join("returns/1.json");
@@ -630,14 +629,17 @@ fn what_a_finished_command_left_running_serves_the_next_one_and_ends_with_the_ru
     };
     let cleaned = |last: &str, result| ("cleaned\n".to_owned(), last.to_owned(), result);
     assert_eq!(
-        case(2, Ok(view(2, next))),
+        case(2, LONG, Ok(view(2, next))),
         ("served\ncleaned\n".into(), "finished".into(), Ok(()))
     );
-    assert_eq!(case(3, Ok(halted(true))), cleaned("stopped", Ok(())));
-    assert_eq!(case(3, Ok(halted(false))), cleaned("finished", Ok(())));
-    assert_eq!(case(3, Ok(view(1, LEAVE))), cleaned("finished", Ok(())));
+    assert_eq!(case(3, LONG, Ok(halted(true))), cleaned("stopped", Ok(())));
+    // Only the end of the runner's time ends these two.
+    let short = Duration::from_secs(3);
+    for last in [halted(false), view(1, LEAVE)] {
+        assert_eq!(case(3, short, Ok(last)), cleaned("finished", Ok(())));
+    }
     assert_eq!(
-        case(3, Err("the record cannot be read")),
+        case(3, LONG, Err("the record cannot be read")),
         cleaned(
             "command 1: exited 0",
             Err("the record cannot be read".into())
@@ -665,6 +667,32 @@ fn the_next_runner_ends_what_a_lost_one_left_running_when_the_run_was_stopped() 
         ("stopped", Ok(()))
     );
     assert_eq!(place.effects(), "cleaned\n");
+}
+
+#[test]
+fn a_runner_that_refuses_to_go_on_still_ends_what_a_lost_one_left_running() {
+    for changed in [true, false] {
+        let place = Place::new();
+        let steps = vec![("work", view(0, "initial")), ("work", view(1, LEAVE))];
+        let (_, result) = place.watch(&place.profile(1), place.script(steps));
+        assert_eq!(result, Ok(()));
+        let mut profile = place.profile(1);
+        profile.cleanup = Some(shell_in(&place.0.join("work"), &["-c", CLEAN]));
+        if changed {
+            fs::write(place.0.join("returns/1.json"), "{}").unwrap();
+        }
+        let seen = place.script(vec![("work", view(1, LEAVE))]);
+        let (lines, result) = place.watch(&profile, seen);
+        if changed {
+            assert!(result.unwrap_err().contains("was changed"));
+            assert!(lines.is_empty(), "{lines:?}");
+        } else {
+            assert_eq!(result, Ok(()));
+            assert_eq!(lines, ["ready", "finished"]);
+        }
+        assert_eq!(place.effects(), "cleaned\n");
+        assert!(!place.0.join("work/left").exists());
+    }
 }
 
 #[test]
@@ -806,7 +834,10 @@ fn a_changed_history_or_result_is_never_taken_for_the_original() {
 }
 
 /// The judges and the person approved one command. Then somebody writes another one
-/// of the same length into the record and leaves everything else in it as it was.
+/// of the same length into one place of the record: into the request, or into what
+/// one judge was shown. Whoever changes all of them alike is not noticed here. That
+/// takes the account of the service, which the perimeter check keeps from the AI and
+/// from every approved command.
 #[test]
 fn a_command_that_was_changed_after_its_approval_is_not_carried_out() {
     use crate::tests::{Directory, configured, evidence, expected, proposal, reviewer};
@@ -832,7 +863,7 @@ fn a_command_that_was_changed_after_its_approval_is_not_carried_out() {
         .enumerate()
         .filter_map(|(at, bytes)| (bytes == APPROVED).then_some(at))
         .collect();
-    assert!(!places.is_empty());
+    assert!(places.len() > 1);
     // The runner came before the command was published, and then reads the real record.
     let carry_out = || {
         let place = Place::new();
@@ -850,15 +881,15 @@ fn a_command_that_was_changed_after_its_approval_is_not_carried_out() {
         (lines, result, place.effects())
     };
 
-    let mut changed = original.clone();
     for &at in &places {
+        let mut changed = original.clone();
         changed[at..at + OTHER.len()].copy_from_slice(OTHER);
+        fs::write(&journal, &changed).unwrap();
+        let (lines, result, effects) = carry_out();
+        assert_eq!(lines, ["ready"]);
+        assert!(result.unwrap_err().contains("the record cannot be read"));
+        assert_eq!(effects, "");
     }
-    fs::write(&journal, &changed).unwrap();
-    let (lines, result, effects) = carry_out();
-    assert_eq!(lines, ["ready"]);
-    assert!(result.unwrap_err().contains("the record cannot be read"));
-    assert_eq!(effects, "");
     // Nor does any single changed byte of the command get through.
     for at in places.iter().flat_map(|&at| at..at + APPROVED.len()) {
         let mut changed = original.clone();

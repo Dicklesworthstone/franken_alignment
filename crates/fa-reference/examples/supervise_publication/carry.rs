@@ -622,35 +622,44 @@ impl<'a> Runner<'a> {
             left: false,
             _lock: lock,
         };
+        let caught_up = runner.catch_up(say);
+        runner.or_leave_nothing(caught_up)?;
+        Ok(runner)
+    }
+
+    /// Take over what earlier runners of this state did.
+    fn catch_up(&mut self, say: &mut impl FnMut(&str) -> Result<(), String>) -> Result<(), String> {
+        let state = &self.profile.state;
         loop {
-            let next = runner.done + 1;
+            let next = self.done + 1;
             let command = state.join(format!("{next}.command"));
+            let started = present(&command)?;
+            // Nothing shows whether the earlier runner still cleaned up.
+            self.left |= started;
             if present(&state.join(format!("{next}.result")))? {
-                runner.give_back_result(next)?;
-                runner.done = next;
-                // Nothing shows whether the earlier runner still cleaned up.
-                runner.left |= present(&command)?;
-            } else if present(&command)? {
+                self.give_back_result(next)?;
+                self.done = next;
+            } else if started {
                 let payload = read_regular(&command, MAX_PAYLOAD_BYTES)?;
-                runner.clean_up(next)?;
+                self.clean_up(next)?;
                 // It may have outlived the runner that started it.
-                runner.command_input(next)?;
-                runner.conclude(next, Some(&payload), &Outcome::unknown(), say)?;
+                self.command_input(next)?;
+                self.conclude(next, Some(&payload), &Outcome::unknown(), say)?;
             } else {
                 break;
             }
         }
         loop {
-            let path = state.join(format!("{}.rewind", runner.followed.len() + 1));
+            let path = state.join(format!("{}.rewind", self.followed.len() + 1));
             if !present(&path)? {
                 break;
             }
-            runner.follow(read_rewind(&path)?)?;
+            self.follow(read_rewind(&path)?)?;
         }
-        if (runner.done != 0 || !runner.followed.is_empty()) && !runner.bound {
+        if (self.done != 0 || !self.followed.is_empty()) && !self.bound {
             return Err("this runner state has results but does not name its record".into());
         }
-        Ok(runner)
+        Ok(())
     }
 
     /// The actor's copy of a stored file. An earlier runner may have stopped
@@ -924,7 +933,12 @@ impl<'a> Runner<'a> {
         say: &mut impl FnMut(&str) -> Result<(), String>,
     ) -> Result<(), String> {
         let result = self.watch_record(&mut changed, say);
-        // Nobody would end it later. The first failure is the one to report.
+        self.or_leave_nothing(result)
+    }
+
+    /// After an error nobody would end what still runs. The first failure is the
+    /// one to report.
+    fn or_leave_nothing(&mut self, result: Result<(), String>) -> Result<(), String> {
         if result.is_err()
             && let Err(failure) = self.leave_nothing()
         {

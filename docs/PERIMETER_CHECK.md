@@ -49,8 +49,12 @@ the actor may write to can be replaced, so it is open. A folder given with `--pr
 counts with everything below it.
 
 Settings name files: a judge's profile names its key and its log, and a topology names its
-inventory. The check follows these names from one file to the next. A file that looks like
-settings and can't be understood is listed in the report.
+inventory. The check follows these names from one file to the next. It begins with the
+configuration, the start command and every file that an argument of a judge, of the observer
+or of one of the runner's programs names. A file that looks like settings and can't be
+understood is listed in the report. Only JSON is read this way. If a program keeps its
+settings in another form, name its key with `--protect`, and see to it yourself that the
+AI's account can't read it.
 
 ## The same questions for approved commands
 

@@ -12,7 +12,6 @@ use fa_reference::action::consequence::delivery::persistent::requests::actor::Fi
 use fa_reference::action::consequence::delivery::stream::ReleaseFrame;
 use fa_reference::tower::ReadArguments;
 
-const FIRST: u64 = 101;
 const SECOND: u64 = 102;
 
 /// What the held request asks for.

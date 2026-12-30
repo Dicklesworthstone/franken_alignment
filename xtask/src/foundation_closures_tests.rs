@@ -58,17 +58,19 @@ fn the_real_inventory_covers_every_foundation_and_nothing_in_it_is_admitted() {
     assert_eq!(FILE, "registry/foundation_closures.json");
 }
 
+type Change = fn(&mut Json);
+
 #[test]
 fn a_gap_a_wrong_name_or_a_hidden_fact_is_refused() {
     let policy = read("registry/dependency_policy.json");
     let inventory = read(FILE);
-    let same = |changes: fn(&mut Json)| {
+    let same = |changes: Change| {
         let mut changed = inventory.clone();
         changes(&mut changed);
         assert_ne!(changed, inventory, "nothing was changed");
         check(&policy, &changed).expect_err("one change is one too many")
     };
-    let cases: [(&str, fn(&mut Json), &str); 15] = [
+    let cases: [(&str, Change, &str); 17] = [
         (
             "nobody owns it",
             |root| {
@@ -161,7 +163,7 @@ fn a_gap_a_wrong_name_or_a_hidden_fact_is_refused() {
         (
             "an outside package that passes for one of the repositories",
             |root| {
-                let from = "git+https://github.com/Dicklesworthstone/slab";
+                let from = "git+https://github.com/Dicklesworthstone/asupersync";
                 let row = object(row(root, "packages", "name", "slab"));
                 row.insert(
                     "source".to_owned(),
@@ -170,6 +172,27 @@ fn a_gap_a_wrong_name_or_a_hidden_fact_is_refused() {
                 row.insert("checksum".to_owned(), Json::Null);
             },
             "at aaaaaaaaa`, found `slab",
+        ),
+        (
+            "a repository that is no foundation",
+            |root| {
+                let from = "git+https://github.com/somebody-else/slab";
+                let row = object(row(root, "packages", "name", "slab"));
+                row.insert(
+                    "source".to_owned(),
+                    word(&format!("{from}#{}", "a".repeat(40))),
+                );
+                row.insert("checksum".to_owned(), Json::Null);
+            },
+            "`somebody-else/slab` is no foundation",
+        ),
+        (
+            "an approved name and version with another content",
+            |root| {
+                let row = object(row(root, "packages", "name", "cfg-if"));
+                row.insert("checksum".to_owned(), word(&"0".repeat(64)));
+            },
+            "outside_without_approval must be",
         ),
         (
             "the package of the same name from somewhere else",

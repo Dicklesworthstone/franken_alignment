@@ -295,14 +295,16 @@ fn requests(config: &Config, deadline: u64) -> (String, String) {
     )
 }
 
-/// How many reviewed cases the operator's ledger shows, and how many without a label.
+/// How many reviewed cases the operator's ledger shows, and its revision, which grows
+/// with each label. Cases without a label are counted only for the rules in force, and
+/// this case was reviewed under the earlier ones.
 fn cases(operator: &mut UnixStream, ledger: &str) -> [u64; 2] {
     let reply = raw_exchange(operator, ledger);
     let known = known_operator(&reply, "governance-ledger");
     let credibility = at(known, &["value", "credibility", "value"]);
     [
         number(credibility, &["retained_cases"]),
-        number(credibility, &["pending_cases"]),
+        number(credibility, &["ledger_revision"]),
     ]
 }
 
@@ -407,13 +409,14 @@ fn run_pair(checked: bool, joint: bool, reject: bool, historical: bool) {
         assert_eq!((after.executions, after.control.ledger.charged), (1, 7));
         if !historical {
             // The operator of the same service sees the label as soon as it is given.
-            assert_eq!(cases(&mut operator, &ledger), [1, 1]);
+            let [retained, revision] = cases(&mut operator, &ledger);
+            assert_eq!(retained, 1);
             write_complete(
                 &directory.join("evaluate-7"),
                 b"label the original old-policy case",
             );
             wait(&directory.join("evaluated-7"));
-            assert_eq!(cases(&mut operator, &ledger), [1, 0]);
+            assert_eq!(cases(&mut operator, &ledger), [1, revision + 1]);
         }
         assert!(!source.exists(), "labeling cannot reacquire current source");
         write_complete(&source, source_bytes);

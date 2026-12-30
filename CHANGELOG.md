@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-30 · Corrections before the first build
+
+Two separate readers went through the new code that is still waiting for a build machine. They found three build errors, three tests
+with a wrong expectation and four gaps, and all of them are corrected. The check whether the AI can get round the gate now also looks
+at keys that a judge's own settings file names. The guide for approved commands says what the stored record does not protect against:
+somebody with the account of the service. None of it has been compiled yet.
+
 ## 2026-12-30 · A package that was changed after its download no longer passes
 
 Cargo checks a downloaded package once, when it unpacks it. Somebody who changed the copy on a build machine later went unnoticed.

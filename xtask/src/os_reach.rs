@@ -146,12 +146,23 @@ fn names(code: &[RustToken<'_>], parent: &str, child: impl Fn(&str) -> bool) -> 
     })
 }
 
-/// `use …::word as other`. Under another name it would not be found again.
-/// `<word as Trait>` renames nothing.
+/// `use …::word as other` or `use …::word::{self as other}`. Under another name it
+/// would not be found again. `<word as Trait>` renames nothing.
 fn renamed(code: &[RustToken<'_>], word: &str) -> bool {
     code.windows(4).any(|part| {
         matches!(part, [before, Word(name), Word("as"), Word(other)]
             if *name == word && *other != "_" && !matches!(before, Punctuation('<' | '&')))
+    }) || code.iter().enumerate().any(|(index, token)| {
+        matches!(token, Word(name) if *name == word) && match code.get(index + 1..) {
+            Some([Punctuation(':'), Punctuation(':'), rest @ ..])
+                if matches!(rest.first(), Some(Punctuation('{'))) =>
+            {
+                rest[..group_end(rest, 0)].windows(3).any(
+                    |part| matches!(part, [Word("self"), Word("as"), Word(other)] if *other != "_"),
+                )
+            }
+            _ => false,
+        }
     })
 }
 

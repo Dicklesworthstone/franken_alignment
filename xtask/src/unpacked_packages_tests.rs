@@ -103,6 +103,8 @@ fn copy(from: &Path, to: &Path) {
     }
 }
 
+type Change = fn(&Store);
+
 #[test]
 fn a_package_that_was_changed_after_cargo_unpacked_it_is_refused() {
     let root = crate::workspace_root().expect("actual invocation workspace");
@@ -111,7 +113,7 @@ fn a_package_that_was_changed_after_cargo_unpacked_it_is_refused() {
         .into_iter()
         .find(|((name, _), _)| name == "cfg-if")
         .expect("the smallest approved package");
-    let cases: [(&str, fn(&Store), &str); 7] = [
+    let cases: [(&str, Change, &str); 7] = [
         (
             "byte",
             |store| {

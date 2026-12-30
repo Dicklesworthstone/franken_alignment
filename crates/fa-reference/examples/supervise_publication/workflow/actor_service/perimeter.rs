@@ -353,7 +353,10 @@ impl<E: Entries> Survey<'_, E> {
         for argument in arguments {
             // An option or a piece of text looks like a file of the program's
             // folder that is not there. Whoever may make one may change the folder.
-            if !argument.starts_with(directory) || self.is_there(argument)? {
+            // The folder itself may be named too, and `program` asks about it.
+            if !argument.starts_with(directory)
+                || (argument != directory && self.is_there(argument)?)
+            {
                 self.change_or_make(route, argument)?;
             }
         }
@@ -452,6 +455,14 @@ impl<E: Entries> Survey<'_, E> {
             self.program(EVIDENCE, executable, directory, arguments)?;
         }
         for (path, secret) in &parts.named {
+            // The runner's program is told where commands work, and they may change that.
+            let works_there = parts
+                .runner
+                .as_ref()
+                .is_some_and(|places| places.programs[0].1 == *path);
+            if works_there && self.who == Who::Command {
+                continue;
+            }
             let subject = path.display().to_string();
             let asked = |question: &str| {
                 self.findings.iter().any(|finding| {
@@ -497,22 +508,28 @@ fn names(settings: &Json, name: &str, found: &mut Vec<(PathBuf, bool)>) {
     }
 }
 
-/// The files that one file names. Weights and scripts are no settings and name
-/// none here. `None` if it looks like settings and cannot be understood.
-fn names_in(path: &Path) -> Result<Option<Vec<(PathBuf, bool)>>, String> {
-    let none = Some(Vec::new());
-    match std::fs::metadata(path) {
-        Ok(entry) if entry.is_file() => {}
-        Ok(_) => return Ok(none),
+/// Whether a word that need not be a path names a file.
+fn is_file(word: &Path) -> Result<bool, String> {
+    match std::fs::metadata(word) {
+        Ok(entry) => Ok(entry.is_file()),
         Err(error)
             if matches!(
                 error.kind(),
                 ErrorKind::NotFound | ErrorKind::NotADirectory | ErrorKind::InvalidFilename
             ) =>
         {
-            return Ok(none);
+            Ok(false)
         }
-        Err(error) => return Err(unseen(path, &error)),
+        Err(error) => Err(unseen(word, &error)),
+    }
+}
+
+/// The files that one file names. Weights and scripts are no settings and name
+/// none here. `None` if it looks like settings and cannot be understood.
+fn names_in(path: &Path) -> Result<Option<Vec<(PathBuf, bool)>>, String> {
+    let none = Some(Vec::new());
+    if !is_file(path)? {
+        return Ok(none);
     }
     let mut bytes = Vec::new();
     File::open(path)
@@ -1039,6 +1056,27 @@ impl<'a> Parts<'a> {
             let names = names_in(file)?;
             first.extend(names.ok_or_else(|| format!("cannot understand {}", file.display()))?);
         }
+        let runner = request.runner.profile().map(carry::places).transpose()?;
+        let observer = request
+            .observer
+            .profile()
+            .map(|profile| observe::program(profile).map(|program| program.paths()))
+            .transpose()?;
+        // A program reads settings of its own, and they may name a key.
+        let others_programs = runner
+            .iter()
+            .flat_map(|places| &places.programs)
+            .chain(&observer)
+            .flat_map(|(_, _, arguments)| arguments.iter().cloned());
+        let judges = config.programs.values();
+        for path in judges
+            .flat_map(|program| program.argument_paths())
+            .chain(others_programs)
+        {
+            if is_file(&path)? {
+                first.push((path, false));
+            }
+        }
         settings.extend(others);
         // The evidence comes from the world and is not a setting.
         let known: BTreeSet<PathBuf> = settings
@@ -1048,12 +1086,8 @@ impl<'a> Parts<'a> {
             .collect();
         Ok(Self {
             named: follow(first, &known, on_trust)?,
-            runner: request.runner.profile().map(carry::places).transpose()?,
-            observer: request
-                .observer
-                .profile()
-                .map(|profile| observe::program(profile).map(|program| program.paths()))
-                .transpose()?,
+            runner,
+            observer,
             reviewer: reviewer.reviewer_policy()?.uid(),
             reviewer_sockets: reviewer.socket_folder().to_owned(),
             protected: request

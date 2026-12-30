@@ -86,6 +86,15 @@ fn every_way_to_write_it_is_found_and_similar_words_are_not() {
         ("use std::fs::{self, rename};", vec![ChangesFiles]),
         // Under another name, or with a choice made elsewhere, it may be both.
         ("use std::fs as files;", vec![ChangesFiles, ReadsFiles]),
+        (
+            "use std::fs::{self as files};",
+            vec![ChangesFiles, ReadsFiles],
+        ),
+        (
+            "use std::{io, fs::{DirEntry, self as files}};",
+            vec![ChangesFiles, ReadsFiles],
+        ),
+        ("use std::{fs::{self}, io::{self as streams}};", vec![]),
         ("use std::fs::*;", vec![ChangesFiles, ReadsFiles]),
         ("use std::fs::File as F;", vec![ChangesFiles, ReadsFiles]),
         ("use std::os::unix::fs::symlink;", vec![ChangesFiles]),
