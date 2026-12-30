@@ -202,9 +202,10 @@ model token or up to 256 tokenizer steps at a time, and before each step the ser
 the evidence again. Steps in which the judges only go on computing are not recorded. A
 finished answer is handed over one step later, after another reading of the evidence that
 is recorded. Each step still counts against `polls` in `native_review`, and the service
-does nothing else while a step computes. `polls` is at most 65,536, and that is also the
-largest number of steps in one round, however much time there is. Give a judge that reads long material its own
-program, for example with [`ask`](COMMAND_RUNNER.md).
+does nothing else while a step computes. `polls` is at most 65,536, and all rounds of one
+request share it: a further round goes on with what the earlier ones left, however much
+time there is. Give a judge that reads long material its own program, for example with
+[`ask`](COMMAND_RUNNER.md).
 
 A learned actor with a checked publication feed follows the same rule. The feed file keeps
 only its newest notices, so every look reads it, or one could be missed. Such a look stays

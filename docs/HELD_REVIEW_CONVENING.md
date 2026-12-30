@@ -92,6 +92,12 @@ The receipt reports one of four historical admission dispositions:
 | `Failed` | The one attempted handoff failed. Committed observations, a possible native Begin and retained child cleanup remain real; there is no automatic retry or refund. |
 | `Abandoned` | A taken one-use ticket was dropped without completing its launch. Its operation and round ID stay spent. |
 
+Two failures leave a running service as it was, with the request still held: the program
+that writes the evidence fell silent just before the reading, or the history changed after
+the operator's order, for example through an evaluator's label. The service says so on its
+screen, and the operator can order again with a new round number while operations are left.
+Any other failure at this point still ends the run.
+
 An exact retry can observe the same operation progressing from Pending to its
 terminal disposition. It never enqueues a second operation or starts a round.
 These records disappear with their original live grant. They are not a second

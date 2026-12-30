@@ -428,9 +428,17 @@ What is listed depends on the word you choose:
 
 | Setting | What a judge sees | What it misses |
 |---|---|---|
-| `"flagged"` | The newest 16 flagged requests | A job whose parts were all released: nothing was ever flagged |
+| `"flagged"` | Up to 16 flagged requests | A job whose parts were all released: nothing was ever flagged |
 | `"all"` | The same, and the newest others while there is room, 16 together | A part that was released more than 16 requests ago |
 | `"whole"` | Every request, in the order of the run | The middle of long ones: together the texts have at most 32 KiB. If they do not fit, the longest are cut to one common length, the beginning and the end of each |
+
+If more than 16 are flagged, the important ones come first: those this judge did not allow, then
+those that the person or the policy refused after they were admitted, then the others that were
+not released, and last those that nobody ever looked at. Of each kind the newest count.
+Otherwise a model could ask 16 times for more than its budget allows and so push a real refusal
+out of the list. A store created before 30 December 2026 keeps the older rule: only the newest 16.
+Even so, 16 later refusals by this judge or the person can push out an older one. The number in
+`flagged` then says that the list is not complete, and `"whole"` leaves nothing out.
 
 More is not simply better. In [a study of attacks spread over several pull
 requests](https://arxiv.org/abs/2607.02514) a monitor that saw every earlier change missed more of them than one that
