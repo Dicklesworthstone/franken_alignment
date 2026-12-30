@@ -2,7 +2,11 @@
 
 ## 2026-12-30 · The person can answer every question of a run, and wait for it
 
-**Written, not yet tested.** A question that the gate asked a second time could not be answered. The gate numbers its questions,
+**Its own tests have not run yet. The complete loop has:** `tools/ask_model/try_whole_loop.py`, with scripted models, the real
+gate and the program built from `b574da3e` (SHA-256 `956fdeca…`). One `--wait` terminal answered both questions of the run and
+ended with it.
+
+A question that the gate asked a second time could not be answered. The gate numbers its questions,
 and the second one about request 7 gets the next free number, 8. The person's program refused every question whose number was
 not that of the request. After that, request 8 could not be approved either, because its number was taken. The tests did not
 notice, because they answer without this program (`franken_alignment-control-proof-4i1u.37`,
