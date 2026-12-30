@@ -3184,7 +3184,7 @@
     "registry/invariants.json": "5bb1a7f227e6bb5ba58236e998dbd841720c43cde6cab23a2881859e6da3ed56",
     "registry/roadmap.json": "68ff24f69d307a1153d4717a7c05c460c2fce3f17562235ffcfadb373966fc4f",
     "registry/sources.json": "c577fdfd39e1b5976e9f1e02db26e88598935d2f1154b40ecfbde45520e35a7a",
-    "registry/vocabulary.json": "b45b27b4c4038701d43f0e7e8033089462786e2c68fb1fb47a2589bed016da74",
+    "registry/vocabulary.json": "a39b5c892266a852a28443ea602240acb3867ce032a4c6156eb60389a57a7676",
     "rust-toolchain.toml": "6ce9e65c5acda74d4b794761093fc1a413b28a1b2c11ab7a899a7da689df2d52",
     "xtask/Cargo.toml": "62956af2580d67f5531748088b24abf3f6b1bef4e5178636431b3ae6daeec969",
     "xtask/src/admission.rs": "c92741f475a7b8a12eb352bde0e8363c33451bba03d2623c199d4b0b31aeb4d5",

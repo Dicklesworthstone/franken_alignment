@@ -268,7 +268,7 @@
       "idempotency": "n/a",
       "cost_class": "cheap, one look at the owner and permission bits of each file the gate depends on",
       "response": "PerimeterReport with closed, open or unknown per file, and the perimeter inventory filled from it",
-      "note": "supervise_publication asks whether the actor's own account could change the record, evidence, judges, settings or programs, read the policy, or act as the service or the reviewer. A group nobody named leaves the answer unknown, which fails like open. Closed means closed by owners and bits at that moment; the actor's network, containers, access lists and further accounts are not seen."
+      "note": "supervise_publication asks whether the actor's own account could change the record, evidence, judges, settings or programs, read the policy, or act as the service, the reviewer, the operator, the governor or the evaluator. The report names every part whose profile it was not given. A group nobody named leaves the answer unknown, which fails like open. Closed means closed by owners and bits at that moment; the actor's network, containers, access lists and further accounts are not seen."
     },
     {
       "verb": "resolve",
