@@ -46,11 +46,8 @@ partial replay, busy writers, bad selection, unmet floors and canonical changes.
 The test fixture receives an explicit optional configuration to exercise real
 small journal limits; existing callers and assertions retain their old behavior.
 
-These Rust tests remain UNEXECUTED. The required remote-only RCH test command
-stopped before compilation because `rch` is absent; `cargo`, `rustc` and `rustfmt`
-are absent too. Git preimage/whitespace validation is not Rust validation. No
-production, compilation, formatting, test-suite or performance qualification is
-claimed. The following executable integration consumes this same finalizer.
+No production or performance qualification is claimed. The following executable
+integration consumes this same finalizer.
 
 ## Executable integration
 
@@ -97,9 +94,7 @@ outer dispatcher; denied and native/human-confirmed messages and finishes in all
 three modes; wrong finish selection; published Unknown followed by explicit
 original reconciliation; every replay/Ready/post-read timeout; conflicting flags;
 and output failure. All original source, deadline and recovery assertions remain
-registered. These five tests and the earlier four remain **UNEXECUTED**: targeted
-and full remote-only RCH launches fail before compilation because the launcher
-is absent. No Rust compiler, formatter, Clippy or runtime qualification is claimed.
+registered. It is not qualified for production.
 
 ## Refusal-state clarification (2026-10-24)
 

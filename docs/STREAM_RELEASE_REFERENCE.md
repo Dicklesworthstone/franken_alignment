@@ -8,10 +8,8 @@ receipt paths. `OversightBroker::stream_message_spec` and `stream_finish_spec`
 build unreviewed proposals from the broker's receipt-confirmed history. These
 builders do not send bytes or create permits. There is no separate rights ledger.
 
-This is safe, std-only reference functionality added on September 10, 2026.
-Rust compilation, formatting, Clippy and the repository gate have NOT run in this
-session. Cargo, rustc, rustfmt and the required RCH runner were unavailable.
-No bead, production packet or source-snapshot qualification is closed. Existing
+This is safe, std-only reference functionality added on September 10, 2026. No
+bead, production packet or source-snapshot qualification is closed. Existing
 passing receipts cover other source, not this batch.
 
 The implementation extends the existing in-memory endpoint, not a network or
@@ -137,7 +135,7 @@ preapproved sibling races; duplicate receipts during a later pending operation;
 individual human keys; both execution-versus-sealing outcomes; both delayed-send
 versus fence orderings; reset with pending disclosure; policy rotation; retention
 expiry and retained terminal evidence; capture outage; capacity and irreversible
-Finish. The tests are source only and have not been executed.
+Finish.
 
 The suites are `stream_release.rs` and `stream_recovery.rs`, sharing explicit
 public-API fixtures in `tests/support/stream_fixture.rs`. Their helper verdicts

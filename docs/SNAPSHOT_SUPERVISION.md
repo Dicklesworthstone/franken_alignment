@@ -76,12 +76,9 @@ independent native policy source. Historical feed incompleteness and charged
 executed outcomes are checked separately from successful publication.
 
 These are enforcement fixtures with synthetic helper verdicts, not evidence of
-model accuracy or real-world capture completeness. They have not run in this
-editing environment: RCH and the Rust toolchain are unavailable. The required
-exact-revision verification is
-`RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check`.
-No compilation, formatting, Clippy, runtime-test pass, production qualification,
-source-authentication or FA-061/062 closure is claimed by this increment.
+model accuracy or real-world capture completeness. No compilation, formatting,
+Clippy, runtime-test pass, production qualification, source-authentication or
+FA-061/062 closure is claimed by this increment.
 
 ## Whole-input-only snapshot supervision
 
@@ -112,5 +109,4 @@ opaque-only original retention, missing opaque input before helper launch,
 end-to-end publication plus source-free resume and exact retry, a six-case late
 retention-loss matrix (quiet/bytes/model/layout/omission/missing), and a zero-budget
 negative paired with the same-input permitting case. Together the two runnable
-increments add fourteen tests. All remain UNEXECUTED pending the exact-revision
-RCH verifier; no runtime pass or qualification follows from source checks.
+increments add fourteen tests.

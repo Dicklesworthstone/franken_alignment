@@ -38,14 +38,13 @@ signed evaluator intake, arbitrary-seed import, a new executor, a new storage
 format or command-line activation. The caller must retain anchors independently;
 replacing both source and anchor with old copies defeats rollback protection.
 
-Seven new regressions exercise first-image and recovery-fence failures across
-all five original Store barriers, actual post-restart assessment with fresh roles,
+Seven new regressions exercise first-image and recovery-fence failures across all
+five original Store barriers, actual post-restart assessment with fresh roles,
 old-ticket rejection, no-clock refusal and corrected retry, every independent
 contract/floor mismatch, a valid equal-counter fork, read-only pending state,
 truncated/missing source and genuine successors. One compile-fail boundary makes
 the data-only snapshot incompatible with an effect permit. Existing tests remain
-unchanged. RCH is absent: target tests and the unchanged xtask gate each exit 127
-before Cargo. Compilation, runtime tests, rustfmt and Clippy remain unexecuted.
+unchanged.
 
 ## Cooperative completion
 

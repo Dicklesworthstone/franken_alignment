@@ -45,9 +45,7 @@ all five intent barriers, and a clock unwind followed by passive-only resume.
 Existing tests and assertions are unchanged. The implementation shares the old
 planner and the exact original execution loop; legacy APIs retain their selection.
 
-These tests are authored, not executed. The editing environment lacks RCH and
-Rust tools; exact-revision remote tests and the unchanged xtask gate remain
-required. No production qualification or full FA-014 closure is claimed. Trusted
+No production qualification or full FA-014 closure is claimed. Trusted
 filesystem isolation, clock provenance, independent custody and actual roster
 completeness remain external assumptions. Storage and single-event replay remain
 synchronous, not hard-real-time or a simultaneous fleet-stop guarantee.

@@ -40,11 +40,10 @@ oracles and all five Store barriers. They cover reserved/sent/executed/expired
 liabilities, exact terminal reserve, clock-free full-capacity retries, incomplete
 and corrupt replay, active-drain refusal, failed/panicking clocks, both phased
 write ambiguities and retained numerical/token/cache/sampler state. Existing
-tests and assertions are unchanged. These tests are authored, not executed.
+tests and assertions are unchanged.
 
 Required targeted and full xtask execution must use RCH against the exact
-integrated revision. The editing environment has no rch/cargo/rustc/rustfmt;
-source/hash/diff checks are not compilation, test or production qualification.
-FA-014 remains open. Clock authenticity, storage isolation and independent
-anti-rollback custody remain assumptions; synchronous callbacks and storage
-are not hard-real-time cancellation boundaries.
+integrated revision. FA-014 remains open. Clock authenticity, storage
+isolation and independent anti-rollback custody remain assumptions;
+synchronous callbacks and storage are not hard-real-time cancellation
+boundaries.

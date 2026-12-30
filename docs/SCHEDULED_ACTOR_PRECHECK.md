@@ -364,8 +364,5 @@ removed-profile case checks that a loaded later profile cannot become either
 acknowledged recovery output.
 
 The governed creation and guarded recovery compositions have source review and
-Rust 2024 syntax parsing only. Required RCH compilation and runtime execution
-remain pending; no configured remote compilation worker was available. The
-authored cases and syntax checks
-are not a passing-test or deployment claim. Revision-specific evidence belongs
-in `IMPLEMENTATION_STATUS.md`.
+Rust 2024 syntax parsing only. No configured remote compilation worker was
+available. Revision-specific evidence belongs in `IMPLEMENTATION_STATUS.md`.

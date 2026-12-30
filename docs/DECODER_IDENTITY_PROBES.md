@@ -10,4 +10,4 @@ Seven public regression functions cover two analytically registered anchors acro
 
 This is actual CPU reference-decoder inference for plan section 7.10 / FA-118, not production model authentication. Manifest commitments and correspondence between the supplied immutable DecoderModel and a deployed serving model remain independently supplied host assumptions. There are no signatures, random audit scheduler, external inference backend, new dependencies or new comparison rules. Tiny deterministic fixtures establish neither trained-model discrimination nor substitution false-accept/reject rates.
 
-Verification remains pending: `RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test decoder_identity_probe` was attempted in the editing environment and exited 127 because rch is absent, before compilation. Rust compilation, rustfmt, Clippy, tests and doctests are unexecuted. Original assertions, Beads states, qualified test counts and production gates remain unchanged.
+Tests: `tests/decoder_identity_probe.rs`. Original assertions, Beads states, qualified test counts and production gates remain unchanged.

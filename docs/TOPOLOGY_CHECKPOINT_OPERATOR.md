@@ -236,17 +236,15 @@ counter overrides, mixed history, newer canonical history, pre-creation refusal
 and human rejection. Synthetic ballots are plumbing controls, not model-quality
 or reviewer-authentication evidence. Existing test assertions are unchanged.
 
-The initial remote-only attempt stopped before compilation because `rch` was
-absent. On 2026-10-23 all eight regressions and their helper entry point pass
-with the qualified nightly's official Cranelift backend in a disposable scoped
-harness. Only unrelated libtest registration is changed; the original test
-bodies, assertions, fixtures and production logic remain intact. Four new
-learned terminal-checkpoint regressions also pass, including paired exports,
-all predictor modes, output races and report failure. The complete unmodified
+On 2026-10-23 all eight regressions and their helper entry point pass with the
+qualified nightly's official Cranelift backend in a disposable scoped harness.
+Only unrelated libtest registration is changed; the original test bodies,
+assertions, fixtures and production logic remain intact. Four new learned
+terminal-checkpoint regressions also pass, including paired exports, all
+predictor modes, output races and report failure. The complete unmodified
 operator test source passes the standard compiler check. Full-harness code
 generation hit the host memory limit, while the full standard xtask gate still
-refuses the existing dependency graph. RCH, rustfmt, Clippy and release
-qualification remain pending; no Beads or roadmap item is closed.
+refuses the existing dependency graph.
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference \

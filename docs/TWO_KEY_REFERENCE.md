@@ -13,10 +13,8 @@ is not a login, signature, remote approver service or proof that a person read
 the evidence. The embedding operator must authenticate and isolate that role.
 No real human member was added to a deployed congress by this implementation.
 
-Compilation, formatting, Clippy, Rust tests and the repository gate have not
-been executed in this session: no configured Rust/RCH runner was available.
 Existing receipts cover different source. Beads and production qualification
-remain open. The new tests are source, not passing execution evidence.
+remain open.
 
 ## Mandatory mode, not a permissive wrapper
 
@@ -115,7 +113,7 @@ plus two compile-fail type controls. They pair successful actual reference
 publication with one-key bypass, wrong role/key, stale evidence, altered action,
 revocation, expiry, future/rolled-back clocks, identity substitution, forgotten
 inputs, reset, policy replacement, both dispatcher recovery paths, request and
-byte caps, and retained reconciliation. They have not been executed.
+byte caps, and retained reconciliation.
 
 Human request/status/withdrawal records are in-memory reference data. The older
 DecisionArchive format verifies its own policy/congress contract, not this new

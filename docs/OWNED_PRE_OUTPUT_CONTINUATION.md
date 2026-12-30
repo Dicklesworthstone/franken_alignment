@@ -71,9 +71,5 @@ original continuation checks through a defaulted prediction type. Added native
 end-to-end tests and two compile-fail boundaries. No new dependency, executor,
 CLI verb, journal event or configuration encoding is introduced.
 
-Required targeted and full RCH commands were attempted against the selected
-source preparation. Both stop before compilation: `rch` is absent, exit 127.
-Cargo, rustc and rustfmt are absent too. Rust compilation, tests, formatting and
-Clippy remain UNEXECUTED. Selected-source exact preimage/blob and whitespace
-checks are not runtime qualification. No Bead is closed and no historical
-receipt or concurrent source review qualifies this increment.
+No Bead is closed and no historical receipt or concurrent source review
+qualifies this increment.

@@ -36,8 +36,7 @@ recovery Fence. This constructor adds no implicit governed recovery selection.
 Six regression functions cover all six original source/publication profiles,
 invalid startup, all five storage failure barriers, actual fixture inference
 and two separately reviewed publications across promotion, Unknown liability,
-and foreign or fenced roles. Source review and Rust syntax/format checks are
-complete. Required RCH compilation and runtime qualification remain pending.
+and foreign or fenced roles.
 
 ## Govern a new resident native sequence
 
@@ -85,15 +84,11 @@ constrains later credibility promotion; it does not supply empirical
 qualification or a publication approval. The exact witness and campaign
 requirements remain installed alongside it.
 
-An independently retained output archive alone does not select recovery.
-Governed native recovery requires the complete explicit selection below and
-can independently select one recovery credibility activation. Creation still
-refuses activation because its initial control history cannot admit the
-required historical evidence. Topology selection and single-release commands
-remain unsupported. See the complete
-[resident native publication contract](RESIDENT_NATIVE_PUBLICATION.md#independent-policy-governance-during-native-creation).
-The source and authored regressions are independently reviewed; required RCH
-compilation and execution remain pending.
+An independently retained output archive alone does not select recovery. Governed native recovery requires the complete
+explicit selection below and can independently select one recovery credibility activation. Creation still refuses activation
+because its initial control history cannot admit the required historical evidence. Topology selection and single-release
+commands remain unsupported. See the complete [resident native publication
+contract](RESIDENT_NATIVE_PUBLICATION.md#independent-policy-governance-during-native-creation).
 
 ## Recover a governed resident native sequence
 
@@ -146,21 +141,16 @@ checked publication, including original change feeds and snapshot fallback, work
 with marginal or joint accounting. Delayed old-policy labels remain on their
 original cases after promotion; they supply no publication or campaign key.
 
-Recovery selects both `--evaluation-recovery` and `--recovery-requirements`,
-independent input/new-output anchors, and either the confirmed-Message or exact
-interrupted-generation mode. The independently selected policy, campaign and
-accounting inventory must all match before the single original Fence. Counter
-floors combine by maximum, so neither document weakens the other. Disjoint
-credentials, full path custody, original finite allowances and Stop remain
-mandatory. See the complete
-[native service command and recovery contract](RESIDENT_NATIVE_PUBLICATION.md#keep-evaluation-active-through-native-policy-promotion).
-After the original native service shuts down, its cases can receive delayed labels
-through [historical native evaluation](LIVE_ANDON_EVALUATION.md#evaluate-governed-native-history-after-shutdown).
-That command selects both independent recovery documents and drops the recovered
-governor role before serving the evaluator and Stop. It cannot promote policy or
-publish, and old-policy labels retain their original case identity.
-The single-release live grammar and separate held-out publication qualification
-are unchanged. Authored transport regressions remain pending required RCH execution.
+Recovery selects both `--evaluation-recovery` and `--recovery-requirements`, independent input/new-output anchors, and either the
+confirmed-Message or exact interrupted-generation mode. The independently selected policy, campaign and accounting inventory must all
+match before the single original Fence. Counter floors combine by maximum, so neither document weakens the other. Disjoint
+credentials, full path custody, original finite allowances and Stop remain mandatory. See the complete [native service command and
+recovery contract](RESIDENT_NATIVE_PUBLICATION.md#keep-evaluation-active-through-native-policy-promotion). After the original native
+service shuts down, its cases can receive delayed labels through [historical native
+evaluation](LIVE_ANDON_EVALUATION.md#evaluate-governed-native-history-after-shutdown). That command selects both independent recovery
+documents and drops the recovered governor role before serving the evaluator and Stop. It cannot promote policy or publish, and
+old-policy labels retain their original case identity. The single-release live grammar and separate held-out publication qualification
+are unchanged.
 
 ## Start with separate role custody
 
@@ -221,9 +211,7 @@ rewrite occurs. Later actor admission still reacquires current source evidence
 and requires fresh helper and human review. Authored regressions cover actual
 separate governor approval, operator promotion and two original effects,
 including checked publication with topology, plus stale disclosure, changed
-source, human rejection, future epoch and custody failures. Required RCH build
-and runtime execution remain pending; source review and syntax checks are not
-execution evidence.
+source, human rejection, future epoch and custody failures.
 
 ### Govern ordinary mediated publication
 
@@ -458,12 +446,10 @@ Tower reads share its finite grant. Governor Request/Approve journal changes or
 promotion retire the active disclosure without reissuing it, while later effects
 still require their own source, helper, human and publication checks.
 
-The authored plain and mediated recovered cases include a separate governor
-process, exhausted shared native/Tower reads, real promotion and fresh checked
-or plain publication. Their compilation and execution remain pending; source
-review and pinned Rust syntax parsing do not establish a runtime result. The
-complete schema, null-row behavior and remaining unsupported selections are in
-[scheduled actor prechecks](SCHEDULED_ACTOR_PRECHECK.md#continue-an-independently-guarded-owner).
+The authored plain and mediated recovered cases include a separate governor process, exhausted
+shared native/Tower reads, real promotion and fresh checked or plain publication. The complete
+schema, null-row behavior and remaining unsupported selections are in [scheduled actor
+prechecks](SCHEDULED_ACTOR_PRECHECK.md#continue-an-independently-guarded-owner).
 
 The original Stop control continues through preparation and first intake. New
 publication still requires current source evidence, helper review, fresh human
@@ -836,14 +822,10 @@ human rejection, stale capsule refusal before further numerical work, and
 actual policy promotion invalidating qualification. Admission cases check the
 full original policy/campaign/joint pins, same-cursor refusal preserving the
 journal and anchor, matching guarded recovery, and canonical capsule custody.
-These sources have independent review and Rust syntax checks; required RCH
-compilation and runtime qualification remain pending. Full contract:
-[learned joint credibility](LEARNED_JOINT_CREDIBILITY.md).
+Full contract: [learned joint credibility](LEARNED_JOINT_CREDIBILITY.md).
 
 The recovery adapter and public-owner regression sources have independent
-source review and syntax checks. Rust compilation, authenticated service
-execution and full qualification remain pending; the required RCH runner is
-unavailable in the implementation workspace.
+source review and syntax checks. An authenticated service has not run.
 
 ## Discover the current cut through the independent governor endpoint
 
@@ -1066,15 +1048,11 @@ separate-process governor scenario with a same-generation/wrong-policy refusal,
 cached retry, unchanged campaign and replay allowances, exact Request/Approve
 payment, and fresh human rejection after promotion. Native preflight cases cover
 unchanged journal/numerical/forecast state for success and for absent-domain,
-wrong-policy, pending, exhausted and lost-coverage refusals. Required RCH
-compilation and runtime execution remain pending; syntax and source review do
-not establish an executed lifecycle.
+wrong-policy, pending, exhausted and lost-coverage refusals.
 
 The ordinary Andon/evaluator composition added on 2026-11-27 has authored
-positive and causal regression scenarios and independent source review.
-Formatting, compilation and execution remain pending because the required RCH
-launcher is absent and the execution workspace became unavailable. No existing
-receipt or gate is promoted to cover this changed source.
+positive and causal regression scenarios and independent source review. No
+existing receipt or gate is promoted to cover this changed source.
 
 The authored regression suite uses an actual separate governor process, native retained
 proposal/review cases, real authenticated sockets, an existing operator
@@ -1092,11 +1070,8 @@ promotion targets execute separately from the example harness.
 
 Current revision-specific compilation and execution results are recorded in
 `IMPLEMENTATION_STATUS.md`. The complete production executable and test-harness
-metadata are separate checks from linking and executing that large harness. In
-the current implementation workspace, the required RCH runner is
-unavailable; real listener/client/end-to-end execution of these new compositions
-remains unverified. Source review and syntax checks supply no protocol execution
-evidence.
+metadata are separate checks from linking and executing that large harness.
+Source review and syntax checks supply no protocol execution evidence.
 
 Mediated learned regression sources additionally exercise original creation and
 exact anchored recovery, independent Request/Approve/Promote peers, fresh

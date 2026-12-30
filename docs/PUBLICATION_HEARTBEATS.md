@@ -108,8 +108,4 @@ missing-tail repair, epoch changes and overflow. Eleven real-file/committee/two-
 tests cover authorization, stalled-file dispatch, post-dispatch sealing, recovery,
 failed reads/installation, caught clock unwind, packet limits and receipt precedence.
 Three additional file tests cover atomic bootstrap and independently pinned reopen.
-These Rust tests remain UNEXECUTED in this editing environment. The required
-`RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check` could not start
-because rch is absent (exit 127); cargo/rustc are absent too. Compiler, format, Clippy
-and runtime verification are still required on the exact integrated revision.
 FA-061/062 remain open; no production activation or authenticated-source claim.

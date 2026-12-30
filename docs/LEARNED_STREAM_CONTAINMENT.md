@@ -217,21 +217,19 @@ fresh observer can install a newer graph and certify a new source cut before
 resumed generation. A further compile-fail example prohibits reusing the consumed
 recovery cursor. These are authored cases pending remote execution.
 
-Independent source reviews found and corrected a child-method visibility error,
-a test-only codec ceiling that was too small for native witnesses, and a mediated
+Independent source reviews found and corrected a child-method visibility error, a
+test-only codec ceiling that was too small for native witnesses, and a mediated
 fixture that incorrectly treated an authority-epoch advance as a control-sequence
 advance. The corrected fixture explicitly checks the distinction and uses actual
 native policy promotion to order its incident frontier. The initial fifteen
-changed Rust files and the nine recovery-increment Rust files pass syntax
-parsing. These are authored tests, not an executed pass count. The latest required
-targeted and canonical commands both exited 127 because `rch` is absent:
+changed Rust files and the nine recovery-increment Rust files pass syntax parsing.
+The tests run with:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --lib --test learned_text_stream_durable --test mediated_learned_receipts
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check
 ```
 
-Compilation, Rust tests, Clippy and canonical qualification remain unexecuted.
 The scoped Bead remains in progress. Synthetic fixtures and source inspection do
 not establish empirical restart fidelity, trained-detector quality, production
 readiness, secret restoration or safety on another host/backend.

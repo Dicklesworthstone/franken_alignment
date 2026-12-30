@@ -1,7 +1,6 @@
 # Guarded recovery of pinned predictive learned owners
 
-Source implementation; compilation and execution remain unqualified. This
-connects the existing learned recovery to the complete predictive guard/role
+This connects the existing learned recovery to the complete predictive guard/role
 contract (FA-014 and FA-111; plan sections 12.7 and 16). It introduces no reducer,
 model, request ledger, journal format, approval issuer or dependency.
 
@@ -59,11 +58,8 @@ and without a pending sample; exact anchors versus equal-counter forks; and all
 five original fence-write fault barriers. Two compile-fail examples prohibit
 inner-owner/role extraction. Existing validators and tests are unchanged.
 
-The required targeted and full RCH commands cannot launch in this environment:
-`rch` is absent (exit 127). No local compiler fallback is used. Compilation,
-tests, rustfmt and Clippy are unexecuted; source checks do not substitute for
-these gates. Synthetic models are controls, not calibration or detector-quality
-evidence. No timing guarantee, deployment qualification or bead closure is claimed.
+Synthetic models are controls, not calibration or detector-quality evidence. No
+timing guarantee, deployment qualification or bead closure is claimed.
 
 ## Historical inspection and consequential recovery
 

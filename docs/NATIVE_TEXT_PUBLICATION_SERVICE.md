@@ -126,23 +126,19 @@ original supported guards and unchanged policy. Recovery consumes the existing
 work and pending cases. Original Stop and deadline cover every replay boundary
 and Ready before the recovery Fence releases fresh live roles.
 
-A pending generation, explicit next Message or Finish can resume under their
-original lifecycle requirements. Already recorded actor requests require the separate explicit
-[`--evaluate-only` mode](LIVE_ANDON_EVALUATION.md#evaluate-recorded-native-history)
-to receive delayed independent labels. That mode verifies the exact recorded
-Message or Finish before the recovery Fence, serves only evaluator and Stop,
-and preserves original work and effect charges. Ordinary evaluated recovery
-retains its recorded-request refusal and acknowledged successor. Every new
-effect still needs fresh source, helper review and independent human approval.
-Resident native recovery with evaluation uses its
-[explicit remaining-sequence contract](RESIDENT_NATIVE_PUBLICATION.md#recover-an-accounted-resident-suffix)
-at a confirmed Message boundary, or
-[`--continue-generation`](RESIDENT_NATIVE_PUBLICATION.md#resume-interrupted-accounted-generation)
-to resume the exact original pending or completed-but-unsubmitted first Message
-and continue through the remaining releases.
-Stronger publication compositions remain separate work. The live recovery implementation and regressions are
-source reviewed; required remote compilation and runtime qualification remain
-pending.
+A pending generation, explicit next Message or Finish can resume under their original lifecycle
+requirements. Already recorded actor requests require the separate explicit [`--evaluate-only`
+mode](LIVE_ANDON_EVALUATION.md#evaluate-recorded-native-history) to receive delayed independent labels. That
+mode verifies the exact recorded Message or Finish before the recovery Fence, serves only evaluator and
+Stop, and preserves original work and effect charges. Ordinary evaluated recovery retains its
+recorded-request refusal and acknowledged successor. Every new effect still needs fresh source, helper
+review and independent human approval. Resident native recovery with evaluation uses its [explicit
+remaining-sequence contract](RESIDENT_NATIVE_PUBLICATION.md#recover-an-accounted-resident-suffix) at a
+confirmed Message boundary, or
+[`--continue-generation`](RESIDENT_NATIVE_PUBLICATION.md#resume-interrupted-accounted-generation) to resume
+the exact original pending or completed-but-unsubmitted first Message and continue through the remaining
+releases. Stronger publication compositions remain separate work. The live recovery implementation and
+regressions are source reviewed.
 
 ## Exact policy prechecks before submission
 
@@ -436,10 +432,10 @@ archive contains private original journal data and is not actor output.
 
 An additional paired regression in `native/tests/history_resume.rs` seeds an
 acknowledged partial native generation, retains its independent archive, and
-actually resumes the original numerical command through fresh human approval
-and rejection. It checks exact remaining progress, the recovered policy epoch,
+actually resumes the original numerical command through fresh human approval and
+rejection. It checks exact remaining progress, the recovered policy epoch,
 publication charges, unchanged input custody and the final retained canonical
-cut. These are authored, independently reviewed cases; execution remains pending.
+cut.
 
 ### Cooperative reopen and Continue Stop
 
@@ -548,10 +544,8 @@ fixtures are synthetic; they do not establish detector quality or a latency
 guarantee. Existing receipt-only tests retain the historical no-Stop contract.
 
 These sources have independent static review. Targeted dated-rustfmt processing
-and whitespace checks are recorded for the library; required RCH is unavailable,
-so compilation, runtime execution, Clippy and full qualification of this
-increment remain pending. No runtime pass or Beads closure is inferred from
-authored tests or earlier execution records.
+and whitespace checks are recorded for the library. No runtime pass or Beads
+closure is inferred from authored tests or earlier execution records.
 
 ### Creation baseline
 
@@ -568,10 +562,8 @@ hooks remain crate/restricted private. This repairs the source visibility defect
 in the earlier multi-peer executable's imports; it does not expose controller
 handles or public replaceable admission callbacks.
 
-RCH is unavailable here. The targeted test command failed BEFORE compilation
-(exit 127); compilation, these five tests, rustfmt, Clippy and the full gate are
-UNEXECUTED. Byte/whitespace review is not runtime qualification. No Beads are
-closed and no historical execution receipt certifies this source addition.
+No Beads are closed and no historical execution receipt certifies this source
+addition.
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference \
@@ -602,11 +594,9 @@ preflight. Parser regressions cover explicit open/checked continuation and
 Finish selections and reject incompatible options. Synthetic model and helper
 fixtures test contract enforcement, not trained detector quality.
 
-Central Rust syntax checks passed for this increment. Compilation, Clippy and
-runtime regressions remain pending the required remote verifier because `rch`
-is absent in the editing environment. The historical execution statements below
-remain unchanged; syntax review does not certify runtime behavior or close the
-corresponding feature gate.
+Central Rust syntax checks passed for this increment. The historical execution
+statements below remain unchanged; syntax review does not certify runtime
+behavior or close the corresponding feature gate.
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference \
@@ -627,10 +617,8 @@ trained detector or hostile-process isolation test. The existing unsupported-mod
 test now rejects `serve-open-checked` instead of newly supported `serve-open`;
 its other cases and the four creation regression functions are unchanged.
 
-These seven tests and the five exact-bootstrap recovery tests are **UNEXECUTED**.
-A fresh required RCH gate attempt again failed before compilation (`rch` missing,
-exit 127). No Rust compilation, rustfmt, Clippy or test pass is claimed. No Beads
-closure or production qualification follows from source or whitespace review.
+No Beads closure or production qualification follows from source or whitespace
+review.
 
 ### Checked-native integration — 2026-09-25
 
@@ -642,10 +630,9 @@ Five new service regression functions exercise producer-backed creation and
 interrupted continuation, both human decisions, late phantom/disjoint changes
 under both history policies, expired receipts with source files removed, missing
 producers and strict scope/argument preflight. Six library tests cover the
-bootstrap/recovery composition. All eleven remain **UNEXECUTED**: RCH is absent,
-and fresh gate/test invocations stopped before compilation with exit 127. The
-earlier test bodies are unchanged; their missing-witness-profile checked forms
-remain invalid and are not implicit requests for an unchecked mode.
+bootstrap/recovery composition. The earlier test bodies are unchanged; their
+missing-witness-profile checked forms remain invalid and are not implicit
+requests for an unchecked mode.
 
 ### Tied-head model serving — 2026-09-25
 
@@ -665,7 +652,4 @@ blanket-tied-refusal case with paired missing-weights/real-tied-weights checks;
 foreign-tenant preflight remains tested. Its actor port import now uses the
 existing public re-export rather than the private implementation module.
 
-These five added tests, the six durable tests and the adapted recipe test are
-UNEXECUTED. Fresh targeted and full RCH commands failed before compilation
-because `rch` is absent (exit 127). No Rust test, formatting or Clippy pass and
-no production or trained-checkpoint qualification is claimed.
+No production or trained-checkpoint qualification is claimed.

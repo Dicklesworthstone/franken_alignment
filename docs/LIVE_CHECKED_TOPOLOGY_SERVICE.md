@@ -88,12 +88,8 @@ clock or source access; and rejection of checked topology recovery and malformed
 witness inputs. Synthetic helper ballots exercise enforcement plumbing, not
 model accuracy, host isolation or custodian authenticity.
 
-These tests are authored and source-reviewed, not executed. In the editing
-runtime the targeted example tests, full `xtask check`, rustfmt and Clippy were
-attempted through `RCH_REQUIRE_REMOTE=1 rch exec -- ...`. Each failed with exit
-127 because `rch` was missing, before compilation or test execution. No build,
-formatting, Clippy, runtime or release pass is claimed. Existing qualification
-records, acceptance gates and Beads statuses are unchanged.
+It is not qualified for production. Existing qualification records,
+acceptance gates and Beads statuses are unchanged.
 
 ## Scoped execution update (2026-10-24)
 

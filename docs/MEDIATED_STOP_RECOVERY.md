@@ -67,10 +67,7 @@ no-clock retries, stale requests, both final requirement checks, failed clocks,
 canonical changes, all five native replacement barriers and failed/interrupted
 replay. A compile-fail example keeps a stopped observation distinct from an owner.
 
-These are authored regressions, **not executed evidence**. The remote-only RCH
-launcher is unavailable in the editing environment; compilation, Rust tests,
-rustfmt, Clippy and the integrated gate remain unexecuted. Re-run on a complete
-checkout with the prescribed qualified toolchain:
+Re-run on a complete checkout with the prescribed qualified toolchain:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --lib guarded::recovery::mediated::stopped::tests

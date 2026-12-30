@@ -90,7 +90,6 @@ lifetime polls, partial cancellation, source and pending-token barriers, richer
 receiver refusal, unchanged archives and manual-phase leases. Existing native
 single-round tests and their model fixtures are unchanged.
 
-Compilation, Rust tests, rustfmt and Clippy remain UNEXECUTED: the required
-remote-only RCH launcher is absent in this preparation environment. Source and
-hash/whitespace checks do not qualify these authored controls. No Bead, runtime
-admission, detector, independence or production release is certified here.
+Source and hash/whitespace checks do not qualify these authored controls. No
+Bead, runtime admission, detector, independence or production release is
+certified here.

@@ -160,8 +160,6 @@ unchanged parser and exercises the loaded policy.
 These synthetic fixtures demonstrate that the implemented numerical path is
 reachable and depends on learned signal. They do not establish generalization,
 label correctness, model alignment, production latency or safe external effects.
-Execution results and the qualified build revision belong in the corresponding
-central verification record; authored tests alone are not a passed gate.
 
 ## Executed validation
 

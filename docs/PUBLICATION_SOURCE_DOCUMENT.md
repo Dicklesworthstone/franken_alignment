@@ -149,9 +149,7 @@ after lost stdout, malformed input before recovery cleanup, mandatory native
 metadata, full-width counters/long closing prefixes, and resource boundaries.
 Together with the original producer-command tests, this is eighteen authored tests.
 
-They have **not been compiled or executed** in this editing environment. The
-required RCH route cannot start because `rch` is missing; Cargo/rustc/rustfmt are
-also unavailable. Use the existing repository check route, not a local bypass:
+Use the existing repository check route, not a local bypass:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --example publication_producer

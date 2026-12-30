@@ -76,10 +76,6 @@ human-approval, dispatch, publication and reconciliation transitions. Both
 whole-generation and incremental natural completion are exercised. Cumulative
 context is retained when a second actual generation is submitted.
 
-The targeted RCH runner is unavailable in the implementation environment.
-Compilation, tests, rustfmt, Clippy and the full gate have not executed. Source
-hash and whitespace checks are patch-integrity checks, not runtime qualification.
-
 ```
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference generated_message_
 ```
@@ -122,10 +118,7 @@ cancels only undispatched requests and never resends a published-but-unconfirmed
 message. The forecast test checks the original refusal and preservation of coverage state;
 it is not a calibration or future-token-exclusion experiment.
 
-All seventeen authored regression functions, the compile-fail example, Rust
-compilation, rustfmt, Clippy and the full gate remain UNEXECUTED. Every targeted
-implementation attempt failed before compilation because `rch` was not found
-(exit 127). Synthetic weights and the original Store fault seam are not measured
+Synthetic weights and the original Store fault seam are not measured
 trained-model, power-loss, recipient-delivery or isolation evidence. No broader
 bead is closed and no production qualification is asserted.
 

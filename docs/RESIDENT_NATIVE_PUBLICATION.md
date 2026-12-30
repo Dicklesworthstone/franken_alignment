@@ -12,9 +12,8 @@ and a separate human approval. The supervisor never submits a reference on the
 actor's behalf. Generated text remains private until the original publication
 gate admits its cumulative frame.
 
-This is a bounded reference service under plan sections 8.7, 11.2, 16.4/16.9 and
-17.1 and 22.7, serving FA-017, FA-025, FA-026, FA-107 and FA-130. Compilation and runtime
-qualification of this increment remain pending the required RCH verifier.
+This is a bounded reference service under plan sections 8.7, 11.2, 16.4/16.9 and 17.1 and
+22.7, serving FA-017, FA-025, FA-026, FA-107 and FA-130.
 
 ## Select the complete sequence
 
@@ -456,9 +455,7 @@ remove the capsule after its first use and check the final retained cut,
 cumulative work, effect charges and fresh human sessions. Their negative case
 restores a valid older journal while the capsule and evidence source are
 missing: the stronger retained prefix must refuse first, with no replay Fence,
-reference output or staging cleanup. These are authored and independently
-reviewed sources; compilation, formatting, runtime tests, Clippy and required
-RCH qualification remain pending.
+reference output or staging cleanup.
 
 A further paired regression covers stale qualification evidence and a deadline
 immediately after a successful activation. Both refuse new generation and
@@ -513,11 +510,10 @@ approval remain mandatory. A final Finish can be requalified and published
 without additional inference. If a later approval fails, the previously
 confirmed prefix remains published and no later entry starts.
 
-Recovery and an accepted activation are durable transitions. A later refusal
-does not roll them back or promise byte-identical history. Authored regressions
-pair real Message/Message/Finish recovery with lost and historical evidence,
-stale disclosure epochs, human refusal, source loss and Stop/deadline boundaries.
-Compilation and runtime qualification remain pending the required RCH verifier.
+Recovery and an accepted activation are durable transitions. A later refusal does
+not roll them back or promise byte-identical history. Authored regressions pair
+real Message/Message/Finish recovery with lost and historical evidence, stale
+disclosure epochs, human refusal, source loss and Stop/deadline boundaries.
 
 ## Recover a governed native sequence
 
@@ -925,10 +921,8 @@ Authored composition regressions cover actual fixture Message/Message/Finish
 generation, a separate evaluator process, original-case observation and labels,
 Ledger accounting, finite candidates across handoffs, a final helper Hold with
 independent false-stop accounting, independent Stop and deadline exits, custody
-aliases and the terminal reply barrier. They establish
-test intent, not executed results or detector quality. Compilation, runtime
-tests, Clippy and the required gate remain unqualified because remote-only RCH
-is unavailable.
+aliases and the terminal reply barrier. They say nothing about a detector's
+quality.
 
 Four additional joint-service regression definitions cover actual generated
 Messages and Finish with original helper processes, independent human keys and
@@ -937,9 +931,7 @@ or numerical grant selection; and omitted or changed recovery-policy fields
 paired with an exact resumed Finish. The evaluator/operator listeners and paid
 query allowance remain original across handoffs. Their benign-only evidence
 correctly remains marginally unqualified; these fixtures do not claim successful
-weight promotion. All four changed Rust files passed scoped parsing/formatting
-with the available 2026-08-30 rustfmt. Compilation and runtime execution remain
-pending.
+weight promotion.
 
 ### Keep evaluation active through native policy promotion
 
@@ -998,9 +990,7 @@ Authored regressions cover plain/feed publication and marginal/joint accounting,
 separate governor and evaluator processes, policy replay while current source is
 absent, delayed old/new-policy labels, fresh human approval and rejection,
 pending/completed recovery without resampling, both independent floor documents,
-credential/path conflicts and authenticated Stop. Source review and these
-regression definitions are not compilation or runtime evidence; required RCH
-qualification remains pending.
+credential/path conflicts and authenticated Stop.
 
 ### Recover an accounted resident suffix
 
@@ -1252,9 +1242,7 @@ generation's retained spend, singleton continuation, fresh human rejection,
 changed commands, later identity collisions, source loss, independent history
 rollback, Stop during replay and nested witness/archive custody. Independent
 source review found and corrected the nested-input collision before integration.
-The required RCH launcher is absent and the execution workspace disconnected;
-this increment has not been formatted, compiled or executed. Existing execution
-receipts do not qualify these changes.
+Existing execution receipts do not qualify these changes.
 
 The resident command creates a new native stream, explicitly selects a new
 remaining suffix with `--after-message` or `--after-stream-reset`, or resumes an
@@ -1303,5 +1291,4 @@ RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check
 ```
 
 Source review, grammar parsing and targeted formatting are separate from that
-execution gate. No compilation, runtime or full qualification result is claimed
-while the required RCH runner is unavailable.
+execution gate.

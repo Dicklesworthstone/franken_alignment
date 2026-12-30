@@ -99,7 +99,5 @@ before preparation versus before first I/O. Their source does not establish mode
 calibration, network authentication, executable attestation, equal-counter fork
 authenticity or real-world exactly-once effects. No existing assertions change.
 
-The required remote-only targeted test and unchanged `xtask` gate are attempted,
-but `rch` is unavailable in the editing runtime. Compilation, rustfmt, Clippy and
-Rust test execution remain unverified. No dependency, server/client journal format,
-wire verb, Beads status or production qualification gate is changed.
+No dependency, server/client journal format, wire verb, Beads status or production
+qualification gate is changed.

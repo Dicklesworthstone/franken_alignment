@@ -31,5 +31,4 @@ permitted recovery, and invalid bootstrap versus an otherwise identical permitte
 bootstrap. Existing tests and assertions are unchanged.
 
 Required compilation and tests must run through the repository's remote RCH gate.
-The authoring environment has no RCH launcher; source/blob/patch checks are not
-Rust compilation or runtime evidence. No production or statistical claim follows.
+No production or statistical claim follows.

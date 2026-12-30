@@ -42,10 +42,8 @@ and cancellations, equal-text predecessor conflicts, paused recovery, subsequent
 inference, and ambiguous storage failure. Fixture weights and ballots do not
 qualify detectors, evaluator identity or hostile-process isolation.
 
-UNEXECUTED: the fresh required RCH gate stopped before compilation because `rch`
-is unavailable (exit 127). Rust compilation, tests, rustfmt and Clippy have not
-run. Source/whitespace/hash inspection and historical gate results do not validate
-new runtime behavior. No Beads item is closed, and no production qualification,
+Source/whitespace/hash inspection and historical gate results do not validate new
+runtime behavior. No Beads item is closed, and no production qualification,
 anti-rollback guarantee or remote-publication transaction is claimed.
 
 ## Native service integration
@@ -106,8 +104,4 @@ draw. Existing service tests and inference/source/socket implementations are
 unchanged. Neither joint bootstrap nor synthetic helper behavior claims empirical
 qualification.
 
-The targeted service test command and full gate were attempted again through
-`RCH_REQUIRE_REMOTE=1 rch exec`; both stopped before compilation because `rch` is
-absent (127). All seven library and six service regressions remain UNEXECUTED,
-as do compilation, rustfmt and Clippy. Source preparation is not a full checkout.
 No Beads closure, dependency, actor wire format or journal encoding change.

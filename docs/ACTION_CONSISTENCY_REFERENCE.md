@@ -13,10 +13,9 @@ consumer is `oversight::consistency`. No Cargo dependency, crypto primitive,
 runtime, inference host or storage backend was added. This is safe std-only
 reference code, not production admission or execution of a real actor model.
 
-Rust compilation, formatting, Clippy and the repository gate have NOT run.
-Cargo/rustc/RCH are unavailable in this session. No bead or production packet is
-closed, and historical source receipts do not qualify these files. A separate
-executed Python arithmetic check is scoped below; it is not Rust execution.
+No bead or production packet is closed, and historical source receipts do not
+qualify these files. A separate executed Python arithmetic check is scoped
+below; it is not Rust execution.
 
 ## A forecast fixed before its outcome
 
@@ -167,17 +166,16 @@ Bernoulli null tree and actual source/probe forecast selection. Fourteen public
 integration tests cover successful publication, denied/unavailable proposals,
 pre-action order, unresolved forecasts, stale/future capture metadata, actor
 advancement, reset, capacity, policy changes, human keys and receipt settlement.
-These 23 Rust test functions are unexecuted source.
 
-The executed operator-only Python limb port was checked against Fraction on
-64 random paths plus extreme 512-step and crossing/reversal cases: 5,123 exact
-step comparisons, zero mismatches. A separate enumeration of all 256 eight-step
+The executed operator-only Python limb port was checked against Fraction on 64
+random paths plus extreme 512-step and crossing/reversal cases: 5,123 exact step
+comparisons, zero mismatches. A separate enumeration of all 256 eight-step
 Bernoulli(1/4) histories gave crossing probability 3365/32768 under alpha=1/4.
 That finite calculation checks the specified algorithm/null example, not the
 calibration of a real forecast. The script and hash-bound result are retained as
 `artifacts/execution/2026-09-10-consistency-arithmetic.{py,json}` and explicitly
-state NOT Rust execution. No compiler, detector-quality or performance result
-follows from them.
+state NOT Rust execution. No detector-quality or performance result follows from
+them.
 
 This is scoped reference progress toward FA-111 and plan 12.7/13.2, grounded in
 FI-A12 (activation/output mismatch), FI-A05 and FI-A06. Real native capture,

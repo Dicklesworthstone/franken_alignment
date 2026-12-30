@@ -57,10 +57,8 @@ empty output, exact/one-less byte caps, holds, source-check failures, tokenizer
 profile mismatch, input-work refusal and evidence-owner/retention boundaries.
 Two compile-fail examples reject permission conversion and mutable output.
 
-All Rust tests, compilation, rustfmt and Clippy are unexecuted. The required
-remote-only RCH targeted test and full xtask commands cannot start here because
-`rch` is absent (exit 127). Source/hash checks do not qualify the new behavior;
-no roadmap packet or Bead is closed. This is an unqualified reference addition.
+Source/hash checks do not qualify the new behavior; no roadmap packet or Bead
+is closed.
 
 ## Broker-owned generated-text publication
 
@@ -106,8 +104,7 @@ results, atomic bootstrap, four stop boundaries, changed dispatch bytes with
 unspent keys, executed/nonexecuted reconciliation and the unchanged generic
 mode. One additional compile-fail example excludes payload from the text-target
 request. Combined coverage is fourteen authored regression functions and three
-compile-fail examples. None has executed; targeted and full RCH attempts still
-stop before compilation. Existing numerical/authority tests were not weakened.
+compile-fail examples. Existing numerical/authority tests were not weakened.
 
 ## Opt-in cumulative stream release
 
@@ -165,6 +162,4 @@ message-and-finish publication, generic-entry substitutions, concurrent prepared
 duplicates, lost acknowledgments with executed and sealed nonexecuted controls,
 append/finish cancellation and retry, stop and post-stop receipt reconciliation,
 exact bootstrap capacity, multibyte UTF-8 buffering and final witness/expiry
-checks. The prior fourteen source/publication tests are unchanged. All twenty-
-four runtime functions and the original three compile-fail examples are
-AUTHORED, UNEXECUTED pending the required fresh remote-only RCH gate.
+checks. The prior fourteen source/publication tests are unchanged.

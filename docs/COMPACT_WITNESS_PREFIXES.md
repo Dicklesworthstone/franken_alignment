@@ -69,9 +69,7 @@ Existing packet and source tests are preserved without assertion changes.
 
 An independent Python differential model executed 4,608 interval cases (1,793
 admitted, 2,815 missing-predecessor refusals) and matched individual ingestion.
-This is not execution of the Rust implementation. Authored Rust passed lexical
-and delimiter/whitespace/declaration screens; uploaded source hashes match local
-files. The required RCH xtask attempt exited 127 because rch is unavailable, and
-cargo/rustc are absent. Compilation, formatting, Clippy and all 13 new Rust tests
-remain UNEXECUTED. Exact-revision remote verification remains required; no Bead
-closure, production activation or authenticated-source qualification is claimed.
+Authored Rust passed lexical and delimiter/whitespace/declaration screens;
+uploaded source hashes match local files. Exact-revision remote verification
+remains required; no Bead closure, production activation or authenticated-source
+qualification is claimed.

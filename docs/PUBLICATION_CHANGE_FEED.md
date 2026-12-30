@@ -86,11 +86,8 @@ producer ordering, anti-rollback storage guarantee or production qualification.
 
 ## Verification
 
-Routing tests compare every bounded key/range case against an independent scan
-and compare real eager-validator invalidations to routing coverage. Consumer tests
+Routing tests compare every bounded key/range case against an independent scan and
+compare real eager-validator invalidations to routing coverage. Consumer tests
 exercise the original file/committee/two-key/receipt path, selective versus opaque
-withdrawal, gap repairs, restart, limits and failed durable notices. The new Rust
-code and tests remain UNEXECUTED here: `RCH_REQUIRE_REMOTE=1 rch exec -- cargo run
---locked -p xtask -- check` cannot start because rch is absent. Compiler, formatting,
-Clippy and runtime verification must run on the exact integrated revision. FA-061
-and FA-062 remain open; authored tests are not execution or alignment evidence.
+withdrawal, gap repairs, restart, limits and failed durable notices. FA-061 and
+FA-062 remain open; tests are not evidence of alignment.

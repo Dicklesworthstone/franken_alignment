@@ -33,4 +33,4 @@ These are logical bytes. Time, resident memory and allocator overhead are not me
 
 ## Verification and remaining boundary
 
-The nine unit tests and the doctest have passed on Linux since; the cost test above has not run yet. FA-060 stays open until the official check has passed in full at one revision. A production reuse or publication integration is not part of it, and caller-provided adapter-domain assertions remain assumptions; this module adds no authentication claim.
+The nine unit tests, the doctest and the cost test above pass in the official check at `48e318b0`. A production reuse or publication integration is not part of it, and caller-provided adapter-domain assertions remain assumptions; this module adds no authentication claim.

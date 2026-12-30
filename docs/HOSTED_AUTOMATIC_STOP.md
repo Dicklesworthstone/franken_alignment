@@ -1,11 +1,10 @@
 # Automatic containment of a nonquiet owned decoder
 
-Consumer: the trusted host using OversightBroker's owned monitored decoder.
-This connects the plan's configured cheap-tripwire consequence (§9.7–9.8) to the
+Consumer: the trusted host using OversightBroker's owned monitored decoder. This
+connects the plan's configured cheap-tripwire consequence (§9.7–9.8) to the
 existing stop-before-effect and endpoint-outcome protocol (§8). It adds no
 congress, replacement ledger, actor command, executor, dependency or background
-watcher. Source and regression tests are uncompiled/unexecuted; no production
-qualification or task closure is implied.
+watcher. No production qualification or task closure is implied.
 
 ## Explicit policy, original transition
 
@@ -73,8 +72,7 @@ Nine public regression functions exercise actual numerical inference with both
 publication key profiles; ordinary quiet publication; reserved-action cancellation;
 unknown and already-executed outcomes; unchanged healthy preflight; threshold and
 budget distinctions; arithmetic overflow; frozen configuration and the unchanged
-manual-reset control; healthy and failed replays; and intentional suspension.
-One compile-fail example distinguishes an incident from an endpoint receipt.
-Synthetic weights and helper verdicts are not trained-detector qualification.
-Rust compilation, rustfmt, tests and the required RCH gate have not run here.
-Existing tests, registry gates, manifests, licenses and beads are not altered.
+manual-reset control; healthy and failed replays; and intentional suspension. One
+compile-fail example distinguishes an incident from an endpoint receipt. Synthetic
+weights and helper verdicts are not trained-detector qualification. Existing tests,
+registry gates, manifests, licenses and beads are not altered.

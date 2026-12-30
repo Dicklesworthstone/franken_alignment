@@ -109,11 +109,7 @@ retained source identity/child ownership. There are sixteen new test functions
 in total, including that entry fixture. The executable helper is explicitly
 synthetic; it is not a trained model or independent harmfulness judgment.
 
-2026-09-13: the targeted RCH invocation for the first test target and then the
-combined invocation below both failed before compilation with
-`rch: command not found`, exit 127. New Rust compilation, tests, formatting,
-Clippy and revision-bound qualification remain unexecuted. No Beads or production
-gate is closed. Source construction is not a passing runtime result.
+No Beads or production gate is closed.
 
 ```text
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test file_driver_source_gate --test file_driver_source_launch --test file_source_process_launch

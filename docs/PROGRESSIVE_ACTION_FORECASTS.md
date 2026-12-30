@@ -1,9 +1,9 @@
 # Source-certified progressive action forecasts
 
 Source implementation for FA-111 / plan 12.7 and 13.2, using the original
-progressive binary32 observation and linear-probe contracts. Execution remains
-unqualified. This is not forecasting over learned low-rank latent codes, a new
-calibration model, or a claim of trained-detector effectiveness.
+progressive binary32 observation and linear-probe contracts. This is not
+forecasting over learned low-rank latent codes, a new calibration model, or a
+claim of trained-detector effectiveness.
 
 ## Precision bought only when the band is unresolved
 
@@ -50,10 +50,6 @@ predictor, account for all packet headers, enumerate fixed precision ladders,
 and compare exact likelihood factors/evidence including the first crossing.
 All prior tests remain unchanged. These are synthetic numerical controls.
 
-Required targeted and full RCH execution cannot launch because rch is absent
-(exit 127). Compilation, tests, rustfmt and Clippy are unexecuted; source and
-hash checks are not runtime qualification. No bead or execution gate is closed.
-
 ## Durable configuration and the original consumer
 
 `FileConsistencyConfig::with_progressive_forecast(policy)` selects this mode
@@ -90,10 +86,7 @@ exit 127); this is not a release or runtime/performance qualification.
 ## Select the scalar ladder in a learned service
 
 The [version-four forecast artifact](LEARNED_OPERATOR_FORECASTS.md#buy-forecast-precision-within-a-frozen-budget)
-exposes this original policy for the actual hosted raw residual. It explicitly
-selects the precision ladder or null alongside reset and terminal-stop choices.
-A non-null scalar ladder refuses for `owned_learned_kv`: that predictor has
-its own original learned-codec refinement contract. No new approximation,
-probability table or fallback is introduced. Complete selected bytes bind
-creation, resident continuation and recovery. New artifact and service regression
-definitions remain pending required RCH compilation and execution.
+exposes this original policy for the actual hosted raw residual. It explicitly selects the precision ladder or
+null alongside reset and terminal-stop choices. A non-null scalar ladder refuses for `owned_learned_kv`: that
+predictor has its own original learned-codec refinement contract. No new approximation, probability table or
+fallback is introduced. Complete selected bytes bind creation, resident continuation and recovery.

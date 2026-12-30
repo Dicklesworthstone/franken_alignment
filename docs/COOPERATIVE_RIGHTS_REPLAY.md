@@ -45,10 +45,8 @@ liabilities, fragmented/Interrupted readers, cancellation, hostile lengths,
 WouldBlock and reader unwinds. Two compile-fail examples prohibit prefix reads
 and cursor cloning. Existing wire/replay tests are preserved.
 
-The preparation environment has no RCH or Rust toolchain. Authored Rust and
-compile-fail tests, compilation, rustfmt and Clippy are unexecuted. The required
-remote-only gate must run on the integrated revision; source/hash checks are not
-runtime, crash, performance or production qualification. No bead is closed.
+The required remote-only gate must run on the integrated revision; source/hash
+checks are not runtime, crash, performance or production qualification.
 
 ## Locked file recovery and its existing synchronous consumer
 
@@ -79,5 +77,4 @@ Ready, premature finish, damaged files, context/anchor and lifetime limits, and
 an extent change after EOF. Three injected-barrier tests cover failure before
 file sync and at directory sync, premature sync prevention, and a sync unwind.
 They retain original bytes and require the lock to release on unsuccessful
-finalization. These ten additional Rust tests and the file compile-fail example
-are authored but unexecuted under the same RCH limitation stated above.
+finalization.

@@ -112,8 +112,7 @@ four verdicts and the separate human key; frozen mixed member choices across
 input epochs; and complete schema rejection before model reads or store
 creation. These new functions passed source and Rust syntax review only.
 
-Source/API review and Rust syntax checks are complete. The required RCH runner
-is unavailable, so compilation, runtime execution, formatting, Clippy and
-qualification remain pending. Synthetic model fixtures establish intended
-integration and refusal behavior; they do not calibrate a deployed helper's
-accuracy, independence or resistance to manipulation.
+Source/API review and Rust syntax checks are complete. Synthetic model
+fixtures establish intended integration and refusal behavior; they do not
+calibrate a deployed helper's accuracy, independence or resistance to
+manipulation.

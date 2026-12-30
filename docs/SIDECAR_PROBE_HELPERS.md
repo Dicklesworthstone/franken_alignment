@@ -113,12 +113,6 @@ process isolation.
 Existing receiver, numerical, wire, congress and authority algorithms are unchanged.
 
 The required targeted and full RCH commands were attempted again on September
-27, 2026. Both stopped before compilation with exit 127 because rch is absent.
-Cargo, rustc and rustfmt are absent too. Compilation, Rust tests, rustfmt and
-Clippy remain unexecuted. No Bead or qualification gate is closed. Source hash
-and whitespace checks are not runtime verification.
+27, 2026.
 
-The cooperative additions have source review only. Workspace execution became
-unavailable before their RCH commands could run; the historical checks above do
-not qualify these changes. Their compilation, tests, formatting and Clippy are
-UNEXECUTED.
+The cooperative additions have source review only.

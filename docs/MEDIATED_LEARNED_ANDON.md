@@ -297,9 +297,7 @@ selecting the new pair can reopen the same pending case. Output validation occur
 before clocks and recovery, and each output remains create-only. Retention is a
 separate fallible operation; a partial export is not an acknowledged pair.
 
-This supplies late-label custody rather than new publication authority. The
-regressions are authored and source reviewed; required RCH compilation and
-runtime qualification remain pending.
+This supplies late-label custody rather than new publication authority.
 
 For required prediction, historical recovery additionally binds the exact
 raw/owned predictor and retains its separate observer unused. It issues no

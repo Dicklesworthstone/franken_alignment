@@ -412,7 +412,4 @@ The operator remains synchronous and cooperatively scheduled, not a new executor
 or hard real-time service. Clock checks do not preempt filesystem, kernel or
 evaluation work already entered. Source authenticity, deployment mediation and
 full assurance-profile qualification remain separate. Central Rust syntax checks
-passed for the latest increment. Compilation, Clippy and runtime tests remain
-pending the required RCH verifier: its commands cannot start in the editing
-environment because `rch` is absent (exit 127). Syntax and source review do not
-claim a test-passing or production-qualified result.
+passed for the latest increment.

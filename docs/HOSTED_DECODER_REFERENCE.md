@@ -45,10 +45,9 @@ clones held by the trusted caller can still execute separately, but cannot satis
 this controller's exact source identity. Parameter and probe authentication and
 trained-detector utility remain outside the reference guarantee.
 
-The initial hosted integration has seven scenarios comparing numerical choices
-and full logits, both publication key modes without manual actor-state updates,
-holds after reservation, stale requests, sampling-budget refusal, stop-before-draw,
+The initial hosted integration has seven scenarios comparing numerical choices and
+full logits, both publication key modes without manual actor-state updates, holds
+after reservation, stale requests, sampling-budget refusal, stop-before-draw,
 source ownership and bypass refusal. One compile-fail example blocks mutable host
-access. Paired-reset scenarios are documented separately. Rust source/tests have
-not been compiled or executed in this editing environment; RCH qualification is
-pending. No historical execution receipt or bead status was promoted.
+access. Paired-reset scenarios are documented separately. No historical execution
+receipt or bead status was promoted.

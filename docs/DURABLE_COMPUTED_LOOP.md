@@ -65,9 +65,6 @@ storage fault barriers; charged unknown dispatch settlement without helpers;
 and parity with the original standalone congress. They reuse original numerical
 fixtures and real temporary journal files, not claimed trained-model evidence.
 
-Required targeted and full remote RCH commands cannot launch in this session:
-`rch` is absent, exit 127. Compilation, tests, rustfmt and Clippy are UNEXECUTED.
-Source hashes and unchanged-branch comparisons are not runtime qualification.
 No bead is closed or manually edited without its required `br` CLI. The original
 source/release gates and historical verification records are unchanged.
 
@@ -113,5 +110,4 @@ counts; missing/incomplete/wrong-scope/context-bearing/changed-version files;
 policy change at the final boundary; native-source loss before any file read;
 clock/policy unwinds before and after refinement; and recovered unknown-effect
 settlement without rereading. Together fourteen new regression functions are
-authored for the combined loop. Compilation, tests, rustfmt and Clippy remain
-UNEXECUTED: the required remote RCH command is unavailable. No gate is promoted.
+authored for the combined loop. No gate is promoted.

@@ -74,10 +74,8 @@ retry beside an occupied control path, wrong kernel identity without disclosure,
 wrong session binding, and lost receipt without duplicate application. Helper
 verdicts are explicitly synthetic and do not validate a detector.
 
-Verification remains pending: the editing environment lacks RCH and a Rust
-compiler. Run the example tests and full `xtask check` through the repository's
-required `RCH_REQUIRE_REMOTE=1 rch exec -- ...` path. Source checks are not runtime
-qualification, and this change closes no production Bead.
+Run the example tests and full `xtask check` through the repository's required
+`RCH_REQUIRE_REMOTE=1 rch exec -- ...` path.
 
 ## Operator command
 

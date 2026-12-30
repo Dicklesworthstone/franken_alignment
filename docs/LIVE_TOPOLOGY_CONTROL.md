@@ -85,11 +85,10 @@ discovery. Compile-fail examples preserve private owner/key and noncloneable
 grant boundaries. Client capability parsing accepts only the exact three native
 counters: `remaining_queries`, `remaining_operations` and `selections`.
 
-These are authored tests and source-reviewed semantics. Required compilation,
-runtime and compile-fail tests, Clippy and the qualified RCH gate remain pending.
-The available older rustfmt parser can establish syntax only. Source reads and
-the native checker remain bounded synchronous operations; this adds no hard
-latency guarantee, new executor or real-host containment qualification.
+These are authored tests and source-reviewed semantics. The available older
+rustfmt parser can establish syntax only. Source reads and the native checker
+remain bounded synchronous operations; this adds no hard latency guarantee, new
+executor or real-host containment qualification.
 
 ## Select the live learned service
 
@@ -236,10 +235,8 @@ recovery contract. Synthetic neutral forecasts test protocol and work custody;
 they establish no calibration or alignment result.
 
 This composition serves FI-A02, FI-A12 and FI-I03 within the existing FA-073,
-FA-111 and FA-138 contracts. Source/API/custody review completed. The execution
-workspace became unavailable before syntax, formatting, compilation, runtime
-tests or Clippy could run; required RCH qualification remains pending. No packet,
-bead or production gate is closed.
+FA-111 and FA-138 contracts. Source/API/custody review completed. No packet, bead
+or production gate is closed.
 
 ### Keep the original governor through topology succession
 
@@ -287,11 +284,10 @@ Seven regression definitions, plus one child-process peer harness, cover actual
 authenticated topology/governor deferral and resumption, fresh policy promotion,
 human rejection, Stop between the source stages, finite source/history custody,
 before-asset admission and pathname/inode aliases, incomplete recovery-custody
-refusal, and stale campaign refusal paired with successful fresh promotion.
-They retain the actual successor bytes even after declaration inputs are removed.
-This is source-reviewed composition of the existing FA-073, FA-130 and FA-138
-contracts, not a new policy or authority format. Syntax, formatting, compilation,
-runtime, Clippy and required RCH qualification remain pending; no gate closes.
+refusal, and stale campaign refusal paired with successful fresh promotion. They
+retain the actual successor bytes even after declaration inputs are removed. This
+is source-reviewed composition of the existing FA-073, FA-130 and FA-138
+contracts, not a new policy or authority format.
 
 ### Continue governed recovery through a new topology opportunity
 
@@ -331,10 +327,7 @@ for every subsequent Message and Finish. Historical campaign approval cannot
 authorize a promotion at the recovered or rebound cut.
 
 Recovered command and boundary regression definitions accompany this source
-change. They are not execution evidence. Independent source review is separate
-from compilation, formatting, Clippy and runtime qualification, which remain
-pending because the required RCH runner is absent and the execution workspace
-became unavailable. No production gate or bead closes.
+change. No production gate or bead closes.
 
 ### Initial live service validation
 
@@ -349,10 +342,6 @@ actor-role refusal before connection and the explicit-document-only protocol.
 
 All 19 service/client Rust files passed syntax parsing with the genuine cached
 older rustfmt, with unchanged source hashes and a clean scoped whitespace check.
-The canonical qualified gate availability attempt stopped before Cargo with
-`rch: command not found` (exit 127). These definitions are unexecuted: there is
-no type-check, runtime, Clippy or qualified-formatting pass, and no deployment
-gate or bead is closed.
 
 ## Select the live native resident service
 

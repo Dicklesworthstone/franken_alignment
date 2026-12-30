@@ -73,11 +73,8 @@ The targeted command was attempted on 2026-09-22:
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference shard_files_
 ```
 
-It failed before compilation (`rch: command not found`, exit 127). Compilation,
-Rust tests, rustfmt, Clippy and the full repository gate are **UNEXECUTED**. Source
-whitespace and exact upstream preimage blob hashes were checked; these are not
-execution evidence. No broader bead or production qualification is closed.
-
+Source whitespace and exact upstream preimage blob hashes were checked; these are
+not execution evidence. No broader bead or production qualification is closed.
 
 ## Cooperative peer and dedicated-process entry points
 
@@ -112,9 +109,7 @@ pre-expired lifetimes, preserved step limits, and rejection of a non-socket file
 descriptor before asset reads. The thread is test-only; production delegates to
 the existing dedicated worker without introducing a second executor. These are
 socket/worker-loop tests, not new subprocess-launch or descendant-isolation
-qualification. The second RCH attempt failed before compilation with the same
-missing-command error (127). All nineteen new Rust tests remain UNEXECUTED.
-
+qualification.
 
 ## Integration with intervening tied-embedding support
 
@@ -128,10 +123,8 @@ an indexed redundant head must still match normalized embedding bits.
 Two additional authored regressions cover omitted and redundant tied heads,
 original-loader receipt/prefill parity, independent-mode refusal before weight
 I/O, actual aggregate directory limits and conflicting redundant heads. These
-join the twelve saved file regressions; all fourteen remain UNEXECUTED.
-The rebase does not qualify the new sources or the preserved tied-head sources.
+join the twelve saved file regressions. The rebase does not qualify the new
+sources or the preserved tied-head sources.
 
 The published combined feature includes all nineteen saved regressions plus the
-two tied-head integration cases (twenty-one total); none has executed. The RCH
-retry for the rebased sources also refused before compilation because `rch` is
-unavailable (exit 127). Blob and whitespace checks are not runtime validation.
+two tied-head integration cases (twenty-one total); none has executed.

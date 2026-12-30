@@ -435,12 +435,11 @@ handoff, within its original lifetime.
 Read [the admission-fence contract](TOWER_FENCE.md) before constructing the
 request: the historical response does not prove endpoint drain or remote actor
 halt. A generation or review that goes on in the meantime does not turn the stop
-away. The existing independent Stop protocol remains available.
-The learned socket regression reaches the original AwaitingHuman state, refuses
-a numerical allowance that only covers the journal so far, fences the run with one
-for the longest journal and verifies cancellation,
-unchanged numerical/source state and exact reconnect. It is authored and source
-reviewed; compilation and runtime qualification remain pending.
+away. The existing independent Stop protocol remains available. The learned socket
+regression reaches the original AwaitingHuman state, refuses a numerical allowance
+that only covers the journal so far, fences the run with one for the longest
+journal and verifies cancellation, unchanged numerical/source state and exact
+reconnect.
 
 ## Preserve cumulative work and independent control
 

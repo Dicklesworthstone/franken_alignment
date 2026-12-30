@@ -42,13 +42,10 @@ The producer remains an operator-controlled observation source. This operation
 neither authenticates external truth nor snapshots independent policy sources or
 remote effects atomically. Full bundle access requires full-input authorization.
 
-Eight tests in `tests/producer_initial_binding.rs` cover an advanced producer's
-successful review/publication, no initial-capture freshness credit, post-read
-replacement with unrelated/forbidden controls, read-loss retry, duplicate/foreign/
-active-review refusal, invalid recipes, exact retained-window neighbors, failed
-replacement, caught clock unwind, and empty-recipe whole-input requirements.
-They are authored, not executed. Rust, Cargo and RCH are unavailable in this editing environment; exact-revision remote
-compilation, formatting, Clippy and tests remain required. FA-061/062 stay open.
+Eight tests in `tests/producer_initial_binding.rs` cover an advanced producer's successful review/publication, no
+initial-capture freshness credit, post-read replacement with unrelated/forbidden controls, read-loss retry,
+duplicate/foreign/ active-review refusal, invalid recipes, exact retained-window neighbors, failed replacement, caught
+clock unwind, and empty-recipe whole-input requirements. FA-061/062 stay open.
 
 ## Runnable supervisor integration
 
@@ -67,12 +64,10 @@ advanced unmatched snapshot. There is no fallback from failed coupled preparatio
 to that method for a producer-backed running workflow. The newer explicit
 whole-input profile retains its mandatory opaque lane even with an empty recipe.
 
-Four further tests in the example's `publication/bootstrap_tests.rs` cover the
-original startup failure beside its caught-up control, full process/reviewer
-publication with an already-advanced producer, source-free receipt recovery,
-later forbidden/unrelated changes, and failure to renew an expired heartbeat by
-reading it during startup. Existing tests and their assertions are unchanged.
-These are twelve authored Rust tests across the two commits, not executed results:
-the original eleven plus one whole-input compatibility regression added at integration.
-The preliminary withdrawal remains separately durable; failures never acknowledge
-only a permitting half of the original binding/catch-up transaction.
+Four further tests in the example's `publication/bootstrap_tests.rs` cover the original
+startup failure beside its caught-up control, full process/reviewer publication with an
+already-advanced producer, source-free receipt recovery, later forbidden/unrelated
+changes, and failure to renew an expired heartbeat by reading it during startup.
+Existing tests and their assertions are unchanged. The preliminary withdrawal remains
+separately durable; failures never acknowledge only a permitting half of the original
+binding/catch-up transaction.

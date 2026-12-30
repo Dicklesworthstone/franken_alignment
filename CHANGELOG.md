@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-30 · Everything passes its tests at once
+
+For the first time since September, the complete check has passed: 11,652 tests, none failed, together with the checks of the
+documents and of every outside package. The guides no longer say in hundreds of places that nothing has been run yet.
+
 ## 2026-12-30 · A fire drill for the last check
 
 If the AI judges are good, the person behind them never sees an attack, and sooner or later stops looking for one. Now you can

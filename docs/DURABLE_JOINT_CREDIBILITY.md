@@ -58,11 +58,6 @@ with both fresh keys. Other cases cover replay, unknown charges, pending cases,
 finite budgets, legacy bytes, historical retry and all five injected storage
 barriers. Synthetic cases establish intended protocol behavior, not detector skill.
 
-Rust compilation, formatting, Clippy and tests are UNEXECUTED in this environment.
-The required RCH xtask invocation cannot start: rch is unavailable (exit 127), and
-cargo/rustc/rustfmt are absent. Source hash checks and lexical/diff screens are not
-substitutes for that gate. No bead or qualification gate is closed.
-
 ## Pinned startup, recovery and evaluator custody
 
 The composed guarded owner now supports create_jointly_evaluated_guarded,
@@ -100,7 +95,5 @@ configuration/guard/floor mismatches with untouched staging files, refusal to
 substitute marginal and joint openers, independent role and ticket freshness,
 censor resolution followed by real two-key publication, and all five injected
 creation/recovery storage barriers. Source review corrected a new test's private
-import without widening any production visibility. Compilation, formatting,
-Clippy and Rust tests remain UNEXECUTED; the repeated required RCH gate cannot
-start because rch is absent. No evaluator authenticity, detector accuracy,
-production activation or FA-105 completion is claimed.
+import without widening any production visibility. No evaluator authenticity,
+detector accuracy, production activation or FA-105 completion is claimed.

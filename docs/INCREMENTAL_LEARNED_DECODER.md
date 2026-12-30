@@ -24,4 +24,4 @@ The targeted command was attempted in this environment:
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test learned_decoder
 ```
 
-It failed before compilation with rch: command not found (127). Rust compilation, test execution, doctests, formatting and Clippy remain unexecuted. Source reconstruction of the existing decoder was checked against its Git blob SHA before the narrow helper extraction. This is source-integrity verification, not a Rust test pass. No dependency, unsafe block, Beads status or production qualification gate was changed.
+Source reconstruction of the existing decoder was checked against its Git blob SHA before the narrow helper extraction. No dependency, unsafe block, Beads status or production qualification gate was changed.

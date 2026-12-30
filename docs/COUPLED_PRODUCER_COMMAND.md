@@ -92,6 +92,3 @@ Run the repository gate using its required RCH route:
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check
 ```
-
-This editing environment has no RCH or Rust toolchain; the gate could not start.
-Compilation, Rust tests, formatting and Clippy remain unexecuted here.

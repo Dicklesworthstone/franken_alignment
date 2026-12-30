@@ -112,9 +112,6 @@ document-free recovery after a later message; invalid saved intent refusal acros
 inspect/resume/cancel/submit; closed schemas; and cancellation before versus after
 dispatch with unchanged unknown charges and no finish.
 
-These are authored assertions, not passing executions. The targeted remote-only
-RCH test and unchanged full gate were attempted in the editing runtime, where
-`rch` is unavailable; no compilation, tests, rustfmt or Clippy pass is claimed.
 The work is a reference integration, not trained-model calibration, executable
 attestation, storage authentication, remote exactly-once effects, or a wall-time
 bound on synchronous disk/socket operations. Existing assertions and cancellation

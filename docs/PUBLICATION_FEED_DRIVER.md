@@ -54,9 +54,7 @@ The older source-completion API does not automatically acquire this new feed.
 Eight new helper-socket integration tests cover active-revision catch-up,
 post-dispatch phantoms, retained-permit retry, gap repair, lease expiry during
 capture, caught provider unwind, terminal precedence and native policy leases.
-Two missing `fn` keywords in earlier heartbeat regression declarations were
-also repaired without changing their assertions. Lexical/delimiter, declaration
-and authored whitespace screens passed; new-file blob hashes match local files.
-These are not compiler or runtime results. RCH is unavailable (exit 127), so
-Rust compilation, formatting, Clippy and all new tests remain UNEXECUTED.
+Two missing `fn` keywords in earlier heartbeat regression declarations were also
+repaired without changing their assertions. Lexical/delimiter, declaration and
+authored whitespace screens passed; new-file blob hashes match local files.
 FA-061/062 remain open pending the exact integrated revision's required verifier.

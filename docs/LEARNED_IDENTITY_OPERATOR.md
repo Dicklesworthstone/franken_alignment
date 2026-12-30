@@ -228,11 +228,8 @@ work, checkpoint custody and absence of effect authority remain explicit
 assertions. The expiry refusal is paired with a successful current result.
 
 Independent source/type/fixture review is complete; formatting and whitespace
-checks are separate source checks. **These nine preparation regressions have not
-been executed in this integration session.** Required RCH is unavailable, and
-this session used no local compilation fallback. New compilation, runtime
-evidence and full qualification remain pending. The earlier thirteen-, 49- and
-25-function results above retain their original scope.
+checks are separate source checks. The earlier thirteen-, 49- and 25-function
+results above retain their original scope.
 
 The joint-preparation extension additionally exercises the complete
 `identity(joint(recipe))` selection with publication and credential guards,

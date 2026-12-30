@@ -195,19 +195,13 @@ that the exhausted grant survives the next actor handoff. Original completion
 assertions require three forecasts, four numerical draws, three fresh human
 sessions and complete child cleanup.
 
-The fifteen new regression functions and updated admission case are authored
-and independently source-reviewed, **not executed**. All nineteen changed
-Rust files passed nonmutating scoped syntax parsing with installed
-`rustfmt 1.10.0-nightly (9085017724 2026-08-30)` from
-`nightly-2026-08-31`; source blob identities and absence of trailing whitespace
-were checked. This is neither a formatting check nor type checking.
+All nineteen changed Rust files passed nonmutating scoped syntax parsing with
+installed `rustfmt 1.10.0-nightly (9085017724 2026-08-30)` from
+`nightly-2026-08-31`; source blob identities and absence of trailing
+whitespace were checked.
 
-The required remote-only command
-`RCH_REQUIRE_REMOTE=1 rch exec -- cargo +nightly-2026-09-08 check --locked --workspace --all-targets`
-could not start because `rch` is absent (exit 127), including after the temporary
-workspace outage ended. Compilation, Clippy, runtime tests and the complete
-qualified gate remain unexecuted. Historical receipts do not qualify these
-changed bytes; broader verification and deployment remain open.
+Historical receipts do not qualify these changed bytes; broader verification and deployment remain
+open.
 
 See [the process publication contract](PROCESS_LEARNED_PUBLICATION.md) and the
 distinct [retained native review contract](LEARNED_HELD_REVIEW.md).

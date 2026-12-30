@@ -6,4 +6,4 @@ Unconfigured, unclocked, recovery-paused, stale-journal and exhausted-event pref
 
 Two public regression functions pair successful quiet/held sampling with a store whose exact byte budget admits the preceding prefix and recovery fence but not the next token witness. The tests check blocked subsequent proposals and inference, unchanged canonical bytes, no pending write, and explicitly paused recovery. A separate permitted control checks that pre-computation refusals do not poison a usable owner. No new fault seam or replacement numerical evaluator is introduced.
 
-Rust compilation and tests remain pending. The required RCH invocation was attempted in this environment but rch is unavailable. Source and Git checks do not establish a passing Rust gate, production durability or hardware power-loss behavior. No Beads or qualification claims are promoted.
+Source and Git checks do not establish a passing Rust gate, production durability or hardware power-loss behavior. No Beads or qualification claims are promoted.

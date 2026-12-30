@@ -32,4 +32,4 @@ Ten new Rust test functions cover off-axis rank-one learning, unseen points in i
 
 A separate Python/NumPy arithmetic experiment executed 45 synthetic covariance cases at widths 2, 3, 4, 8 and 16 and scales 1e-30, 1 and 1e30. Its sequential Jacobi result was compared to an independent eigensolver; maximum relative eigenvalue discrepancy was about 7.1e-16 and maximum emitted-projector discrepancy about 6.8e-8. Its rare-signal example mapped [1,2,0.25] to [1,2,0], with squared error 0.0625. This checks the selected mathematical formulation, NOT the Rust source, byte export, capture APIs or continuation integration.
 
-The required invocation `RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test learned_kv` was attempted and failed before compilation with `rch: command not found` (127). Rust compilation, formatting, Clippy, tests and revision-bound qualification remain unexecuted. No Beads task or production gate is closed. No trained serving model or independent safety label was evaluated.
+Tests: `tests/learned_kv.rs`. No Beads task or production gate is closed. No trained serving model or independent safety label was evaluated.

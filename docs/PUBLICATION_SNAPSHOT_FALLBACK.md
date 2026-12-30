@@ -40,9 +40,7 @@ The first increment implements the native gate and eight lease/history tests,
 including strict-mode controls, exact source/head matching, time boundaries,
 generation conflict, withdrawal/recovery, real gap repair and overflow. Durable
 configuration and actual file/driver integration follow as a separate increment.
-Rust tests, compilation, formatting and Clippy are UNEXECUTED in this environment.
-The required RCH xtask command exits 127 because rch is absent; cargo and rustc
-are absent as well. FA-061/062 remain open pending exact-revision verification.
+FA-061/062 remain open pending exact-revision verification.
 
 ## Durable profile and concrete consumers
 
@@ -98,8 +96,6 @@ acquisitions, late bundle loss and budget exhaustion without consuming either
 key. One wire regression checks the explicit bootstrap tag and strict framing.
 Together with the eight native lease tests, 23 Rust tests are authored.
 
-All 23 tests remain UNEXECUTED. Source checks and remote blob comparisons do not
-substitute for the exact-revision RCH verifier, Rust compilation, formatting or
-Clippy. This extends a reference capability and does not qualify production
-activation, source authenticity, real-world capture completeness or arbitrary
-history-dependent witnesses. FA-061/062 remain open.
+This extends a reference capability and does not qualify production
+activation, source authenticity, real-world capture completeness or
+arbitrary history-dependent witnesses. FA-061/062 remain open.

@@ -53,8 +53,5 @@ cancellation, live-source withdrawal, held/stop tokens, split and invalid UTF-8,
 cumulative budgets, continued KV history, complete-input admission, planted output
 failure and caught post-native unwind. Existing text/tokenizer tests are retained.
 
-The required `RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check`
-could not start in this environment (`rch: command not found`, exit 127). Rust
-compilation, formatting, Clippy and all Rust tests remain unexecuted. Lexical and
-whitespace checks are not a substitute. No runtime integration, trained-checkpoint
-qualification, production activation or bead closure is claimed.
+No runtime integration, trained-checkpoint qualification, production activation or
+bead closure is claimed.

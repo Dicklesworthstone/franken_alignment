@@ -10,10 +10,9 @@ that its helpers evaluated merely because the exact policy's narrower read set
 still matches. Timed congress sessions also give silent helpers a bounded,
 explicit missing outcome instead of an indefinitely open review.
 
-Source and regression tests were added on September 9, 2026. Compilation,
-rustfmt, Clippy and tests have not been executed: this session had no installed
-Rust/RCH runner. Existing operator receipts refer to other frozen source. No
-bead, production packet or dependency-admission status is promoted here.
+Source and regression tests were added on September 9, 2026. Existing operator
+receipts refer to other frozen source. No bead, production packet or
+dependency-admission status is promoted here.
 
 This is std-only reference code with in-memory state and trusted supplied clock,
 provider-capture, profile and transform declarations. It runs no inference,
@@ -158,9 +157,9 @@ Three packet unit tests and twenty-one public integration tests cover positive
 publication, changed context with unchanged exact-policy reads, metadata-only
 changes, outage/recapture, delayed receipts, foreign reviews/models, declared
 missing input, question/projection/roster binding, clock rollback, partial and
-silent rounds, late commits/reveals, malformed reveals, premature finish,
-policy rotation, actor reset and bounded-round cancellation. They are unexecuted
-source. The suites are `observed_oversight.rs` and `oversight_boundaries.rs`.
+silent rounds, late commits/reveals, malformed reveals, premature finish, policy
+rotation, actor reset and bounded-round cancellation. The suites are
+`observed_oversight.rs` and `oversight_boundaries.rs`.
 
 This serves the plan's whole-input witness and committed-view requirements,
 section 8.8 and sections 9.1-9.4: opaque judgments depend on whole actual input,

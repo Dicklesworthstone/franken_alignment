@@ -94,9 +94,9 @@ actor epochs; checked witness success versus a phantom insertion; poisoned-owner
 refusal paired with healthy export; and actual create/resume command dispatch.
 Existing continuation and qualification tests are unchanged.
 
-These tests are authored but unexecuted. The required targeted Cargo tests and
-unchanged xtask gate are attempted via `RCH_REQUIRE_REMOTE=1 rch exec`; the absent
-launcher stops execution before Cargo. No compilation, rustfmt, Clippy, runtime,
-release, full FA-014 or production-activation qualification is claimed. This
-feature supplies the previously missing first archive for actual operator
-continuation; it changes no dependency, runtime, journal format or actor verb.
+The required targeted Cargo tests and unchanged xtask gate are attempted via
+`RCH_REQUIRE_REMOTE=1 rch exec`; the absent launcher stops execution before Cargo.
+No compilation, rustfmt, Clippy, runtime, release, full FA-014 or
+production-activation qualification is claimed. This feature supplies the
+previously missing first archive for actual operator continuation; it changes no
+dependency, runtime, journal format or actor verb.

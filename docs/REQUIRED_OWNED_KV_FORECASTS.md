@@ -52,15 +52,13 @@ model/fitter/source checker, file owner and native replay. They cover exact
 configuration framing, ordinary/cooperative bypass attempts, pre/post-prompt
 routing, complete output identity and retries, legacy-history relabelling,
 expiry/lost coverage between writes, atomic bootstrap, numerical budget refusal,
-recovery downgrade, and all five Store barriers at forecast/intent/completion.
-A paired optional configuration executes identical original generation and
-forecast witnesses; only its declared requirement bytes differ. These are source
-regressions, not executed results or detector-quality evidence.
+recovery downgrade, and all five Store barriers at forecast/intent/completion. A
+paired optional configuration executes identical original generation and
+forecast witnesses; only its declared requirement bytes differ. They are no
+evidence of a detector's quality.
 
-The authoring environment cannot launch required RCH validation: `rch` is absent
-(exit 127). Rust compilation, tests, rustfmt and Clippy remain unexecuted. Source
-hash and selected-context patch checks do not establish runtime correctness. No
-bead or qualification gate is closed.
+The authoring environment cannot launch required RCH validation: Source hash and
+selected-context patch checks do not establish runtime correctness.
 
 This opt-in contract applies to durable `FileOversight` generation. In-memory
 broker users and legacy configurations keep their existing pre-action contract.

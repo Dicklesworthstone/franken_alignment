@@ -51,7 +51,5 @@ occupied-staging-file failure after the child sends its commitment. The syntheti
 ballots are protocol controls, not evidence of helper-model safety or independence.
 One compile-fail example prevents worker replacement through the managed owner.
 
-All new Rust tests, compilation, rustfmt and Clippy remain UNEXECUTED. Required
-remote-only RCH commands cannot start in this environment because `rch` is
-absent. Selected-source/hash/whitespace checks do not establish runtime
-correctness, a complete checkout, production qualification or bead completion.
+Selected-source/hash/whitespace checks do not establish runtime correctness, a
+complete checkout, production qualification or bead completion.

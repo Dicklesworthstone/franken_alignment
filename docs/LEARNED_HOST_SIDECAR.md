@@ -68,9 +68,8 @@ held sources, duplicate initialization after withdrawal, failed preparation,
 bootstrap timing, latest-position coverage, foreign handles and deadlines.
 Two compile-fail examples prohibit planner extraction and permits from evidence.
 
-The Rust tests, compilation, rustfmt and Clippy have not executed here. RCH is
-absent; the required gate is attempted through its original remote-only route,
-not replaced by local compilation or source-only claims. This is an unqualified
+The required gate is attempted through its original remote-only route, not
+replaced by local compilation or source-only claims. This is an unqualified
 reference addition; no Bead, roadmap packet or production capability is closed.
 
 ## Abstention-driven coarse-to-exact review
@@ -107,7 +106,5 @@ budgets, missing verdicts, empty priority, foreign/other-attempt reviews, change
 sources/inputs, completion-time/deadline boundaries and REAL broker input-budget
 exhaustion by recording bounded inputs on another attempt. The capacity test
 first demonstrates a funded original planner control, then verifies repeated
-recorder refusals leave both the handle and mandatory marker at the old input.
-No private cost counters or original test assertions are altered. There are now
-fifteen authored integration functions and three compile-fail examples; all
-remain unexecuted pending a fresh successful RCH gate.
+recorder refusals leave both the handle and mandatory marker at the old input. No
+private cost counters or original test assertions are altered.

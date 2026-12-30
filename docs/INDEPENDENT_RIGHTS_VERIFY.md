@@ -95,8 +95,7 @@ either input. Repeating the command performs a new observational verification.
 
 The command and thirteen binary integration tests are implemented in source.
 Independent source review and available rolling-nightly syntax/format checks
-completed; compilation, Clippy, runtime tests and the qualified gate remain
-pending in the environment described in `IMPLEMENTATION_STATUS.md`.
+completed.
 
 ## What the profile establishes
 
@@ -236,7 +235,5 @@ histories recompute their CRCs so semantic negatives reach the intended reducer
 boundary. The existing plumless/buckeroo collision supplies a causal control:
 equal native heads, different exact history bytes.
 
-**Qualification at introduction:** source review completed; Rust formatting,
-compilation, Clippy and runtime tests remain pending because the execution
-environment disconnected during implementation. No current-revision test pass,
-complete gate pass, bead closure or production assurance is claimed.
+No current-revision test pass, complete gate pass, bead closure or production
+assurance is claimed.

@@ -265,9 +265,8 @@ file-backed nonzero attention, paired original-generator comparisons and sham
 controls, explicit checkpoint-source intake, closed argument/schedule admission,
 span and lineage boundaries, all complete campaign budget boundaries, censored
 and failed denominators, deadline interruption and lost output. They preserve an
-original live store byte-for-byte. Source syntax is checked separately from the
-required RCH compilation, formatting, Clippy and runtime gate, which remains
-pending for this addition. No roadmap packet or bead is closed by source review.
+original live store byte-for-byte. No roadmap packet or bead is closed by source
+review.
 
 ## Version 2: treatment, sham and declared irrelevant-edit control
 
@@ -377,7 +376,5 @@ Version-1 single-edit parsing and reports retain their original closed schemas.
 Six additional operator regression definitions exercise actual file-backed
 controlled inference, independent original role comparisons, closed version-2
 input and budget boundaries, censored/admission-failed results, cancellation and
-output failure. Together with the six new native integration definitions and
-two compile-fail examples, these sources remain unexecuted while the required
-RCH execution environment is unavailable. Independent source review does not
-qualify FA-032, no-egress isolation, any Bead or a production gate.
+output failure. Independent source review does not qualify FA-032, no-egress
+isolation, any Bead or a production gate.

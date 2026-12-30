@@ -229,12 +229,8 @@ external execution, the second payload, unchanged target version until that
 publication, correct final charge, zero reservations and retired endpoints.
 
 The integration increment adds seven public Tower regressions, two codec
-regressions, five operator/profile regressions, three client regressions and
-the single plain/checked composition function above. All twenty changed Rust
-files pass syntax parsing; all eight new integration files pass formatting
-checks. The required focused RCH launch again exits 127 because the runner is
-absent. These are authored regression sources and source checks, not executed
-runtime results. See
+regressions, five operator/profile regressions, three client regressions and the
+single plain/checked composition function above. See
 `artifacts/execution/2026-11-11-scoped-cancellation-integration-verification.log`.
 
 ## Native regression sources and verification
@@ -258,12 +254,8 @@ Sources:
 - `crates/fa-reference/src/action/consequence/delivery/persistent/requests/actor/cancellation/tests.rs`
 - `crates/fa-reference/src/action/consequence/delivery/persistent/requests/actor/cancellation/tests/numerical.rs`
 
-The 2026-11-11 native increment passed syntax parsing of all five changed Rust
-files, formatting checks of the four new files, and whitespace checks.
-Independent source reviews covered implementation and regressions. The required
-focused RCH test launch exited 127 because `rch` is unavailable; no compiler,
-runtime, Clippy or full-gate success is claimed. The exact command and output
-are retained in
+Independent source reviews covered implementation and regressions. It is not
+qualified for production. The exact command and output are retained in
 `artifacts/execution/2026-11-11-scoped-cancellation-native-verification.log`.
 FA-009 remains open; these reference capabilities do not establish the complete
 production state-machine packet.

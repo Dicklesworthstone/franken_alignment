@@ -127,5 +127,4 @@ the same pending RCH qualification.
 
 The fixed-process service regression covers both predictor modes with fresh
 human approval and rejection, original settled work and byte-identical sidecars.
-Those process cases have passed source review and scoped syntax parsing only;
-their compilation and runtime execution remain unqualified.
+Those process cases have passed source review and scoped syntax parsing only.

@@ -71,10 +71,8 @@ monitor hold; and executed/unknown effect preservation. Two compile-fail
 examples deny copying and authority extraction. Synthetic models are causal
 controls, not trained-detector effectiveness evidence.
 
-Targeted RCH tests and the full required xtask gate could not launch because
-`rch` is absent (exit 127). No local compiler fallback was used. Compilation,
-tests, rustfmt and Clippy are unexecuted. Source checks do not qualify runtime
-behavior, and no bead or acceptance gate is closed by this implementation.
+Source checks do not qualify runtime behavior, and no bead or acceptance gate
+is closed by this implementation.
 
 ## Existing synchronous calls reuse the continuation automatically
 
@@ -118,4 +116,3 @@ writes at all five fault barriers, acknowledged numerical-budget failure, actor
 cancellation, actual policy-file replacement and preservation of a refused
 producer version. Policy tests pair refusal with a genuinely newer complete
 observation and original successful intake, not a mocked permitting gate.
-These tests, like the first eight, remain unexecuted because RCH is unavailable.

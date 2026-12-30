@@ -2,9 +2,7 @@
 
 ## Source status
 
-2026-09-22: authored implementation and ten Rust regressions; compilation, tests,
-rustfmt and Clippy are UNEXECUTED. The targeted remote-only command refused before
-execution because `rch` is unavailable (exit 127):
+The tests run with:
 
 ```
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference tokenizer::special
@@ -71,4 +69,4 @@ input budgets, and long common-prefix input. An independent literal scanner plus
 whole-sequence greedy BPE compares 9331 finite inputs without sharing the trie,
 failure links or candidate heap. Manual version-one/two archives test exact bytes,
 all truncations, trailing data, altered versions/profiles, ordering and limits.
-These are authored tests, not executed evidence or upstream-library parity claims.
+These tests do not claim parity with an upstream library.

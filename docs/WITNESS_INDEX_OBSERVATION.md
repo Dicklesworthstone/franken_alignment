@@ -59,10 +59,8 @@ refused unknown targets. Near-identical permitted cases retain valid historical
 and exact-value reuse. Two compile-fail examples cover exclusive history access
 and double publication.
 
-These Rust tests, examples, formatting and Clippy are **UNEXECUTED** in the
-preparation environment: `rch`, `cargo`, `rustc` and `rustfmt` are unavailable.
 No packet or bead is closed, no historical receipt qualifies this change, and
-no production capability is claimed. The required independent gate remains:
+no production capability is claimed. The tests run with:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check

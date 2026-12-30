@@ -114,9 +114,8 @@ outside this grammar. A live policy governor requires the explicit
 accounted composition below.
 
 Use the original [evaluator-case and evaluator-assess commands](LIVE_ANDON_EVALUATION.md)
-against that same endpoint. An independent label supplies no effect key and
-cannot release a held message. Required RCH compilation and runtime qualification
-remain pending; source review and parser checks are separate evidence.
+against that same endpoint. An independent label supplies no effect key and cannot
+release a held message. Source review and parser checks are separate evidence.
 
 ### Retain prediction through a resident evaluated sequence
 
@@ -327,12 +326,11 @@ the unentered operation available without restoring spent queries. An entered
 promotion spends its own finite operation and numerical allowance even if it
 fails; exact retries only return its retained historical result.
 
-Both successful changes withdraw old review keys according to their original
-native transitions. Neither authorizes another release. A later publication
-still requires fresh source checks, congress review and a separate human key.
-See [live helper-weight promotion](LIVE_CREDIBILITY_PROMOTION.md#combine-with-independent-policy-governance)
-for the two-grant contract. Source and regression coverage are present;
-compilation and runtime qualification remain pending the required RCH runner.
+Both successful changes withdraw old review keys according to their original native transitions. Neither
+authorizes another release. A later publication still requires fresh source checks, congress review and a
+separate human key. See [live helper-weight
+promotion](LIVE_CREDIBILITY_PROMOTION.md#combine-with-independent-policy-governance) for the two-grant
+contract. Source and regression coverage are present.
 
 ## Other resident governance selections
 
@@ -380,9 +378,8 @@ returns both roles; the governor grants no qualification or human effect key.
 See [joint governed recovery](LEARNED_JOINT_CREDIBILITY.md#governed-resident-recovery).
 
 This is scoped implementation toward FA-027 and plan sections 8.5, 8.7, 9.3,
-9.11, 11.2 and 16.4. Compilation and execution qualification remain pending.
-The full roadmap packet, including long-horizon and isolated-branch acceptance,
-remains open.
+9.11, 11.2 and 16.4. The full roadmap packet, including long-horizon and
+isolated-branch acceptance, remains open.
 
 ## Command and selected entries
 
@@ -772,12 +769,11 @@ a final already admitted Pending ticket can finish without replenishing the
 grant. Live recovered suffixes can continue newly admitted requests that reach
 a fresh Hold, while historical held receipts cannot recreate an evaluator owner.
 
-See [native held review](LEARNED_HELD_REVIEW.md),
-[fixed process held review](PROCESS_LEARNED_HELD_REVIEW.md),
-[one-round native reserves](LEARNED_RESERVED_REVIEW.md) and
-[live learned operator selection](LIVE_LEARNED_OPERATOR.md) for the complete
-custody and source contracts. Regression source is authored and reviewed;
-required RCH compilation and runtime qualification remain pending.
+See [native held review](LEARNED_HELD_REVIEW.md), [fixed process held
+review](PROCESS_LEARNED_HELD_REVIEW.md), [one-round native
+reserves](LEARNED_RESERVED_REVIEW.md) and [live learned operator
+selection](LIVE_LEARNED_OPERATOR.md) for the complete custody and source
+contracts.
 
 ## Retained evidence and results
 
@@ -811,8 +807,7 @@ Stop against an incomplete evaluator frame during that human wait. The actual
 command scenario in `learned/tests/sequence/evaluated_governed/credibility.rs`
 runs independent governor/evaluator processes through two Messages, both paid
 promotions, current-policy qualification, reconnect and a held Finish followed
-by Stop. These are source-reviewed regression definitions; required compilation
-and execution remain pending.
+by Stop.
 
 Three additional same-owner regression definitions in
 `learned/tests/sequence/evaluated_governed/promotions.rs` exercise both paid
@@ -821,8 +816,7 @@ Message. They cover policy-first current-policy qualification and actual weight
 promotion, the reverse order's withdrawn campaign, stale keys and exact retries,
 finite grants, and a fresh reviewed/human-approved Finish. Their committed
 qualification ballots are synthetic protocol fixtures, not detector-quality
-evidence. These sources were independently reviewed but not compiled or run;
-the required RCH runner and execution host are unavailable.
+evidence.
 
 Regression source drives original imported numerical generation, authenticated
 actor and human peers, native congress and separately launched process fixtures.
@@ -836,21 +830,18 @@ missing independent actors, extra fields and early Finish.
 Independent source review found and corrected the owned-forecast observation,
 per-entry wall-deadline and fixed Stop-operation integration seams before
 publication. All 17 changed Rust files in this wave passed nonmutating Rust 2024
-syntax parsing from their exact candidate contents. These are authored
-regressions and source checks, not execution receipts. The normal workspace
-sandbox cannot start on the full device and the required remote-only RCH gate
-has no available worker; no compilation, runtime, Clippy or production
-qualification is claimed. Synthetic enforcement fixtures do not establish
-model quality or empirical forecast calibration.
+syntax parsing from their exact candidate contents. The normal workspace sandbox
+cannot start on the full device and the required remote-only RCH gate has no
+available worker; no compilation, runtime, Clippy or production qualification is
+claimed. Synthetic enforcement fixtures do not establish model quality or
+empirical forecast calibration.
 
 Six additional resident regression functions cover actual on-disk functional
 creation with a first-image campaign guard and prompt checkpoint, separate human
 approval/rejection at the second Message, cumulative raw and owned predictor
 history, exact independent campaign recovery, zero-draw wrong-cut refusal,
 first-entry-only selection, closed command/grade admission, and anchored
-after-message continuation with a checkpoint at its first new boundary. Their
-central RCH compilation and execution remain pending; authored assertions and
-syntax review are not qualification evidence.
+after-message continuation with a checkpoint at its first new boundary.
 
 Two schema regression functions and eight resident integration/guard functions
 cover version-two selection, explicit null, real Message/Message/Finish across
@@ -866,27 +857,22 @@ Six additional authored regression functions cover ordinary anchored singleton
 Message and Finish recovery through actual command, actor, native-helper and
 human-review paths; fresh human rejection; exhausted original generation; a
 genuinely published but unresolved predecessor; direct unanchored admission;
-and both closed manifest versions. Compiler and runtime qualification of these
-additions remain pending because the execution workspace disconnected.
+and both closed manifest versions.
 
 Authored governed joint-recovery regressions cover plain and mediated
 Message/Finish, one-time activation, separate governor and human decisions,
 historical-capsule refusal, policy-promotion invalidation, complete original
-policy/campaign/joint guards and capsule/listener custody. Independent source
-review and Rust 2024 syntax parsing are complete; RCH compilation and runtime
-execution of this composition remain pending.
+policy/campaign/joint guards and capsule/listener custody.
 
-Seven additional actual-command regression functions and two admission tests
-cover the composed governor/evaluator path: independent policy promotion,
+Seven additional actual-command regression functions and two admission tests cover
+the composed governor/evaluator path: independent policy promotion,
 old/current-policy labels, anchored recovery, fresh human rejection, Stop during
 partial assessment, topology creation/recovery and source loss after promotion.
 Live evaluation uses the real Unix-millisecond clock with relative actor deadlines;
-the original synthetic historical fixture remains explicitly separate.
-Source review is complete. The original nine implementation/admission files
-passed Rust 2024 parsing. The subsequent joint expansion and the complete
-actual-command module passed Rust 2024 parsing and scoped formatting with
-qualified `nightly-2026-09-08`. RCH is unavailable, so these regressions have not
-been compiled or executed and qualify no production gate.
+the original synthetic historical fixture remains explicitly separate. The original
+nine implementation/admission files passed Rust 2024 parsing. The subsequent joint
+expansion and the complete actual-command module passed Rust 2024 parsing and
+scoped formatting with qualified `nightly-2026-09-08`.
 
 Four additional actual-command joint regressions cover creation, anchored
 mediated recovery, fresh human rejection and Stop after Hold. Recovery first

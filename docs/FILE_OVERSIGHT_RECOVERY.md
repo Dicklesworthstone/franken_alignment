@@ -159,10 +159,6 @@ The required command was attempted during this change:
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test file_oversight
 ```
 
-It failed with `rch: command not found`. The new Rust implementation, public and
-internal tests, compile-fail examples, formatting and Clippy have NOT been compiled
-or executed in this editing session. No local build fallback was used. Test source
-is not passing evidence, and no Beads task or production qualification is closed.
 A verifier must run the revision-bound gate; focused targets also include:
 
 ```text

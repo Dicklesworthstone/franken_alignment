@@ -68,14 +68,12 @@ operation; findings and supports are never silently truncated.
 
 ## Typed history queries
 
-The [typed history query projection](RISK_THEATER_QUERIES.md) now derives
-all six semantic query families from bounded reference facts before updating
-this score/support kernel. The optional comparison profile binds rational drift
-thresholds, original Andon budgets and componentwise coverage transitions.
-It retains the complete query policy,
-exact record identities and family completeness; a zero score for an incomplete
-family is not observed absence. The new query source and regression definitions
-remain uncompiled and unexecuted pending the required RCH environment.
+The [typed history query projection](RISK_THEATER_QUERIES.md) now derives all
+six semantic query families from bounded reference facts before updating this
+score/support kernel. The optional comparison profile binds rational drift
+thresholds, original Andon budgets and componentwise coverage transitions. It
+retains the complete query policy, exact record identities and family
+completeness; a zero score for an incomplete family is not observed absence.
 
 ## Native calibration observation
 
@@ -97,10 +95,7 @@ Fourteen authored regression functions cover all six families across 48 closed
 frontiers, exact replacement and multiplicities, address identity, atomic
 refusal, product and sum overflow, missing thresholds, gaps/replay/unclosed
 input, bounds, deduplicated finding addresses, invalid historical prefixes and
-lost retractions below alarm thresholds. These are test definitions; they have
-not been executed for this change. Scoped Rust parsing/format and whitespace
-checks passed. Required remote-only RCH compilation and the canonical gate could
-not start because the runner is unavailable in the development environment.
+lost retractions below alarm thresholds.
 
 FA-125 remains in progress. The reference kernel does not implement the six native ledger
 query predicates, authenticated journal ingestion/closure, governed threshold

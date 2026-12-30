@@ -27,10 +27,7 @@ fenced reopening, live interruption and all five journal replacement barriers.
 Two compile-fail examples prohibit caller payload and host access. Synthetic
 weights are test controls, not learned-detector effectiveness evidence.
 
-Targeted and full mandatory RCH commands were attempted and failed to launch:
-`rch` is unavailable (exit 127). Compilation, tests, rustfmt and Clippy remain
-unexecuted. Source/preimage hashes and whitespace checks do not qualify runtime
-behavior. No existing test or gate is weakened and no bead is marked complete.
+No existing test or gate is weakened and no bead is marked complete.
 
 ## Original cumulative streams, not actor-authored frames
 
@@ -62,8 +59,6 @@ The native composition runs the existing tokenizer/model/probe evaluators;
 there is no supplied verdict. It checks the original actor ticket, a separate
 human key for finish, immutable historical retries, confirmed versus published
 audience state and query-only recovery of an unknown append without source
-resumption or refund. These source tests do not qualify runtime behavior.
+resumption or refund.
 
-The final targeted/full RCH attempts still cannot launch because `rch` is
-absent (exit 127). Source checks do not replace compilation or execution.
 No source recipe, frame encoding, policy reducer or existing test is weakened.

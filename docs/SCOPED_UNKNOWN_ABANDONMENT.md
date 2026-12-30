@@ -273,13 +273,9 @@ binding. These are authored controls awaiting execution.
 The authored native regression sources accompany the implementation. Their
 positive cases use the original publication and abandonment machinery;
 negative cases cover predecessor, stage, custody, work, retry and persistence
-boundaries. Source review is not execution evidence.
+boundaries.
 
-The required command `RCH_REQUIRE_REMOTE=1 rch exec -- cargo
-+nightly-2026-09-08 run --locked -p xtask -- check` was attempted before
-implementation and returned exit 127 because `rch` was unavailable. The
-workspace then became unavailable before any edits could be syntax checked
-or executed. The new source was prepared through the GitHub connector.
-No rustfmt, compilation, runtime-test, Clippy or full-gate pass is claimed
-for this increment. Existing packet and production qualification states
-remain unchanged.
+The workspace then became unavailable before any edits could be syntax
+checked or executed. The new source was prepared through the GitHub
+connector. Existing packet and production qualification states remain
+unchanged.

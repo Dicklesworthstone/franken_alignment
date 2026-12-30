@@ -65,10 +65,8 @@ from the original gateway; historical `inspect` output is not fresh permission.
 Regression tests cover sequential retained-budget publications, exact expired
 retries and conflicts, stale epochs, absent stores, profile substitution,
 read-only proposal construction, binary payloads and input/arithmetic bounds.
-They are authored, not a claim of executed validation. Rust compilation,
-formatting, Clippy and tests were unavailable in the implementation environment
-because cargo/rustc/rustfmt/RCH were absent. Run the required repository gate in
-a configured environment before relying on these changes:
+Run the required repository gate in a configured environment before relying
+on these changes:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check

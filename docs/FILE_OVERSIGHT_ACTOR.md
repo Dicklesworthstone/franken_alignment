@@ -67,10 +67,9 @@ requires one original request and zero duplicate publication after every recover
 A compile-fail example excludes supervisor extraction from the two-key port.
 
 Combined with the request-book increment, twelve scenarios occupy thirteen new
-Rust test functions plus one compile-fail example. None has been compiled or
-executed here; RCH is unavailable. Source-body/hash checks are not Rust or crash
-qualification. Original tests, bootstrap bytes, dependency admission, historical
-execution records and Beads statuses are unchanged.
+Rust test functions plus one compile-fail example. Source-body/hash checks are
+not Rust or crash qualification. Original tests, bootstrap bytes, dependency
+admission, historical execution records and Beads statuses are unchanged.
 
 This is still the operator-controlled Unix publication-file reference profile.
 The serialized commitments remain reference-only and peer/helper/human provenance

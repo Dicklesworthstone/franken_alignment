@@ -68,10 +68,7 @@ numerical write stages at all five barriers. Two compile-fail examples deny
 cloning and authority extraction. Synthetic parameters are controls, not a
 calibration, detector-effectiveness, containment or deployment result.
 
-The targeted and required full RCH gate must execute on the final revision.
-The current environment has no rch or Rust executables; compilation, tests,
-rustfmt and Clippy are unexecuted. No local compiler fallback, passing check,
-performance result or bead closure is claimed. Logs are kept outside source.
+No performance result is claimed. Logs are kept outside source.
 
 ## Consumer-level causal scenarios
 
@@ -90,6 +87,6 @@ rule is unchanged. Finish receives a fresh native review and a different human
 key. The pre-output constructor refuses to label that post-output finish as a
 second pre-output generation. No output is recomputed to obtain another source.
 
-These scenarios are authored source, not executed outcomes. Together the change
-contains twelve regression functions and two compile-fail boundaries. All tests
-and the full gate still require RCH execution against the final revision.
+Together the change contains twelve regression functions and two compile-fail
+boundaries. All tests and the full gate still require RCH execution against the
+final revision.

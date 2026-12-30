@@ -77,14 +77,13 @@ canonical files with private deterministic hooks; they are not power-loss proof.
 The existing file.rs implementation body was checked byte-for-byte against its
 fetched upstream preimage. Only module/type exports and an explicit incomplete-
 commit error were added there. Source whitespace and patch checks passed in the
-selected-file workspace. The required commands were attempted:
+selected-file workspace. The tests run with:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-journal
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check
 ```
 
-Both stopped before compilation: `rch: command not found`, exit 127. Rust
-compilation, tests, rustfmt and Clippy remain UNEXECUTED. There is no full-checkout,
-runtime, performance or production qualification claim. No dependency, wire/event
-format, authority rule, shared registry or bead closure changed.
+There is no full-checkout, runtime, performance or production qualification claim.
+No dependency, wire/event format, authority rule, shared registry or bead closure
+changed.

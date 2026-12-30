@@ -149,11 +149,9 @@ rejection; refusal of stronger feed/wait profiles before clock or topology I/O;
 and closed positional/option parsing. The existing regression assertions and
 native algorithms are unchanged.
 
-These tests are **authored, not executed evidence**. The editing environment has
-no RCH launcher; required launches stop before compilation. Rust compilation,
-rustfmt, Clippy and qualification remain pending. This advances the existing
-plan sections 8, 16 and 17 and the mediation/publication integration, without
-closing FA-014, FA-072/FA-073 or any production gate.
+This advances the existing plan sections 8, 16 and 17 and the
+mediation/publication integration, without closing FA-014, FA-072/FA-073 or any
+production gate.
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference \

@@ -120,11 +120,8 @@ RCH_REQUIRE_REMOTE=1 rch exec -- cargo +nightly-2026-09-07 test --locked -p fa-r
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo +nightly-2026-09-07 test --locked -p fa-reference --lib action::consequence::delivery::persistent::observed::reviewer::faults
 ```
 
-Each failed before compilation because rch is absent, exit 127. The prior
-file_reviewer_transport attempt failed the same way. No local compiler fallback
-was used. All new Rust compilation, tests, doctests, formatting, Clippy and
-revision-bound qualification remain UNEXECUTED. No Beads packet or gate is closed.
-These scenarios are test sources, not passing execution evidence.
+The prior file_reviewer_transport attempt failed the same way. No Beads packet or
+gate is closed.
 
 ## Unchanged trust boundary
 

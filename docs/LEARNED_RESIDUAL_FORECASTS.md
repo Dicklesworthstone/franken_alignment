@@ -78,8 +78,6 @@ and raw-message ports still derive their own output; no actor payload is supplie
 The expiry case pairs admission just before the original forecast deadline with
 refusal at its boundary, retained coverage loss and no retry-based resampling.
 
-The targeted RCH command cannot launch because `rch` is absent (exit 127).
-Compilation, tests, rustfmt and Clippy are unexecuted. Container execution was
-initially unavailable as well; no missing execution is counted as a passing
-check. No local compiler fallback, measured performance, qualification or bead
-closure is claimed. The complete mandatory gate must run on the final revision.
+Container execution was initially unavailable as well; no missing execution is
+counted as a passing check. No measured performance or production
+qualification is claimed.

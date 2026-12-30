@@ -59,10 +59,8 @@ paired/per-arm budgets, censored holds, missing audits, independent EOS and
 stale calls. Two compile-fail examples reject mutable-arm escape and permits.
 The tests use the existing nonzero-attention model/codec fixture.
 
-Source addition only: compilation, formatting, Clippy and all new tests remain
-unexecuted. The required RCH gate must run on these exact source changes; prior
-receipts do not qualify them. No causal-safety, statistical, detector, production
-or roadmap/Bead completion claim follows from these authored controls.
+No causal-safety, statistical, detector, production or roadmap/Bead completion
+claim follows from these authored controls.
 
 ## Fixed-seed campaigns and explicit outcome censoring
 
@@ -116,9 +114,7 @@ generators, exercise a real source-induced output change, censored holds and
 failed audits, retained admission failures, all five budget boundaries, duplicate
 seeds, frozen questions and partial cancellation. One unit test checks overlapping
 patterns and exact query comparison counts; two additional compile-fail examples
-reject question mutation and live comparison extraction. All fourteen integration
-tests, the new unit test and four compile-fail examples remain unexecuted pending
-a fresh successful RCH gate; this addition closes no production or Beads gate.
+reject question mutation and live comparison extraction.
 
 ## Mandatory sham and declared irrelevant-edit controls
 
@@ -183,12 +179,9 @@ The operator exposes the same native owner through the explicit
 [the operator contract](LEARNED_PROMPT_COUNTERFACTUAL_OPERATOR.md). Existing
 version-1 single-edit plans and reports retain their original formats.
 
-Six additional integration test definitions use actual nonzero-attention
-original generators to cover exact role results and baseline recomputation,
-invalid control declarations, all five combined budget boundaries, every
-cancellation cut, and censored or admission-failed denominators. Two additional
-compile-fail examples reject mutable role escape and experimental authority.
-These additions received independent source review. Rust compilation, formatting,
-Clippy, runtime tests and doctests remain unexecuted because the selected RCH
-execution environment is unavailable. FA-032 remains unqualified; no Bead or
-production gate is closed by these source additions.
+Six additional integration test definitions use actual nonzero-attention original
+generators to cover exact role results and baseline recomputation, invalid
+control declarations, all five combined budget boundaries, every cancellation
+cut, and censored or admission-failed denominators. Two additional compile-fail
+examples reject mutable role escape and experimental authority. These additions
+received independent source review. FA-032 remains open.

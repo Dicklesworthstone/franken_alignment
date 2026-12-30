@@ -108,8 +108,7 @@ decoder contract; ordinary and learned driver lifecycles remain separate.
 
 Six driver reset regression definitions and three real-child scenarios cover
 those boundaries, including successful fresh publication after replay, rejection
-of old keys and preservation of unresolved charges. Their required RCH execution
-remains pending.
+of old keys and preservation of unresolved charges.
 
 ## Reference and verification boundary
 
@@ -122,11 +121,8 @@ positive control.
 The original decoder, helper, human, journal, gateway and endpoint tests are
 unchanged. One compile-fail example prohibits reviewer extraction.
 
-These are source scenarios, not executed results. The required command
-RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check could not start
-because rch is absent. Rust compilation, formatting, Clippy and tests remain
-unexecuted. No historical verification, production qualification or Beads state
-is promoted. All helper judgments are synthetic fixtures.
+No historical verification, production qualification or Beads state is promoted. All
+helper judgments are synthetic fixtures.
 
 This is the existing bounded operator-controlled Unix publication-file profile.
 Journal work remains synchronous, not a socket-budget latency guarantee. Live

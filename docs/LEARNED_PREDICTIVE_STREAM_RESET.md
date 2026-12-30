@@ -203,6 +203,6 @@ outcomes.
 Pending/lost forecasts, crossed likelihood evidence, unreported work, any
 cumulative sampling, changed audience or terminal Stop remain ineligible for
 this reset path. Post-sampling reset needs a separate same-origin statistical
-contract. Native and operator regression sources cover the real lifecycle,
-negative custody/recipe cases, accounting and lost acknowledgment; compilation,
-runtime execution, calibration and deployment qualification remain pending.
+contract. Native and operator tests cover the real lifecycle, negative
+custody/recipe cases, accounting and lost acknowledgment; calibration and
+deployment qualification remain open.

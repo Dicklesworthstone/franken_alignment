@@ -28,10 +28,10 @@ Seven additional Rust test functions exercise complete quiet with one shared bas
 
 Together with ADAPTIVE_LEARNED_MONITOR.md, this adds fifteen Rust test functions and two compile-fail examples. Existing decoder, learned fitting, source-checking, numerical probe, and exact residual implementations are unchanged. No dependency or unsafe code was added.
 
-The combined command was attempted:
+The tests run with:
 
 ```text
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test learned_monitor --test learned_model_monitor
 ```
 
-It failed before compilation with `rch: command not found`, exit 127. New Rust compilation, test execution, doctests, formatting, Clippy and revision-bound qualification remain unverified. These are test sources, not passing execution evidence. No Beads task or production gate was closed, and no trained serving model or independent harmfulness labels were evaluated in this session.
+No Beads task or production gate was closed, and no trained serving model or independent harmfulness labels were evaluated in this session.

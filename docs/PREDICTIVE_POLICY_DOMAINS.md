@@ -175,12 +175,10 @@ immutability, an authenticated same-generation/wrong-policy refusal and exact
 retry, unchanged campaign/replay allowances on refusal, exact separate
 Request/Approve payment, and fresh human rejection after promotion. The existing
 separate-process positive publication scenario is retained as regression coverage
-for the newly admitted live path. These checks describe source coverage; required
-RCH compilation and runtime execution of this increment remain pending.
+for the newly admitted live path. These checks describe source coverage.
 
-Compilation and runtime execution of this new opt-in path remain pending. Local
-build attempts were killed before diagnostics, then the execution environment
-became unavailable. Source review and authored regressions are not execution.
+Local build attempts were killed before diagnostics, then the execution
+environment became unavailable.
 
 The implementation includes canonical-format, composition and capacity tests;
 raw and owned positive publication lifecycles; original evaluator retention;

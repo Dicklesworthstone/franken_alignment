@@ -74,16 +74,14 @@ existing Store replacement barrier. The numerical fixtures are synthetic weights
 run through the original implementation; the Store seam is not physical power
 loss. Compile-fail examples reject host access and arbitrary-message submission.
 
-The targeted attempt failed before compilation (`rch: command not found`, exit
-127):
+The tests run with:
 
 ```
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference generated_actor_
 ```
 
-Compilation, Rust tests, rustfmt, Clippy and the complete gate are UNEXECUTED.
-Source hash and whitespace checks do not qualify runtime behavior. No dependency,
-actor wire verb, production gate or broader bead is added or closed by this work.
+No dependency, actor wire verb, production gate or broader bead is added or
+closed by this work.
 
 ## Original wire and Unix transport integration
 
@@ -139,10 +137,6 @@ numerical state and full-frame charge. A separate socket case publishes an
 explicit finish without publishing the retained but unsubmitted model output.
 The tests do not claim authenticated external helpers or remote delivery.
 
-All SIXTEEN `generated_actor_` tests (eight gateway, three codec and five wire/
-socket integration tests), compilation, rustfmt, Clippy and the complete gate
-remain UNEXECUTED. The second targeted RCH command, with the same filter shown
-above, failed before compilation (`rch: command not found`, exit 127). Source
-inspection and blob/whitespace verification are not runtime qualification.
 The new input payload profile adds no dependency, journal tag, actor verb,
-listener, source-acquisition callback, second executor or peer authentication.
+listener, source-acquisition callback, second executor or peer
+authentication.

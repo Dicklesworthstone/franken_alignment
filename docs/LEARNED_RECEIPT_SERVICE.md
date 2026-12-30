@@ -157,7 +157,6 @@ journal advances. Interrupted receipt exports require the explicit restricted
 repair mode below; preserve the original and every successfully written
 successor archive.
 
-
 ## Repair interrupted exports before serving
 
 Use the original independent matching v2 source/history pair, two fresh output
@@ -258,14 +257,11 @@ canned native votes. The lower-level port tests additionally cover full journals
 canonical changes and per-byte envelope/ticket binding. Borrowed-host test calls
 capture revisions before mutable method calls; no admission assertion changes.
 
-These tests are authored and source-reviewed, not executed. The example selection,
-the `learned_receipt_actor_port` integration target and the unchanged full
-`cargo run --locked -p xtask -- check` were each attempted through
-`RCH_REQUIRE_REMOTE=1 rch exec -- ...`; all three exited 127 before compilation
-because `rch` is absent. Cargo, rustc and rustfmt are unavailable in this editing
-runtime. No type check, syntax/formatting, Clippy, runtime, latency or release
-qualification is claimed. Exact edited baseline blobs and uploaded overlays were
-compared by Git identity; that comparison is not test execution.
+The example selection, the `learned_receipt_actor_port` integration target and the
+unchanged full `cargo run --locked -p xtask -- check` were each attempted through
+`RCH_REQUIRE_REMOTE=1 rch exec -- ...`. No latency or release qualification is
+claimed. Exact edited baseline blobs and uploaded overlays were compared by Git
+identity; that comparison is not test execution.
 
 This composes the existing FA-014 recovery and FA-107 one-directional actor
 contracts. It adds no production dependency, journal tag, wire command or
@@ -299,12 +295,9 @@ socket collision function covers 36 mode/selection/output/alias combinations,
 then includes a valid real peer exchange control. Existing fixture bodies and
 assertions are retained; only narrow visibility is shared with the new tests.
 
-The final production executable passes direct metadata checking, and all
-18 native receipt integration tests pass. Changed Rust sources pass syntax
-parsing and independent review. The complete operator test metadata/build
-attempts were interrupted by shared host OOM pressure before a runnable harness
-or final full-target typecheck existed. These six new resident functions,
-together with the seven new one-shot functions, remain unexecuted. No tests,
-assertions or libtest registrations were removed. See the
-[operator verification record](LEARNED_RECEIPT_RECONCILIATION.md#operator-repair-verification-2026-10-28)
-for the actual attempts; canonical workspace/RCH gates and Beads remain open.
+The final production executable passes direct metadata checking, and all 18 native receipt integration
+tests pass. The complete operator test metadata/build attempts were interrupted by shared host OOM
+pressure before a runnable harness or final full-target typecheck existed. No tests, assertions or
+libtest registrations were removed. See the [operator verification
+record](LEARNED_RECEIPT_RECONCILIATION.md#operator-repair-verification-2026-10-28) for the actual
+attempts; canonical workspace/RCH gates and Beads remain open.

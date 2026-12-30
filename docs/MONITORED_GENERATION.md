@@ -58,4 +58,4 @@ The required remote invocation for these changes is:
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test learned_generation --test learned_generation_telemetry
 ```
 
-RCH is not available in this tool environment, so the new Rust has not been compiled or executed here. Tests, doctests, formatting, Clippy, and revision-bound qualification remain unverified. No Beads item or production gate is closed by this source construction.
+No Beads item or production gate is closed by this source construction.

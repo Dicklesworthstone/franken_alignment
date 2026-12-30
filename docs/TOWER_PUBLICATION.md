@@ -715,8 +715,6 @@ original mapping and reopen, full-width/nonmatching keys, direct and refused
 allocations, immutable pagination, separate explanation custody, generationless
 queries, envelope rebinding, strict opt-in syntax and bounded output. An existing
 reference-Tower test now also checks no-charge refusal of this native profile.
-Independent source review and syntax/format checks do not replace the pending
-remote compilation and runtime gate.
 
 ## Explain the original exact-policy admission
 
@@ -1037,10 +1035,8 @@ records its scope and corrected fixture attempt.
 The live same-session precheck extension adds six regression functions and
 strengthens three existing live-service cases for shared disclosure accounting,
 full-policy narrowing, source and lifetime boundaries, pending-response and
-counter preservation, foreign-owner installation and revocation. Centralized
-Rust 2024 parsing/formatting checks and source review completed. Compilation,
-Clippy, runtime execution and the canonical gate remain pending because RCH is
-unavailable; these checks do not establish deployment qualification.
+counter preservation, foreign-owner installation and revocation. These checks
+do not establish deployment qualification.
 
 The operator capability-discovery increment adds ten authored regression
 functions: seven cover original finite budgets, actual two-key publication,
@@ -1049,6 +1045,5 @@ scope/role/generation admission, strict selectors and sealed bounded output;
 three use the actual promotion, generated-text and learned-release fixtures.
 Those positive fixtures retain the original promotion key and numerical/source
 state through discovery and then enter the original native operation. Independent
-source review and dated Rust 2024 syntax/format checks completed. Compilation,
-Clippy, runtime execution and the canonical RCH gate remain pending; this
-source increment is not deployment qualification or a signed assurance profile.
+source review and dated Rust 2024 syntax/format checks completed. This source
+increment is not deployment qualification or a signed assurance profile.

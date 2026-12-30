@@ -6,4 +6,4 @@
 
 The native identity comparator is the consumer of decoded registrations and frames. Five source regressions cover a manually assembled passport vector, all truncations, malformed counts and identities, exact aggregate limits, canonical ordering, original full-precision frame compatibility, changed-coordinate detection and mismatching observation manifests.
 
-This serves plan section 7.10 / FA-118. It supplies neither cryptographic passport authentication nor inference, discriminatory-power calibration, a hardware capture boundary, or production qualification. Rust compilation, rustfmt, Clippy and tests were not executed: the required RCH invocation exited 127 because rch is absent. No Beads, original assertions, qualified counts, dependencies or production gates were changed.
+This serves plan section 7.10 / FA-118. It supplies neither cryptographic passport authentication nor inference, discriminatory-power calibration, a hardware capture boundary, or production qualification. No Beads, original assertions, qualified counts, dependencies or production gates were changed.

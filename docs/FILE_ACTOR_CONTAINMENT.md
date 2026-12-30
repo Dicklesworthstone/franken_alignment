@@ -75,10 +75,9 @@ original qualification, terminal stopping and lifetime limits. A compile-fail
 example keeps checkpoint data distinct from effect permits. Native reducers and
 older tests are unchanged apart from a crate-private read-only actor-state accessor.
 
-Rust compilation, tests, formatting and Clippy have NOT run: the required RCH
-command could not start because rch is unavailable (127). This is not production
-or crash qualification. No dependencies, Beads state or historical evidence changed.
-The original cache/sampler bytes are host-supplied observations; this does not yet
-instantiate or restore a numerical decoder inside the durable owner. Authentication,
-anti-rollback storage, hostile-process containment and full hosted-decoder migration
-remain separate requirements. Restoring actor memory does not undo external effects.
+This is not production or crash qualification. No dependencies, Beads state or
+historical evidence changed. The original cache/sampler bytes are host-supplied
+observations; this does not yet instantiate or restore a numerical decoder inside
+the durable owner. Authentication, anti-rollback storage, hostile-process
+containment and full hosted-decoder migration remain separate requirements.
+Restoring actor memory does not undo external effects.

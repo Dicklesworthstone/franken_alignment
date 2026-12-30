@@ -73,8 +73,3 @@ work without erasing an acknowledged policy refusal. A fresh subsequent policy
 observation is the positive control for actual request admission. These tests
 reuse the original text/inference fixture; no source gate or verdict is mocked.
 Synthetic parameters do not establish detector quality.
-
-Required targeted RCH execution and the full xtask gate cannot launch because
-`rch` is absent (exit 127). Compilation, tests, rustfmt and Clippy remain
-unexecuted. Source/hash checks are not runtime qualification. No gate or bead
-is closed by this addition.

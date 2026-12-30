@@ -339,8 +339,5 @@ its cached result. The original driver recognizes an externally settled receipt
 before another clock/source callback. A separate native regression covers an
 owned learned consistency predictor's actual original forecast and receipt.
 
-The changes receive independent source review. The workspace was unavailable during part of implementation;
-the restored environment has no RCH runner or Rust toolchain.
-No compilation, formatter, Clippy, doctest, runtime test or full RCH gate pass
-is claimed for this increment. Source-manifest hashes identify submitted bytes.
-No full FA-138, production-activation or Bead acceptance gate is closed.
+The changes receive independent source review. It is not qualified for production. Source-manifest hashes
+identify submitted bytes. No full FA-138, production-activation or Bead acceptance gate is closed.

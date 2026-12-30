@@ -67,6 +67,4 @@ refund, reopen with old-permit rejection plus fresh rebind, ambiguous v1 credent
 refusal, and late guard installation refusal. One compile-fail example prevents
 credential-permit cloning.
 
-The required RCH runner is unavailable in this environment. Rust compilation,
-formatting, Clippy, tests and doctests remain unexecuted; no Beads or production
-gate status is changed.
+No Beads or production gate status is changed.

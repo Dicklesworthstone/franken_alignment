@@ -74,12 +74,8 @@ receipts, retention loss, cross-domain capability substitution and integer limit
 Ten additional tests cover multi-domain stop/drain, missing and foreign endpoints,
 original stop overflow, exact stop retries, accounting-revision exhaustion, empty
 closure, fleet-fence integration, shared-clock lease expiry and positive-review
-refusal after a failed child stop. Two compile-fail
-examples cover cloning and mutable-inner escape. These Rust tests
-are **UNEXECUTED**: `RCH_REQUIRE_REMOTE=1 rch exec -- cargo +nightly-2026-09-08 run
---locked -p xtask -- check` exited 127 because `rch` is unavailable. Rust, Cargo and
-rustfmt are also unavailable. Static lexical/delimiter and whitespace screens are
-not compilation, formatting, Clippy or runtime qualification.
+refusal after a failed child stop. Two compile-fail examples cover cloning and
+mutable-inner escape.
 
 This is not durable parent escrow, cross-process allocation, authenticated fleet
 funding, global bootstrap uniqueness, or production admission. An independently

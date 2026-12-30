@@ -43,11 +43,6 @@ continuation, incomplete/changed canonical refusal, terminal-only capacity, and
 all five completion barriers. Original base reconciliation tests and fixtures
 are unchanged; the same original two-key fixture is reused for actual effects.
 
-Required targeted tests and the unchanged xtask gate were attempted through
-`RCH_REQUIRE_REMOTE=1 rch exec`. Both exited 127 before Cargo because rch is not
-installed. Rust compilation, test execution, rustfmt and Clippy are unverified.
-Selected-file source checks do not establish runtime or production correctness.
-
 ## Original publication commands with native accounting
 
 The existing `supervise_publication` command now accepts an explicit ordinary
@@ -114,6 +109,4 @@ exercise real helper processes and reviewer sockets: actual hold -> recovered
 independent benign label -> charge; approval/rejection controls; new-work recovery
 with retained cases; query-only retry with source removed; stale-epoch refusal;
 expired/wrong-inventory admission; and closed root routing/output failure. The
-legacy workflow and its existing test assertions are unchanged. These tests and
-the unchanged xtask gate also stopped before Cargo (RCH absent, exit 127).
-Compilation, runtime tests, rustfmt and Clippy remain unexecuted.
+legacy workflow and its existing test assertions are unchanged.

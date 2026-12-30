@@ -102,15 +102,13 @@ and may overrun a checkpoint. These are cooperative deadlines, not preemptive
 cancellation, an independent watchdog or a disk/kernel latency guarantee. No
 source readiness or new approval is restored by serving an old receipt.
 
-Regression source uses actual original owners and Unix sockets for old message
-and finish recovery, missing keys before any recovery mutation, published-but-
+Regression source uses actual original owners and Unix sockets for old message and
+finish recovery, missing keys before any recovery mutation, published-but-
 unreconciled history in both observation-only and reconcile-first modes, exact
 configuration/anchor refusals, staging preservation, every pre-fence deadline and
 expiry after Fence, protected socket collisions and closed document/flag parsing.
-At original authoring, these assertions were unexecuted because RCH was unavailable
-in that editing runtime; no compilation, rustfmt, Clippy or test evidence existed.
-Later exact-source results and remaining failures are recorded in
-[implementation status](../IMPLEMENTATION_STATUS.md). Original assertions,
-dependencies, wire commands, journal encodings and qualification gates remain.
-The integration advances the reference
-FA-107/FA-014 stream recovery path, not full packet or production qualification.
+Later exact-source results and remaining failures are recorded in [implementation
+status](../IMPLEMENTATION_STATUS.md). Original assertions, dependencies, wire
+commands, journal encodings and qualification gates remain. The integration
+advances the reference FA-107/FA-014 stream recovery path, not full packet or
+production qualification.

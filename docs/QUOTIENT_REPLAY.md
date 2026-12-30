@@ -106,7 +106,5 @@ order traces take 80 bytes instead of 240, and the comparison replays 24 steps.
 The timing fixture prints a single first-call duration; it establishes no
 operating-system cold-cache or production latency claim.
 
-All fourteen public tests passed on Linux on December 26, 2026, at the source that
-is in the repository since October 19. The official check has not yet passed in full
-at one revision, so FA-093 stays in progress. Even then, bounded execution does not
-prove the independence of arbitrary production callbacks or concurrent schedules.
+All fourteen public tests pass in the official check of December 30, 2026, at
+`48e318b0`. Bounded execution does not prove the independence of arbitrary production callbacks or concurrent schedules.

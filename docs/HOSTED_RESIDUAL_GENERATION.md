@@ -32,7 +32,7 @@ Further generation invalidates historical proposal eligibility through the exist
 
 ## Change record and acceptance targets
 
-The first increment added bounded prompt-to-completion execution and eight source regression tests. The second connected the shared driver to the enforcement-owned numerical host and added seven host tests. The third added complete-prompt numerical admission, independent 75/76-product boundary controls, and host evidence checks for refusal versus complete prefill; it also moved the driver into its own module. There are 17 new unit tests plus one compile-fail authority-separation example. They have not been executed in the development session.
+The first increment added bounded prompt-to-completion execution and eight source regression tests. The second connected the shared driver to the enforcement-owned numerical host and added seven host tests. The third added complete-prompt numerical admission, independent 75/76-product boundary controls, and host evidence checks for refusal versus complete prefill; it also moved the driver into its own module. There are 17 new unit tests plus one compile-fail authority-separation example.
 
 Tests exercise comparison with the original stepwise sampler, stop-token suppression and actual-history retention, malformed input, stale revisions, context and cumulative budget boundaries, held draws, post-computation errors, real actor-state synchronization, old-proposal invalidation, mandatory congress approval, native automatic suspension, and manual suspension. A green gate would establish these declared reference cases, not statistical detector quality, provider authenticity, OS isolation, serving performance or crash durability.
 

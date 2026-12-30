@@ -295,8 +295,7 @@ frames.
 
 The service regression definitions cover reset followed by a settled forecast,
 independent policy promotion, a later forecast and separately approved Finish,
-plus human rejection, Stop and exact-domain admission controls. They have not
-been compiled or executed in this environment.
+plus human rejection, Stop and exact-domain admission controls.
 
 ### Reset a governed recovered Message from a fresh capture
 
@@ -337,10 +336,9 @@ review and a separate human decision. Historical campaign approval supplies no
 new promotion authority after recovery or restoration.
 
 Recovered publication, independent-human rejection, Stop and fresh-checkpoint
-refusal regression definitions accompany this source change. They remain
-unexecuted: the required RCH runner is absent and execution-workspace access was
-intermittently unavailable. Source/API review is separate from compilation,
-qualified formatting, Clippy and runtime qualification. No bead or gate closes.
+refusal regression definitions accompany this source change. Source/API review
+is separate from compilation, qualified formatting, Clippy and runtime
+qualification.
 
 ### Required owned forecasts at the original prompt
 
@@ -369,8 +367,7 @@ does not replenish prediction counts, audit work or numerical lifetime limits.
 
 The regression definitions include post-reset human approve/reject twins and
 resident Message/Message/Finish with one original observer. They are synthetic
-functional controls, not calibration or restart-quality evidence. Compilation,
-execution and the qualified RCH gate remain pending.
+functional controls, not calibration or restart-quality evidence.
 
 ### Select and observe the operation
 
@@ -438,11 +435,8 @@ capability discovery, closed opportunities, queued-to-completed progress,
 strict wire identities, malformed data, authorization and foreign custody.
 Existing reset/recovery and operator-capability tests remain intact.
 
-Independent source review is complete. Compilation, qualified formatting,
-runtime tests, compile-fail execution, Clippy and required RCH qualification
-remain pending because the genuine remote runner is unavailable. Syntax-only
-parsing with the cached older formatter does not qualify these new sources. No
-production gate, behavioral claim or bead is closed.
+Syntax-only parsing with the cached older formatter does not qualify these
+new sources. No production gate, behavioral claim or bead is closed.
 
 See [cooperative native reset stages](COOPERATIVE_STREAM_RESET.md),
 [stream containment](LEARNED_STREAM_CONTAINMENT.md), and

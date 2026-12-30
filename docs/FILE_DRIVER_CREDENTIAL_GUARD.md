@@ -38,6 +38,4 @@ durable owner and is refused by issuer binding. A separate control confirms that
 reconciliation after a terminal receipt needs no credential. The registered-file
 case exercises durable source refresh plus credentialed first publication.
 
-The required RCH runner is unavailable in this environment. Rust compilation,
-formatting, Clippy, tests and doctests remain unexecuted, so these source scenarios
-are not execution qualification. No Beads or production-gate status is changed.
+No Beads or production-gate status is changed.

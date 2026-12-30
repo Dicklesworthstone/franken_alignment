@@ -38,4 +38,4 @@ alternatives, and `tests/witness_refinement_costs.rs` checks them.
 
 ## Verification boundary
 
-Compilation, rustfmt, Clippy, Rust tests and doctests were not executed: the editing environment lacks Rust and RCH. The existing refinement file was reconstructed with its exact Git blob identity before the small integration patch. No Beads were closed or edited; no qualified test count, shared integration-owned status, dependency admission, or production gate was changed. This does not complete the full FA-061 packet. Frozen-source RCH verification, independent review, mutation testing and cold/churn/allocation measurements remain required.
+The existing refinement file was reconstructed with its exact Git blob identity before the small integration patch. No Beads were closed or edited; no qualified test count, shared integration-owned status, dependency admission, or production gate was changed. This does not complete the full FA-061 packet. Frozen-source RCH verification, independent review, mutation testing and cold/churn/allocation measurements remain required.

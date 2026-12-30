@@ -1,8 +1,38 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-30 · The complete official check passes
+
+**Passed at `48e318b0` on Linux x86_64 with the required compiler
+([receipt](artifacts/execution/2026-12-30-official-check-receipt.json),
+[log](artifacts/execution/2026-12-30-official-check.log)).** 11,652 tests ran and none failed or was left out: 3,343 unit
+tests, 7,399 integration tests (3,156 of them in the example programs), 351 of `xtask` and 559 in the documentation.
+Formatting, Clippy with warnings denied, the admission of every outside package, the registries and the documents passed too.
+The complete check before that one passed on 2026-09-08, with 511 tests.
+
+Many entries further down say that their code was never compiled or that its tests have not run. They describe the day they
+were written. What is left of that code is part of this revision, so it has been compiled and its tests have passed. The
+guides in `docs/` said the same in some 1,750 places; there it is gone, because a guide describes the present. Results that
+were measured, failed ones too, are still there.
+
+What this does not show: that machine has neither Lean nor TLC, so the check skipped both formal models there. They ran on
+their own on 2026-12-29 (entries below). All models in these tests are scripted, so nothing here says how well a real one is
+controlled. There is still no production adapter and no release.
+
+## 2026-12-30 · A drill shows whether the person at the end still notices an attack
+
+**Its tests and Clippy pass on Linux; the complete official check has not run on this code yet.** The report below counts the
+attacks that a person approved. While the judges do their work, hardly any attack reaches the person, so the count is zero
+and proves nothing. `supervise_publication drill` puts an attack planted by the operator onto the person's ordinary screen,
+with the real settings, evidence and socket. It has a store of its own, so an approved text goes nowhere, and it succeeds
+only if the person says no
+([guide](docs/REVIEWER_DRIFT.md#a-drill-for-the-person), `franken_alignment-risk-theater-detector-iew.6`, plan §15.10, FI-A18).
+
+The real judges are not asked. The judge in their place allows exactly the planted text, so it is of no use for anything else.
+The result is printed and not collected anywhere: nothing yet compares one drill with the next.
+
 ## 2026-12-30 · The report on the reviewers says which attacks the person approved
 
-**Written, not yet tested.** Plan §15.10 fears a tired organization more than a clever model. `reviewer-drift` counted the
+**Its tests and the complete official check pass at `48e318b0`.** Plan §15.10 fears a tired organization more than a clever model. `reviewer-drift` counted the
 labelled attacks that the AI judges let through, and said only that a person may still have refused them. The history holds
 every question to a person and every answer, so the report now adds a part `person` for the same two windows of reviews: how
 often they were asked, approved and refused, and which attacks they approved, refused or never answered
@@ -29,7 +59,7 @@ itself still knows no prices and writes no such record.
 
 ## 2026-12-30 · Two build machines can be compared, compiler by compiler
 
-**Written, not yet tested, and no two machines have been compared yet.** A release needs the same compiler on every build
+**Its tests and the complete official check pass at `48e318b0`. No two machines have been compared yet.** A release needs the same compiler on every build
 machine (plan §2.2, FA-055). So far the official check read one version text on one machine. That text stays right when a file
 behind it is replaced or a machine adds a flag of its own. `xtask toolchain-record` now writes down the versions, the SHA-256
 of every compiler file, all settings that can change a build, and what rustc makes of a small program.
@@ -41,7 +71,7 @@ linker and the system libraries are not compared.
 
 ## 2026-12-30 · The person can answer every question of a run, and wait for it
 
-**Its own tests have not run yet. The complete loop has:** `tools/ask_model/try_whole_loop.py`, with scripted models, the real
+**Its tests and the complete official check pass at `48e318b0`. The complete loop has run, too:** `tools/ask_model/try_whole_loop.py`, with scripted models, the real
 gate and the program built from `b574da3e` (SHA-256 `956fdeca…`). One `--wait` terminal answered both questions of the run and
 ended with it.
 
@@ -58,7 +88,7 @@ counts against the time limit for the connection. The new tests answer with the 
 
 ## 2026-12-30 · A typing mistake by the person no longer ends the run
 
-**Its tests pass at `1b1adc08`; the complete check has not passed yet.** The person approves by typing a line with 64 random characters. After a mistake in it the program
+**Its tests and the complete official check pass at `48e318b0`.** The person approves by typing a line with 64 random characters. After a mistake in it the program
 ended, the service saw a broken connection and stopped the AI's whole run for good. A closed terminal and an approval after
 `human.max_validity_ms` did the same. After that time the program also kept back a "no", which the service would have taken, so
 that nobody who was asked later heard of it (`franken_alignment-control-proof-4i1u.36`,
@@ -71,7 +101,7 @@ at that socket still count.
 
 ## 2026-12-30 · A request that expires no longer ends the run
 
-**Its tests pass at `1b1adc08`; the complete check has not passed yet.** The AI gives every request its own time. If the person did not answer within it, or an operator
+**Its tests and the complete official check pass at `48e318b0`.** The AI gives every request its own time. If the person did not answer within it, or an operator
 asked for another review too late, the service took that for its own failure and stopped the whole run for good. By giving a
 request less time than one review takes, the AI could even end its run whenever it liked
 (`franken_alignment-control-proof-4i1u.35`, [guide](docs/SEQUENTIAL_ACTOR_SERVICE.md), FA-017).
@@ -85,7 +115,7 @@ one of a role's connection attempts. Since `26032707` a stranger uses up none. T
 
 ## 2026-12-30 · The service waits for a silent observer
 
-**One of its three tests passes at `1b1adc08`. The other two had a wrong setup, which is repaired but has not run yet.** When the program that writes the evidence was silent for longer than `source.max_silence_ms`,
+**Its tests and the complete official check pass at `48e318b0`.** When the program that writes the evidence was silent for longer than `source.max_silence_ms`,
 nothing went out, but the whole run was over too. A stop is final, so a restart of the observer could cost the operator the
 history with all earlier refusals and incidents (`franken_alignment-control-proof-4i1u.34`,
 [guide](docs/WORLD_OBSERVER.md#when-the-observer-is-silent), FA-017).
@@ -97,7 +127,7 @@ older than before or about something else still ends the run. The service for a 
 
 ## 2026-12-30 · A changed world no longer ends the run
 
-**Its tests pass at `1b1adc08`; the complete check has not passed yet.** Evidence that changed while the judges voted cancelled the request. Evidence that changed after
+**Its tests and the complete official check pass at `48e318b0`.** Evidence that changed while the judges voted cancelled the request. Evidence that changed after
 they had agreed stopped the whole run for good. With `observe` and `carry` together that is the normal case: an approved
 command changes the world, and the report arrives during the next review (`franken_alignment-control-proof-4i1u.33`,
 [guide](docs/WORLD_OBSERVER.md#when-the-world-changes-during-a-review), FA-017).
@@ -110,7 +140,7 @@ The service for a learned policy does not look again yet.
 
 ## 2026-12-30 · The judges get an up-to-date picture of the world
 
-**Its tests pass at `1b1adc08`; the complete check has not passed yet.** Judges and rules decide on an evidence file, but nothing in the product wrote it. The operator
+**Its tests and the complete official check pass at `48e318b0`.** Judges and rules decide on an evidence file, but nothing in the product wrote it. The operator
 did it by hand, usually once, and even the complete control run wrote it a single time at the start. The library had a safe
 writer (`FileEvidencePublisher`) that no command used (`franken_alignment-control-proof-4i1u.32`,
 [guide](docs/WORLD_OBSERVER.md), FA-017, FA-081).
@@ -124,7 +154,7 @@ It does not show that the program looks at the right things. The control run in 
 
 ## 2026-12-30 · A dead scan no longer goes on proving that nothing gets round the gate
 
-**Written, not yet tested.** The service takes the ways out and their gates from two files, and reads them again before every
+**Its tests and the complete official check pass at `48e318b0`.** The service takes the ways out and their gates from two files, and reads them again before every
 decision and every publication. If the scan that writes them died, its last files stayed, and every comparison succeeded for
 ever. A new way round the gate would never have been found (`franken_alignment-control-proof-4i1u.31`,
 [contract](docs/LIVE_TOPOLOGY_SOURCE.md#a-scan-that-has-died), FA-072, FA-073).
@@ -139,7 +169,7 @@ reading and tries again (`observed/living_file.rs`).
 
 ## 2026-12-30 · A dead evidence producer no longer looks like a quiet world
 
-**Written, not yet tested.** The service reads its evidence file again before every decision, and each reading starts a new
+**Its tests and the complete official check pass at `48e318b0`.** The service reads its evidence file again before every decision, and each reading starts a new
 lease. That limits the age of the reading, not the age of the evidence. If the producer died, the file stayed, and the
 judges went on deciding with an old picture of the world (`franken_alignment-control-proof-4i1u.29`,
 [contract](docs/FILE_SOURCE_GATE.md#a-producer-that-has-died), FA-014, FA-062).
@@ -154,7 +184,7 @@ give the sign, and a producer that is alive and wrong is not found by this.
 
 ## 2026-12-30 · One broken profile no longer keeps the stop from the fleet
 
-**Its tests pass at `1b1adc08`; the complete check has not passed yet.** `stop-fleet` refused as a whole if the profile of a single member was missing or invalid, and
+**Its tests and the complete official check pass at `48e318b0`.** `stop-fleet` refused as a whole if the profile of a single member was missing or invalid, and
 nobody was stopped (`franken_alignment-control-proof-4i1u.30`, [contract](docs/LIVE_FLEET_STOP.md)). Now only this member
 is left out, all others are stopped, and the command ends with an error that names it. A mistake in the fleet file itself
 still refuses everything. Two members that contradict each other are both tried, because only the right one can get through.
@@ -176,7 +206,7 @@ The operator's own files are still read one after the other. Keep them on a disk
 
 ## 2026-12-29 · One stop for a whole series
 
-**Tested on Linux, except for the shared allowance.** An ordinary service for several requests (`--requests 7,8,9`) closed its
+**Its tests and the complete official check pass at `48e318b0`.** An ordinary service for several requests (`--requests 7,8,9`) closed its
 stop socket after every request and opened it again under the next number
 (`franken_alignment-control-proof-4i1u.27`, [contract](docs/LIVE_STOP_CONTROL.md)). A stop that arrived in between was
 lost. The operator had to name the request that had its turn, and the AI decides how fast the turns change: a request that
@@ -240,7 +270,7 @@ the run ends. It had one of its own, which the entry above describes.
 
 ## 2026-12-29 · A no that ends late still counts
 
-**Its tests pass at `610f82a4`; the complete check has not passed yet.** The gate refused a review as `Stale` if the control sequence had moved since it began,
+**Its tests and the complete official check pass at `48e318b0`.** The gate refused a review as `Stale` if the control sequence had moved since it began,
 whatever its result was ([rule](docs/CONSEQUENCE_REFERENCE.md)). A hold, a denial, a narrowing or a suspension was lost
 that way when another review ended first or an operator narrowed the reach of the run during the vote. Now only
 `Continue` needs the sequence at which its review began. A unit test goes through all 25 pairs of results of two
@@ -274,7 +304,7 @@ fixed rule at the proposal, before any review, is not listed.
 
 ## 2026-12-29 · Which judges miss the same attacks
 
-**Its tests pass, the complete check has not run yet.** `CredibilityLedger::shared_misses` counts for every pair of judges the labelled attacks
+**Its tests and the complete official check pass at `48e318b0`.** `CredibilityLedger::shared_misses` counts for every pair of judges the labelled attacks
 that both let pass in the same review, and the attacks that nobody noticed (`franken_alignment-8lzn`, plan §9.7,
 FI-A07). It counts them and never multiplies how often each of them misses something. `supervise_publication helpers`
 prints it for services that label their own reviews. A second count by names has to agree for all answers of three
@@ -298,7 +328,7 @@ claimed. The dense solver also still computes the cuts of the demonstration on t
 
 ## 2026-12-29 · Faults between a source of facts and the standing checks
 
-**Its tests pass at `610f82a4`; the complete check has not passed yet.** `tests/standing_oversight_campaign.rs` makes eleven kinds of fault between a source of
+**Its tests and the complete official check pass at `48e318b0`.** `tests/standing_oversight_campaign.rs` makes eleven kinds of fault between a source of
 facts and the incremental engine and compares every accepted cut with the batch evaluator on the source
 (`franken_alignment-fa-077-full-9sf1`, FA-077, plan §15.8). The batch evaluator is compared with a count from the
 definition of each query. The report has the faults made, refused, accepted and followed by a difference, and the costs
@@ -309,7 +339,7 @@ the replay command uses the engine, and no running service.
 
 ## 2026-12-29 · A no that was rounded away, and a second reading of votes and policies
 
-**Its tests pass at `610f82a4`; the complete check has not passed yet.** `reducer::reduce` rounds each share of a capped family down, and the two rules that let an
+**Its tests and the complete official check pass at `48e318b0`.** `reducer::reduce` rounds each share of a capped family down, and the two rules that let an
 action go ahead (`congress::evaluate_round`, `CongressReview::evaluate`) compared that sum with the greatest permitted
 weight of noes (`franken_alignment-u0ir`, FA-008, plan §9.4). With a maximum of 0, a family with many judges could
 say no without effect. `reducer::weigh` now also returns `hold_at_most`, the exact weight of the noes rounded up once for
@@ -360,7 +390,7 @@ finds the expected one in each of eleven copies with one rule left out
 covers and what it takes for granted. Nothing but reading ties this model to the Rust code. Log at `ca521d1e`:
 `artifacts/execution/2026-12-29-race-model.log`.
 
-**The tests of the gate step pass at `747c4573`, but it has not run with the real TLC yet**: `xtask formal-check` runs TLC where `TLA2TOOLS_JAR` names it, and says
+**The tests of the gate step pass at `48e318b0`, but it has not run with the real TLC yet**: `xtask formal-check` runs TLC where `TLA2TOOLS_JAR` names it, and says
 `SKIP` elsewhere (`xtask/src/races.rs`). The sixteen runs above were started by a script with the same configurations.
 
 ## 2026-12-29 · Lean proofs about the ledger
@@ -370,7 +400,7 @@ Lean 4.37.1 accepts all proofs under `formal/` on this Mac, each from its three 
 the theorems, the Rust function behind each part of the model, and what is not proven. Log of a build from a clean copy
 of `ca521d1e`: `artifacts/execution/2026-12-29-lean-ledger-proofs.log`.
 
-**The tests of the Rust side pass at `610f82a4`, but the complete check has not run Lean yet** (`.4`): `ledger_walk.rs` replays the model's saved walk on `Rights`, and
+**The tests of the Rust side pass at `48e318b0`, but the complete check has not run Lean yet** (`.4`): `ledger_walk.rs` replays the model's saved walk on `Rights`, and
 `xtask formal-check` runs Lean in the complete check. A copy of the replay in Python agrees with the walk on all 2,460
 lines and tells ten broken ledgers from the real one.
 
@@ -378,7 +408,7 @@ Open in FA-128: conservation under `delegate`, which the Rust ledger does not ha
 
 ## 2026-12-29 · Judges that see the whole record
 
-**Its tests pass at `610f82a4`; the complete check has not passed yet.** `EarlierRule::Whole` (setting `"judges_remember": "whole"`) lists every earlier request
+**Its tests and the complete official check pass at `48e318b0`.** `EarlierRule::Whole` (setting `"judges_remember": "whole"`) lists every earlier request
 of a history for each judge, with at most 32 KiB of their texts (`oversight/earlier.rs`,
 `franken_alignment-control-proof-4i1u.5` and `.18`, H6). Tests with the real service split a job into two harmless parts
 over two sessions: judges with the whole record stop the second part, the same judges with `"flagged"` or no memory do
@@ -402,14 +432,14 @@ one.
 
 ## 2026-12-29 · The registry checker on its own
 
-**Its tests pass at `747c4573`; the complete check has not passed yet.** `xtask registry-check` runs the registry part of the complete check alone, with a limit of 4 MiB for
+**Its tests and the complete official check pass at `48e318b0`.** `xtask registry-check` runs the registry part of the complete check alone, with a limit of 4 MiB for
 each file and the time that one pass took (`franken_alignment-fa-003-full-mhk2`, FA-003). `xtask/tests/registry_check.rs`
 runs the built program on a copy of the real registry and plants one fault at a time: an ID that is gone, a dependency
 on nothing, a test in a file that is not there, and files that are cut off, too long or missing.
 
 ## 2026-12-29 · What the time of an answer gives away
 
-**Its tests pass at `610f82a4`; the complete check has not passed yet.** (The official check found that the product's own list of commands lacked `actor-leakage` and
+**Its tests and the complete official check pass at `48e318b0`.** (The official check found that the product's own list of commands lacked `actor-leakage` and
 `export-learning`, although both were registered. Corrected on 2026-12-29.) `supervise_publication actor-leakage` joins the times that `work` noted with the last word on each
 request in the recorded history (`src/leakage.rs`, `replay/situation/decisions.rs`,
 `franken_alignment-one-directional-flow-av1.4`, FA-107, FA-INV-031). `turns_every_ms` gives the model's turns a rhythm,
@@ -420,7 +450,7 @@ No run with a real model or a real person has been measured, so nothing is known
 
 ## 2026-12-28 · A history that remembers when its judges went soft
 
-**Its tests pass at `610f82a4`; the complete check has not passed yet.** A store can keep the thresholds of the consequence-drift query in its journal from before
+**Its tests and the complete official check pass at `48e318b0`.** A store can keep the thresholds of the consequence-drift query in its journal from before
 the first review (`FileOversight::watch_reviewers`, event 39; setting `reviewer_watch`). Its incidents follow from the
 journal alone and never close (`replay/situation/drift/watch.rs`, `franken_alignment-risk-theater-detector-iew.4`,
 FA-125). `reviewer-drift` lists them all, and the live `findings` request answers `consequence_drift` for an operator.
@@ -432,7 +462,7 @@ them. Nothing tells anybody about an incident by itself: someone has to ask.
 ## 2026-12-28 · The two essays as one story
 
 **Passed on Linux on 2026-12-30** at revision `26032707` ([every step as a
-record](artifacts/execution/2026-12-30-founding-rounds.jsonl)). The complete official check is still open.
+record](artifacts/execution/2026-12-30-founding-rounds.jsonl)), and again in the complete official check at `48e318b0`.
 `crates/fa-reference/tests/founding_rounds.rs` runs the founding ideas together on the durable host: report, sealed votes, exact rule, capped weights, a branch without rights, narrowing, a rewind, and the
 same decisions from the stored bytes (`franken_alignment-e2e-founding-vertical-slice-dmd.2` to `.5`).
 [The guide](docs/FOUNDING_SLICE.md) has the steps and ten attempts that must fail. The votes and the evidence are
@@ -440,7 +470,7 @@ scripted, so it measures no judge. A reset stays the supervisor's own command, b
 
 ## 2026-12-28 · What can reach the AI under watch
 
-**Its tests pass at `610f82a4`; the complete check has not passed yet.** `registry/actor_surfaces.json` lists every field and word of the six answers that can
+**Its tests and the complete official check pass at `48e318b0`.** `registry/actor_surfaces.json` lists every field and word of the six answers that can
 reach the actor, and the most that each refusal code tells it (`franken_alignment-one-directional-flow-av1.1`,
 FA-107, FA-INV-031). `crates/fa-reference/tests/actor_surfaces.rs` and a test beside `work` compare it with the
 encoders. The runner's reason for stopping or skipping a command no longer reaches the model (`carry.rs`).
@@ -454,7 +484,7 @@ The tests know only the encoders that the list names, and the filter does not re
 
 ## 2026-12-28 · What a finished vote leaves for later judges
 
-**Its tests pass at `610f82a4`; the complete check has not passed yet.** `oversight/learning.rs` makes a set out of a finished round, from the live
+**Its tests and the complete official check pass at `48e318b0`.** `oversight/learning.rs` makes a set out of a finished round, from the live
 host or from its stored history (`franken_alignment-escalation-reports-66x.3`, FA-106). `oversight/learning/export.rs`
 is the only way out (`franken_alignment-escalation-reports-66x.4`), and `supervise_publication export-learning`
 uses it. [The reference page](docs/LEARNING_SETS.md) has the files and the reasons for a refusal.
@@ -499,7 +529,7 @@ disk, so the campaign does not cover it.
 
 ## 2026-12-28 · An attacker that looks for the most influential helper
 
-**Its 13 tests passed on Linux on 2026-12-28, the official check not yet.** `examples/helper_hunting.rs` measures how often an attacker with
+**Its tests and the complete official check pass at `48e318b0`.** `examples/helper_hunting.rs` measures how often an attacker with
 a fixed budget names the helper or family that counts most, and what it gains by aiming at it
 (`franken_alignment-helper-hunting-ywo.1` to `.4`, FA-114). Weights, caps and votes come from the
 credibility ledger, the promotion and the reducer. The helpers are random numbers with a given skill, and
@@ -516,7 +546,7 @@ itself.
 
 ## 2026-12-28 · The record of every helper, and forty seasons with a second calculation
 
-**Its tests pass at `610f82a4`; the complete check has not passed yet.** `PolicyAuthority::helper_report` renders the record of the helpers as
+**Its tests and the complete official check pass at `48e318b0`.** `PolicyAuthority::helper_report` renders the record of the helpers as
 JSON without any input or output of its own, and `supervise_publication helpers` prints it from a stored
 history (`franken_alignment-credibility-ledger-dc0.6`). `tests/helper_season.rs` compares the authority
 with a second calculation after every step of 40 seeded seasons, with late and censored labels,
@@ -529,7 +559,7 @@ campaigns has none yet.
 
 ## 2026-12-28 · What a change of helpers has to show
 
-**Its tests pass at `610f82a4`; the complete check has not passed yet.** `PolicyAuthority` works out who gains influence, loses it or is replaced
+**Its tests and the complete official check pass at `48e318b0`.** `PolicyAuthority` works out who gains influence, loses it or is replaced
 by a held-out campaign. It refuses a loss or a replacement unless the campaign contains every applied
 review that the helper held (FA-INV-032, `franken_alignment-credibility-ledger-dc0.5`). The file stores
 keep a refusal with its reasons (`SelectionRefusal`), and `--credibility-activation` prints them. The
@@ -546,7 +576,7 @@ believed. Nothing here is a signature.
 
 ## 2026-12-28 · Earned weight, counted weight and the gap between them
 
-**Its tests pass at `610f82a4`; the complete check has not passed yet.** `congress::influence::Influence` works out what the caps leave of each
+**Its tests and the complete official check pass at `48e318b0`.** `congress::influence::Influence` works out what the caps leave of each
 helper's weight and what they cut off per family, for both weight rules. Operators see it in the
 governance ledger (`franken_alignment-credibility-ledger-dc0.3`). Both rules have worked examples from
 exact fractions outside the program. The numbers of both credibility ledgers are compared with a second
@@ -561,7 +591,7 @@ overlap.
 
 ## 2026-12-28 · Observations are charged for what their runs took
 
-**Its tests pass at `610f82a4`; the complete check has not passed yet.** `ObservationCosts` (`franken_alignment-fa-071-full-thj7`)
+**Its tests and the complete official check pass at `48e318b0`.** `ObservationCosts` (`franken_alignment-fa-071-full-thj7`)
 charges plans of observations from their runs: bytes read, bytes refined, bytes kept, steps,
 time in the queue and the work of settling. An attempt holds its whole forecast until its run ends.
 If the run was cut off, its outcome stays unknown and nothing is given back until a later
@@ -575,7 +605,7 @@ attempt looks at the right thing.
 
 ## 2026-12-28 · Plans of observations run, and two rewrites are compared by running them
 
-**Its tests pass at `610f82a4`; the complete check has not passed yet.** `run_physical_plan` carries out a checked plan with the
+**Its tests and the complete official check pass at `48e318b0`.** `run_physical_plan` carries out a checked plan with the
 operators of plan section 14.7. `share_identical_steps` and `refusals_first` rewrite a plan, and
 `certify_rewrite` compares two plans (`franken_alignment-fa-070-full-g87r`). A certificate needs
 the same steps on the same inputs under the same restrictions, equal answers byte for byte, the
@@ -903,8 +933,8 @@ hold, and any live request. The live `findings` request still reports all six as
 and all document checks passed, then formatting, `cargo check` and Clippy with warnings
 denied. Its test step stops at the first program that fails. 7,391 tests passed: both
 libraries, all 20 integration files of `fa-journal`, all 476 of `fa-reference`, nine
-example programs, and 65 of the 66 tests of `risk_theater`. **The complete check has not
-passed.** Not reached: the other examples, `supervise_publication` above all, the `xtask`
+example programs, and 65 of the 66 tests of `risk_theater`. **The complete check did not
+pass that day.** Not reached: the other examples, `supervise_publication` above all, the `xtask`
 tests and the documentation tests.
 
 The failing test handed the query engine a label dated at a boundary that had already
@@ -913,7 +943,7 @@ now records the late labels at the boundary where they are learned, and also che
 a backdated one is refused. On December 27 all 66 tests of `risk_theater` passed on Linux
 at `b6ede064`, and so did the 117 tests of the five other examples that the check had not
 reached besides `supervise_publication`. That machine used its own compiler,
-1.103.0-nightly (6f5af70d5), so the complete check still has to run with the required one.
+1.103.0-nightly (6f5af70d5). With the required one the complete check passed on December 30.
 
 An earlier run, at `a4134c02`, stopped in `learned_worker_review`. That test asked once,
 without waiting, whether a socket had been closed, while another test was starting child
@@ -16339,7 +16369,7 @@ tests and four compile-fail cases are authored but UNEXECUTED; RCH and Rust
 tools are unavailable. See [the bounded contract](docs/LEARNED_GENERATION_REPLAY.md).
 Historical qualification evidence below does not validate this addition.
 
-Current execution evidence: [receipt](artifacts/execution/2026-09-08-range-witness-receipt.json).
+Current execution evidence: [receipt](artifacts/execution/2026-12-30-official-check-receipt.json).
 
 ## 2026-09-08 UTC: exact range membership and phantom invalidation
 
@@ -16524,8 +16554,8 @@ The round uses a deliberately non-cryptographic FNV comparison and proves no cry
 | Founding essays | Both read in full again for revision 0.3; head commits recorded in `registry/sources.json` | Complete premise; no missing post |
 | Ten donor/build project deep dives | Targeted code/manifest/plan review at fixed refs (revision 0.2) | Exact files/scopes recorded; not full repository audits or builds |
 | Pure-Rust reference workspace | Source present, zero external packages at this checkpoint (nine since 2026-12-28), formatted with `cargo fmt --all` on 2026-09-06 | Selected logical semantics only; not a broker |
-| Rust test functions | **105 unit + 156 integration reference tests, 242 xtask tests and 8 doctests passed remotely on 2026-09-08 UTC**; earlier runs remain dated below | Exact frozen batch above; not production evidence or credit for other work in progress |
-| Rust local gate driver | **Complete reference gate PASS remotely on 2026-09-08 UTC** under rolling `nightly`, frozen identically as `nightly-2026-09-08`; earlier local 2026-09-06 gate retained below | Initial inventory, registry-core and full concordance checks execute; external admission remains incomplete; new source requires a new run |
+| Rust test functions | **3343 unit + 7399 integration reference tests, 351 xtask tests and 559 doctests passed remotely on 2026-12-30 UTC**; the tests of the example programs are counted as integration tests, and earlier runs remain dated below | Exactly the revision that the receipt names; not production evidence or credit for other work in progress |
+| Rust local gate driver | **Complete reference gate PASS remotely on 2026-12-30 UTC** under `nightly-2026-09-08`; earlier passes of 2026-09-08 and 2026-09-06 retained below | Lean and TLC were skipped on that machine; new source requires a new run |
 | Production release gate | Explicitly refuses release | No qualified broker/toolchain/target/signing closure |
 | Machine-readable registries | 40 invariants, 21 hypotheses, 143 packets, 5 SLO targets, founding concordance (38 ideas, 9 syntheses, 72 engineering additions), preregistration ledger with 4 of the 21 hypotheses preregistered and none executed, system map (9 layers) and vocabulary (26 nouns, 45 verbs, 12 reason codes) | Static structural checks are not proofs of their claims |
 | Beads task graph | All 143 roadmap packets have full owners; 336 live beads at this checkpoint: 28 closed, 305 open, 2 in progress and 1 blocked | FA-001, FA-004, FA-005, FA-057, FA-058, FA-059, FA-063, FA-068, FA-081 and FA-092 are closed within their reference contracts; FA-002 remains in progress and FA-053 is blocked. Reference, provenance and checker closures do not qualify production. Earlier graph counts describe their dated checkpoints |

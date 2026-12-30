@@ -258,9 +258,7 @@ IDs, Unicode boundaries, empty input, literal controls, cursor partitioning,
 archive binding, malformed templates, and finite bounds. Caller regressions
 exercise worker configuration, monitor training and publication/recovery.
 
-These regressions are authored and source-reviewed. All eighteen changed Rust
-sources passed nonmutating syntax parsing with rustfmt from the qualified
-nightly-2026-09-08 toolchain, with unchanged source bytes. Syntax parsing is not a
-formatting or type check. The 2026-10-17 required remote-only RCH attempt refused
-local fallback because its daemon was unavailable (exit 103). Compilation,
-Clippy, runtime tests, packet closure and production qualification remain open.
+All eighteen changed Rust sources passed nonmutating syntax parsing with rustfmt
+from the qualified nightly-2026-09-08 toolchain, with unchanged source bytes.
+Compilation, Clippy, runtime tests, packet closure and production qualification
+remain open.

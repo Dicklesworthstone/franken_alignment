@@ -31,4 +31,4 @@ Source tests compare reconstructed inputs with the originals, use an independent
 
 Scripted I/O tests exercise bytewise delivery, the complete-roster barrier, blocked flushes without request replay, malformed commitments beside a valid peer, truncated reveals, oversized salts without body consumption, interrupted writes and permanent broken pipes. These are deterministic fault fixtures, not claims of real provider isolation or empirical model safety.
 
-September 11, 2026: code and tests added, with no new crate or dependency. Rust/Cargo/rustfmt/RCH/br remain unavailable in this editing environment. The tests have not been compiled or executed here and do not close their production beads. Historical execution evidence does not qualify these changes. Authenticated worker identities, process sandboxing, model execution/capture attestation and qualified runtime scheduling remain separate work.
+September 11, 2026: code and tests added, with no new crate or dependency. Authenticated worker identities, process sandboxing, model execution/capture attestation and qualified runtime scheduling remain separate work.

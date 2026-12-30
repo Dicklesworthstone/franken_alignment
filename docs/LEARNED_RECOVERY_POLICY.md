@@ -162,6 +162,4 @@ They distinguish successful matching recovery from missing, altered or malformed
 expectations and check that refusal leaves canonical and staged history
 unchanged. Creation and resident-sequence cases protect the bootstrap boundary.
 
-Source review does not qualify the change. Compilation, runtime tests and the
-canonical gate remain pending on the repository's required RCH runner. Existing
-roadmap acceptance and guard requirements remain in force.
+Existing roadmap acceptance and guard requirements remain in force.

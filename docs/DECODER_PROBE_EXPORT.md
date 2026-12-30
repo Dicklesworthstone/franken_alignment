@@ -51,10 +51,9 @@ plans or misdeclare lineage/labels, so this is not governance or provenance proo
 
 ## Source validation status
 
-Seven new integration scenarios cover exact coefficient export, direct/imported
-monitor and raw-decoder equivalence, learned sticky alarms, failed evaluation,
-whole-plan preflight, persistent budgets, strict configuration and numerical
-failure. All source/tests are uncompiled and unexecuted in this environment. RCH is absent;
-no historical run or production qualification is promoted. The small JSON under
-tests/fixtures/decoder_probe_campaign.json is explicitly synthetic fixture data,
-not a detector recommended for any real model or production workload.
+Seven new integration scenarios cover exact coefficient export, direct/imported monitor and
+raw-decoder equivalence, learned sticky alarms, failed evaluation, whole-plan preflight,
+persistent budgets, strict configuration and numerical failure. No historical run or
+production qualification is promoted. The small JSON under
+tests/fixtures/decoder_probe_campaign.json is explicitly synthetic fixture data, not a
+detector recommended for any real model or production workload.

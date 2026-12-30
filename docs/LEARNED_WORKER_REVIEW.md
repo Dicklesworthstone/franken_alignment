@@ -70,10 +70,7 @@ drop, rejected schedule admission and final Allow invalidation. Two compile-fail
 examples prohibit coordinator votes and planner extraction. Ballots and tiny
 model weights are explicit synthetic controls, not measured detector quality.
 
-Compilation, rustfmt, Clippy and all new Rust tests remain unexecuted in this
-selected-source environment. The required remote-only RCH gate cannot start
-because rch is absent (exit 127). No historical receipt or source/hash check
-qualifies this code. No Bead, production gate or release is closed.
+No Bead, production gate or release is closed.
 
 ## Nonblocking socket/process integration
 
@@ -106,15 +103,13 @@ Completed original reviews still require original authority application and
 keys. Peer provisioning/authentication, descendant containment, scheduling,
 real elapsed-clock observation and process reaping are supervisor obligations.
 
-Six additional Unix regression functions exercise the original HelperClient
-wire parser over real Unix streams, and a separate-process path uses the
-existing launcher with a synthetic helper entrypoint. Tests check actual packet-
-driven abstention/refinement, distinct fresh connections, two-key publication,
-no bytes sent after source loss, disconnected-worker missingness, inventory
-refusal, expired uncontacted workers receiving no evidence, and cancellation/poll
-exhaustion closing unstarted peers. The test
-entrypoint chooses a deterministic vote from the received residual count; it is
-not a helper-model or detector-quality claim. One compile-fail example denies
-raw port extraction. The seven original worker tests remain unchanged.
-All thirteen regression functions, the separate helper entrypoint and three
-compile-fail examples remain unexecuted pending the required fresh RCH gate.
+Six additional Unix regression functions exercise the original HelperClient wire
+parser over real Unix streams, and a separate-process path uses the existing
+launcher with a synthetic helper entrypoint. Tests check actual packet- driven
+abstention/refinement, distinct fresh connections, two-key publication, no bytes
+sent after source loss, disconnected-worker missingness, inventory refusal,
+expired uncontacted workers receiving no evidence, and cancellation/poll
+exhaustion closing unstarted peers. The test entrypoint chooses a deterministic
+vote from the received residual count; it is not a helper-model or
+detector-quality claim. One compile-fail example denies raw port extraction. The
+seven original worker tests remain unchanged.

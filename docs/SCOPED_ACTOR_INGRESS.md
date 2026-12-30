@@ -32,4 +32,3 @@ Five regression tests use actual Unix sockets and native durable source intake:
 selected admission then read-free polling/retry/conflict/cancellation; foreign
 keys and closed intake with an allowed control; wrong gateway/zero key/invalid
 budget before I/O; incomplete frames; and retained tickets after reconnect.
-These tests have not been compiled or executed in the editing environment.

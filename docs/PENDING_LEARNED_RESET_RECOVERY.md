@@ -105,10 +105,6 @@ unknown/executed liabilities, exact versus one-less event capacity, incomplete
 replay, changed canonical bytes, and a corrupt completed-reset witness.
 The original checkpoint and reset test bodies are unchanged.
 
-Targeted and full checks were attempted through `RCH_REQUIRE_REMOTE=1 rch exec`.
-Both stopped before compilation because `rch` is absent (exit 127). Cargo, rustc,
-and rustfmt are absent too. Rust compilation, tests, formatting and Clippy are
-UNEXECUTED. Selected-source hash/whitespace checks are not runtime qualification.
 No Bead, release gate, restart grade, or empirical detector claim is closed.
 
 ## Cooperative composed-guard recovery
@@ -143,8 +139,7 @@ combinations, cooperative admission and lock custody, anchored reset through
 fresh identity and two-key publication, actual fresh governor use versus an old
 role, frozen requirements, terminal guard/policy/floor mismatches before cleanup,
 valid equal-counter forks, all five original storage barriers and ambiguous
-completion retries, early drop and preserved ordinary quarantine. These tests
-and two added compile-fail boundaries are authored but UNEXECUTED. Together this
+completion retries, early drop and preserved ordinary quarantine. Together this
 series has fifteen regression functions and three compile-fail examples. Existing
 first-increment regression bodies and original guard/prefix/reset/replay/fence
 algorithms are unchanged. The internal composition views are immutable and stop

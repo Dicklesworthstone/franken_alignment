@@ -74,7 +74,6 @@ BOTH stores, and original reserved/sent/executed/expired liabilities. Existing
 test assertions and storage-fault seams remain intact. The fixtures use actual
 original journals and two-key effects, not imported successful stop reports.
 
-Source-only status: tests, Rust compilation, formatting and Clippy are UNEXECUTED.
 Targeted coordinator tests and the unchanged full xtask verifier were attempted
 with RCH_REQUIRE_REMOTE=1; both stopped at missing rch (exit 127) before Cargo.
 The selected-file worktree is not a full checkout. Source/hash checks are not

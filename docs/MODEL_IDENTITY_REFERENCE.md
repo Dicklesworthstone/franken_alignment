@@ -15,9 +15,7 @@ was added. The source kernel is `activation::identity`; its owning consumer is
 `oversight::identity`. Identity mismatch uses the original authority's existing
 fencing transaction, not a separately maintained budget or an advisory score.
 
-Rust compilation, formatting, Clippy, tests and the required RCH gate have NOT
-run in this session. The active environment has no Cargo/rustc/rustfmt/RCH. No
-bead is closed, no historical execution receipt is reused, and the original
+No bead is closed, no historical execution receipt is reused, and the original
 FA-118 acceptance criteria are not reduced to the tests in this reference model.
 
 ## Passport and actual anchor comparisons
@@ -160,7 +158,6 @@ capture gaps, replayed captures, foreign roles, actor/policy change, reset and
 restrictive-review availability. Two compile-fail doctests enforce observer
 nonclonability and the lack of an observation-to-Permit conversion.
 
-These eighteen Rust test functions and two doctests are unexecuted source.
 First the comparison kernel and registration bounds landed; then the shared
 mismatch latch, original-ledger fence and full oversight/stream integration.
 No existing assertion or verification gate was weakened.

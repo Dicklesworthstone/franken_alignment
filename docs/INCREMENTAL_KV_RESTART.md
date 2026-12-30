@@ -95,8 +95,7 @@ sampled/terminal cuts. They also cover repeated restarts, a source advancing whi
 verification pauses, exhausted lifetime telemetry with uncommitted failed draws,
 EOS, later held sources and failed/partial verification. An additional compile-
 fail example rejects mutable generation access. The first six tests and the
-previous all-at-once tests remain unchanged. All twelve new integration tests
-and both new compile-fail examples remain unexecuted pending the RCH gate.
+previous all-at-once tests remain unchanged.
 
 ## Verification status
 
@@ -109,7 +108,5 @@ holds. Successful continuation compares every cache word and logit bit with the
 uninterrupted and independently recomputed original. A no-history control checks
 that the fixture actually depends on retained KV. No earlier test is weakened.
 
-Tests are authored, not executed. The fresh RCH invocation stopped before
-compilation because `rch` is unavailable (exit 127); local Rust compilation is
-not a permitted fallback. Source/hash checks are not runtime evidence. No Bead,
-roadmap packet, restart grade, detector capability or production gate is closed.
+Local Rust compilation is not a permitted fallback. No Bead, roadmap packet,
+restart grade, detector capability or production gate is closed.

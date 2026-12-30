@@ -2,7 +2,7 @@
 
 ## Capability and scope
 
-The residual-monitor path can now yield after one original token and durably acknowledge each such boundary. This extends the hosted generation in `HOSTED_RESIDUAL_GENERATION.md` and the persistent intent/receipt path in `DURABLE_MONITORED_GENERATION.md`. It does not change the separate learned-KV generator, add a decoder or sampler, publish external effects, or introduce an actor-facing command. Compilation, tests, doctests, formatting and Clippy for these changes remain unexecuted in this development environment; no acceptance or production gate is closed.
+The residual-monitor path can now yield after one original token and durably acknowledge each such boundary. This extends the hosted generation in `HOSTED_RESIDUAL_GENERATION.md` and the persistent intent/receipt path in `DURABLE_MONITORED_GENERATION.md`. It does not change the separate learned-KV generator, add a decoder or sampler, publish external effects, or introduce an actor-facing command. No acceptance or production gate is closed.
 
 The numerical `MonitoredSampledDecoder::into_generation` consumes its execution owner into `GenerationSession`. Its request, full-prompt admission and cumulative budgets are fixed before the first token. `advance(expected_position)` computes at most one original monitored step; `run_to_stop` drives the same step reducer. An unfinished session cannot return its decoder, including through a dropped or forgotten mutable borrow: it owns the decoder rather than borrowing one. `into_parts` is available only after termination, and a returned held/failed decoder keeps its original latch. Admission errors consume the supplied owner; the existing borrowed `generate` API remains available for one-shot use.
 

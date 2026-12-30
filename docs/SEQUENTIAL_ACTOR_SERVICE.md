@@ -26,10 +26,9 @@ foreign/malformed schedules, unchanged connection accounting and exact/one-over
 schedule bounds. Existing assertions and fixtures remain unchanged.
 
 The native handoff landed first; the executable integration is described below.
-The required RCH xtask attempt returned exit 127 because `rch` is unavailable.
-Compilation, Rust tests, formatting and Clippy are UNEXECUTED. No production
-qualification, performance claim or Bead closure is made. Authenticated Linux
-peer credentials do not establish executable integrity or evaluator correctness.
+No production qualification, performance claim or Bead closure is made.
+Authenticated Linux peer credentials do not establish executable integrity or
+evaluator correctness.
 
 ## Integrated live service (2026-09-21)
 
@@ -113,11 +112,8 @@ unchanged/changed checked input after the second real durable dispatch. The
 last pair preserves the first publication's spent units. Earlier regression
 bodies and all original qualification/stop/checked-publication guards are retained.
 
-The required RCH example-test and full xtask invocations could not start because
-`rch` is unavailable (exit 127); cargo, rustc and rustfmt are also absent.
-Compilation, Rust test execution, formatting and Clippy remain UNEXECUTED. These
-are implemented source paths and authored regressions, not a qualified release,
-measured throughput, model-performance result or closed roadmap packet.
+This is not a qualified release, a measured throughput, a result about a model's
+performance or a closed roadmap packet.
 
 ## Executed sequence boundary (2026-10-24)
 
@@ -140,16 +136,15 @@ A stale-socket timeout preserves the original inode beside a permitted peer.
 
 The October 24 report attributed the cumulative-budget outcome to authorization
 after two reviews. That interpretation does not describe the current ordinary
-admission path. Source review on November 7 confirms that
-`Machine::apply_request` checks requested units against available rights before
-creating an attempt. After the first seven-unit publication, totals ten and
-thirteen therefore retain the second key as `NotAdmitted(Limit)` without another
-review; total fourteen admits both. The native regression is corrected to check
-that disposition, absence of a second attempt and unchanged earlier spending.
-This corrected test source has not executed; the older receipt remains historical
-evidence for its own revision. Plan §8.3's reservation boundary remains
-**Authorize**, after review: the earlier availability check does not reserve
-rights. No production admission, reservation, bound, wire or deadline rule changed.
+admission path. Source review on November 7 confirms that `Machine::apply_request`
+checks requested units against available rights before creating an attempt. After
+the first seven-unit publication, totals ten and thirteen therefore retain the
+second key as `NotAdmitted(Limit)` without another review; total fourteen admits
+both. The native regression is corrected to check that disposition, absence of a
+second attempt and unchanged earlier spending. Plan §8.3's reservation boundary
+remains **Authorize**, after review: the earlier availability check does not
+reserve rights. No production admission, reservation, bound, wire or deadline rule
+changed.
 
 This is bounded integration-test repair, not a new runtime feature or full
 qualification. The canonical driver still refuses the initial dependency guard;
@@ -167,6 +162,5 @@ survive handoff. Historical retries, both publication keys, independent Stop,
 settlement and confirmed helper reaping retain their original paths.
 
 See the [Tower sequence contract](TOWER_PEER.md#publish-an-explicit-request-sequence)
-for CLI examples and the thirteen new source-reviewed regressions. Qualified
-nightly syntax/format checks completed; RCH compilation, Clippy and execution of
-this increment remain pending.
+for CLI examples and the thirteen new source-reviewed regressions. Qualified nightly
+syntax/format checks completed.

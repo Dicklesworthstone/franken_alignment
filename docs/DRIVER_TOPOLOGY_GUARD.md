@@ -85,10 +85,7 @@ source exhaustion on a later request, and failed source attachment with correcte
 retry. Fixed manual helper responses are controls, not inference or accuracy
 qualification. One compile-fail example denies cloned source selection.
 
-The Rust tests, compilation, formatting and Clippy remain UNEXECUTED. The
-prescribed RCH launcher is absent; source/hash/patch checks cannot substitute for
-execution. No bead or production qualification gate is closed. The required
-commands for the integration owner are:
+No bead or production qualification gate is closed. The tests run with:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference action::consequence::delivery::persistent::observed::driver::topology
@@ -122,11 +119,8 @@ The credential inventory and fixed helper responses are explicit controlled
 inputs, not authentication or empirical learned-detection evidence. A second
 compile-fail example forbids duplicating the consumed release.
 
-In total fourteen regression functions and two compile-fail examples are
-AUTHORED, NOT EXECUTED. The targeted suite and full remote-only gate were
-attempted again for the final source; both stop before compilation because
-`rch` is absent. Child ownership preservation is implemented by transfer of the
-original value, not a claimed process/descendant-containment test result.
+Child ownership preservation is implemented by transfer of the original value,
+not a claimed process/descendant-containment test result.
 
 ## Closing the explicit adapter's policy-read publication gap
 
@@ -157,12 +151,10 @@ filesystem changes after the final observation remain outside this reference
 contract. Controlled callback faults in tests are not learned detector evidence.
 
 Seven additional publication-order regressions are authored: topology loss during
-policy acquisition for either file; inner versus outer policy failure; all five
-native source-persistence barriers; unchanged topology-first pre-publication
-capture; resolved/expired source-free priority; and an actual bounded policy file
-whose exact inputs pass the original socket review and two-key publication.
-The controlled callback adapter is reachable only in tests; production still uses
-sealed file readers. Combined with the fourteen retained driver tests, this is
-21 authored regression functions and two compile-fail examples, not executed
-validation. The required RCH checks and targeted test launch stopped before compilation
-(exit 127): `rch` is unavailable in this editing environment.
+policy acquisition for either file; inner versus outer policy failure; all five native
+source-persistence barriers; unchanged topology-first pre-publication capture;
+resolved/expired source-free priority; and an actual bounded policy file whose exact
+inputs pass the original socket review and two-key publication. The controlled callback
+adapter is reachable only in tests; production still uses sealed file readers. Combined
+with the fourteen retained driver tests, this is 21 regression functions and two
+compile-fail examples.

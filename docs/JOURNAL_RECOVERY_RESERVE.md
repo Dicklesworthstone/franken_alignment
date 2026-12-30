@@ -61,10 +61,9 @@ checksummed illegal ordinary tails, changed profiles, every truncated prefix,
 complete unknown suffixes, recovery-only profiles and an independently generated
 v2 header vector. Legacy bytes and event encodings have paired controls.
 
-The editing environment has no RCH launcher or Rust toolchain. Rust compilation,
-these tests, rustfmt and Clippy are unexecuted. Whitespace/hash and independent
-wire-vector checks do not qualify the Rust implementation. No bead is closed,
-no original gate is weakened and no prior test receipt validates new source.
+Whitespace/hash and independent wire-vector checks do not qualify the Rust
+implementation. No bead is closed, no original gate is weakened and no prior
+test receipt validates new source.
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-journal --test recovery_reserve
@@ -95,5 +94,4 @@ header/Ready cancellation, invalid mixed groups, anchor rollback and the origina
 revoked-epoch rule paired with a valid new-epoch dispatch. Two private regressions
 inject every one of the 51 byte cuts of a 50-byte recovery group and a full-write
 unwind. The same poison, lock, independent-anchor and no-refund rules remain in
-force. These nine additional Rust tests are also authored but UNEXECUTED; injected
-failures are not power-loss experiments.
+force. Injected failures are not power-loss experiments.

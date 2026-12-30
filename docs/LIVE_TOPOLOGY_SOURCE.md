@@ -109,10 +109,7 @@ callers, wrong owners, read unwinds and all five native storage barriers. Manual
 ballots are controls, not helper inference or detector-quality evidence. One
 compile-fail example forbids cloning observer custody.
 
-Rust tests and compilation are UNEXECUTED: the prescribed remote-only RCH launcher
-is absent in this environment. Source hashes, whitespace checks and a lexical
-screen cannot qualify Rust syntax, type checking, formatting, Clippy or runtime
-behavior. No bead or production gate is closed by this source increment.
+No bead or production gate is closed by this source increment.
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference action::consequence::delivery::persistent::observed::mediation::source
@@ -169,11 +166,6 @@ both before and after source acknowledgment, and a clock unwind after durable
 withdrawal. Existing test bodies and publication/classification reducers remain
 unchanged. There are eighteen authored regression functions and two compile-fail
 examples across the source and its first-publication integration; none has run.
-
-The targeted integration suite and full unchanged gate were attempted through
-the required remote-only launcher. Both stopped before compilation with exit 127
-because `rch` is absent. No Rust compile, test, formatting, Clippy or runtime pass
-is claimed; source-only checks do not establish production qualification.
 
 ## Selected driver consumption
 

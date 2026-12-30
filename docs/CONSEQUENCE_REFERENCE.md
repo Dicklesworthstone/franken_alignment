@@ -4,7 +4,7 @@
 
 Source implemented on September 9, 2026 in the existing std-only `fa-reference` crate. It connects exact policy evaluation, round, empirical reducer, action authority, supplied actor-state checkpoints and portable decision replay. It is not a production congress, inference host, effect broker, durable decision closure or admitted foundation integration.
 
-**Verification is pending for all four implementation batches.** No configured RCH runner was available in these sessions. Formatting, compilation, Clippy, unit tests, integration tests and the complete repository gate were not executed. Existing execution receipts in `IMPLEMENTATION_STATUS.md` describe their own frozen source, not these additions. No bead is closed and no executed-reference or production-admission status is promoted here.
+**Verification is pending for all four implementation batches.** No configured RCH runner was available in these sessions. Existing execution receipts in `IMPLEMENTATION_STATUS.md` describe their own frozen source, not these additions. No bead is closed and no executed-reference or production-admission status is promoted here.
 
 ## Feature change log
 
@@ -148,7 +148,7 @@ This models one authority domain. It does not implement durable or principal-wid
 
 ## Regression source
 
-The initial 27 tests remain. The second batch adds 21 test functions: three actor-state/exhaustion tests, nine public reset lifecycle tests and nine public bound-session tests. The third batch adds 25 test functions: nine policy-kernel tests, nine controller tests and seven public-API integration tests. The fourth batch adds 22 test functions: four transcript tests, two wire-primitive tests and sixteen public archive integration tests. These counts describe source, not executed or passing results.
+The initial 27 tests remain. The second batch adds 21 test functions: three actor-state/exhaustion tests, nine public reset lifecycle tests and nine public bound-session tests. The third batch adds 25 test functions: nine policy-kernel tests, nine controller tests and seven public-API integration tests. The fourth batch adds 22 test functions: four transcript tests, two wire-primitive tests and sixteen public archive integration tests.
 
 [Decision archive tests](../crates/fa-reference/tests/decision_archive_replay.rs) cover detached decode/replay, positive authorization and dispatch, thread-transferable evidence without authority, altered decision/weight/trace reports, changed or missing commitments/reveals, absent-versus-abstaining helpers, independent later-denial evidence, policy replacement/reset history, coherent context substitution, changed receipt bindings, conflicting negative/positive observations, every truncation of the selected valid capsule, trailing bytes, unknown version, oversized lengths, all supported empirical restrictions, proportional cohort clipping and rejected-event exclusion. A handwritten primitive golden fixes byte order, length framing and UTF-8 independently of the encoder. No process execution, thread execution, fuzz campaign or performance result is claimed before RCH runs this source.
 

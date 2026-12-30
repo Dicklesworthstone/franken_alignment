@@ -52,9 +52,6 @@ an actual occupied-staging-file failure while accepting a commitment, missing
 workers at deadline, cancellation/drop and incomplete socket inventories. One
 compile-fail example denies a coordinator verdict-submission API.
 
-Compilation, Rust tests, rustfmt and Clippy remain UNEXECUTED in this environment.
-Required remote-only RCH attempts cannot start because rch is absent. Source/hash
-checks are not execution evidence; no Bead, gate or production claim is closed.
 Peer authentication, process isolation, current-clock provenance and child
 shutdown/reaping remain supervisor responsibilities. Journal replay and fsync
 are synchronous and not made latency-bounded by nonblocking socket calls.
@@ -100,9 +97,7 @@ in the transition call, disconnected-member missingness, retained first failures
 all-descriptor cancellation/poll exhaustion, full inventory admission, richer
 input budget refusal after committed refinement, later source loss, clock
 unwinding, single-round abstention and stale/foreign preflight with a successful
-control. The first seven tests are unchanged. A second compile-fail example
-denies socket replacement. All sixteen tests and both compile-fail examples
-remain UNEXECUTED pending a successful fresh remote-only RCH gate.
+control. A second compile-fail example denies socket replacement.
 
 Sockets can come from the existing authenticated/provisioned helper-process
 workflow, but this adapter does not launch or reap children or add CLI commands.

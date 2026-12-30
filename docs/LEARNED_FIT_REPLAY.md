@@ -44,11 +44,8 @@ corpus maps; every replay allowance; retained source exclusions; invalid corpus
 admission with a valid control; and repeated fresh work. One compile-fail example
 keeps checkpoints distinct from fitted models. All prior tests are unchanged.
 
-**UNEXECUTED.** Required targeted and full RCH commands stop before compilation
-because `rch` is absent in this preparation environment (exit 127). Compilation,
-Clippy, rustfmt and runtime tests have not run. Selected-source and patch checks
-are not execution evidence. No roadmap or Beads item is closed, and no production
-feature qualification follows from this source addition.
+No roadmap or Beads item is closed, and no production feature qualification
+follows from this source addition.
 
 ## Portable archive and actual consumer
 
@@ -88,11 +85,10 @@ recomputation baseline rather than a fast parameter-only model import.
 Six additional functions in `tests/learned_fit_archive.rs` cover exact independent
 header bytes and size boundaries; all truncated prefixes and appended tails;
 metadata substitutions; changed result words and independently recomputed changed
-training data; shared reader budgets, interruptions and I/O errors; and a real
-file roundtrip whose refitted codec drives the original learned monitor/sampler.
-The latter compares actual continuation tokens, random state, cache words and
-work against the original fit, and pairs it with a fresh monitor that holds the
-same model. Successful fit replay never substitutes for that new monitor verdict.
-These six functions and the earlier six remain **UNEXECUTED**, as do both
-compile-fail examples. There is no service/CLI or durable effect-journal integration
-in this change, and the earlier codebook-only export still has no import path.
+training data; shared reader budgets, interruptions and I/O errors; and a real file
+roundtrip whose refitted codec drives the original learned monitor/sampler. The
+latter compares actual continuation tokens, random state, cache words and work
+against the original fit, and pairs it with a fresh monitor that holds the same
+model. Successful fit replay never substitutes for that new monitor verdict. There
+is no service/CLI or durable effect-journal integration in this change, and the
+earlier codebook-only export still has no import path.

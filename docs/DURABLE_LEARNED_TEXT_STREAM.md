@@ -89,11 +89,9 @@ cuts; unknown charges and positive sealing/retry; and missing/changed final
 publication evidence with a nearby successful control. Existing source,
 publication, stream and durable-text tests are not modified or weakened.
 
-All new tests, compilation, rustfmt and Clippy are UNEXECUTED here. Required
-remote-only targeted and full RCH checks stop before compilation because `rch`
-is unavailable. Selected-source and Git hash checks are not a complete checkout,
-runtime evidence, detector qualification or production approval. No Bead or
-roadmap packet is closed.
+Selected-source and Git hash checks are not a complete checkout, runtime
+evidence, detector qualification or production approval. No Bead or roadmap
+packet is closed.
 
 This profile still owns ONE generation/message and its finish, not multi-turn
 conversation generation or native CLI wiring. Its helper ballots in tests are

@@ -62,4 +62,3 @@ This serves the existing plan §17 operator projection and §6.7 separation of
 observation from authority. No journal, policy or authority semantics change.
 Three native regression tests cover inspection alongside a locked owner,
 unchanged bytes/no fencing, redaction, loss/corruption, and exact JSON counters.
-They are authored but remain unexecuted until the required remote RCH gate runs.

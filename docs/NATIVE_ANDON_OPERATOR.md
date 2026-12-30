@@ -98,10 +98,6 @@ independent custody, and write/flush failures after acknowledged creation. They
 use the original configuration fixture and native filesystem owner, not a
 substitute journal. No current helper or evaluator authentication is claimed.
 
-This environment has no RCH launcher; required example tests and the unchanged
-xtask gate exit 127 before Cargo. Compilation, Rust tests, rustfmt and Clippy are
-unexecuted. Source and Git-object checks do not qualify runtime semantics.
-
 ## Inspect and assess retained topology history
 
 An ordinary accounted Tower owner with topology can be inspected or independently
@@ -199,8 +195,6 @@ assessment and exact retry, joint/checked/governed contracts, mismatched cuts,
 deadlines and storage ambiguity, partial export, Stop, actual credential-checked
 socket exchange and strict versioned receipts. The socket fixture uses separate
 threads with actual kernel credentials, not separate process identities.
-Independent source review is distinct from execution: required RCH compilation,
-runtime tests, rustfmt, Clippy and full-gate qualification remain pending.
 
 ## Maintain windows and promote credibility without reopening a source
 
@@ -299,7 +293,6 @@ Native and actual operator regression definitions cover useful registration,
 delayed labels, real joint-qualified promotion, exact retries and subsequent
 source continuation, paired with contract/cut mismatches, changed window prices,
 stale promotion expectations, closed interval violations and storage failures.
-Required RCH compilation and runtime qualification remain pending.
 
 ## Recovered assessments and new windows
 
@@ -360,11 +353,8 @@ original file recovery: offline benign/censored/violation assessment, exact retr
 case/revision mismatch, unavailable/slow clock, every replay/Ready checkpoint,
 uncertain Time publication with original corrected recovery, immutable window
 registration, output write/flush failure, closed documents/custody and actual
-assessment command routing. Sixteen regressions are now authored for this example.
-Both new RCH test/gate launches also exit 127 before Cargo; compilation, Rust
-runtime tests, rustfmt and Clippy remain unexecuted. Numerical/joint/other guard
-compositions and cryptographically authenticated evaluator intake are not added.
-
+assessment command routing. Numerical/joint/other guard compositions and
+cryptographically authenticated evaluator intake are not added.
 
 ## Peer-verified evaluator intake
 
@@ -406,7 +396,6 @@ before byte consumption, assessment-size framing, socket collision/cleanup and
 exact PID credential matching. The existing assessment engine regressions remain
 the evidence for durable label/accounting transitions. Required runtime execution
 must still use the repository's RCH gate; source review alone is not qualification.
-
 
 ### Verified evaluator client
 

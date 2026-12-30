@@ -37,10 +37,6 @@ and drift of the publication limits, refusal of a stronger history profile, and
 closed checked-command grammar. Existing native publication regression bodies are
 preserved except for the new explicit optional publication field in their helper.
 
-Runtime qualification remains pending the repository's required RCH gate.
-Source construction and Git-object checks are not compilation or execution
-evidence.
-
 ## Scoped execution update (2026-10-24)
 
 The original stronger-history fixture omitted the required feed for its waiting

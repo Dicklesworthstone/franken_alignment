@@ -24,12 +24,12 @@ keeps the entered owner unavailable. An in-memory sizing check does not guarante
 storage availability or durability. Existing live-owner and passive-resolution
 APIs keep their original admission behavior.
 
-Four authored regression functions exercise exact/one-byte-short budgets for
-all five entry paths, original native successful controls, cancellation at every
+Four authored regression functions exercise exact/one-byte-short budgets for all
+five entry paths, original native successful controls, cancellation at every
 fixture replay boundary, all five intent-write barriers and caught checkpoint
-unwind. No existing assertions changed. Tests and the full xtask remain pending
-exact-revision RCH execution; a successful commit is not qualification. FA-014
-remains open. No dependency, runtime or effect authority is introduced.
+unwind. No existing assertions changed. A successful commit is not
+qualification. FA-014 remains open. No dependency, runtime or effect authority
+is introduced.
 
 ## Bound successful retained history before the native write
 
@@ -59,8 +59,6 @@ boundary requiring actual native evidence, never an assumed nonexecution receipt
 
 Five additional regression functions cover exact/one-byte-short successful heads
 through all five registered entry paths, oversized acquisition before replay,
-multiple retained domains, ephemeral ceiling isolation and anchored reopening,
-and all five coordinator-completion write barriers after actual native settlement.
-All earlier tests and assertions are retained unchanged. These
-nine total new regression functions remain unexecuted until the exact-revision
-remote gate; the current environment lacks rch and the Rust tools.
+multiple retained domains, ephemeral ceiling isolation and anchored reopening, and
+all five coordinator-completion write barriers after actual native settlement. All
+earlier tests and assertions are retained unchanged.

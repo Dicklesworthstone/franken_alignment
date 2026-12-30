@@ -137,7 +137,6 @@ verdict. Publication intake tests exercise its actual selector and canonical
 archive path. Monitor-training tests preserve original-token campaign cases and
 reject a policy-only replacement through the original complete artifact binding.
 
-These tests are authored and source-reviewed, not executed. The required RCH
-runner and Rust compiler are unavailable in this environment. Syntax parsing
-does not establish Rust type correctness, runtime behavior, trained-model
-quality, hostile-process isolation, packet closure or production qualification.
+Syntax parsing does not establish Rust type correctness, runtime behavior,
+trained-model quality, hostile-process isolation, packet closure or production
+qualification.

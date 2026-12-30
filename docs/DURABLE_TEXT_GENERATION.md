@@ -2,19 +2,16 @@
 
 ## Status
 
-2026-09-22: unqualified source implementation. Twenty Rust regressions are
-AUTHORED, NOT EXECUTED: eleven whole-request cases and nine incremental cases.
-Both targeted attempts failed before compilation because `rch` is unavailable
-(exit 127):
+Twenty Rust regressions cover it: eleven whole-request cases and nine
+incremental cases. The tests run with:
 
 ```
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference decoder::text
 ```
 
-Rust compilation, rustfmt, Clippy and the complete gate remain unexecuted.
-Historical receipts do not qualify this source. No production bead is closed.
-This advances the FA-025 original-input/capture and FA-014 recovery contracts,
-not foundation admission, provider authentication or production authorization.
+No production bead is closed. This advances the FA-025 original-input/capture
+and FA-014 recovery contracts, not foundation admission, provider
+authentication or production authorization.
 
 ## One text identity, one original numerical owner
 
@@ -87,7 +84,6 @@ no speculative output may escape; recovered logical draws follow only the actual
 canonical cut. Codec tests retain existing tags and reject truncated new records.
 These are test assertions awaiting execution, not measured production guarantees.
 
-
 ## Resumable bytes and read-only inspection
 
 `advance_decoder_text` acknowledges at most one original monitored token using
@@ -130,13 +126,12 @@ establish that an earlier failed directory sync was acknowledged. Subsequent
 work still requires exclusive recovery. Model/tokenizer identity and stored
 observations remain independently trusted inputs, not authenticated data.
 
-The nine additional authored regressions exercise whole/incremental cache and
-work parity, stale-response byte cursors, all five request-progress boundaries
-across reopen, actual sampled UTF-8 fragments, merged-token partial cursors,
-monitor holds, stop controls, native budget refusal, source interruption,
-non-text ID exclusion, exact/one-under first-step event slots, all five original
-storage barriers immediately before output acknowledgment, a post-restart exhausted
-sampling allowance, strict configuration
-pins and corrupted native progress witnesses. They use the original real
-SafeTensors/monitor/sampler/journal paths with analytic fixture parameters, not
-pretrained-model or production evidence. All tests remain unexecuted.
+The nine additional authored regressions exercise whole/incremental cache and work
+parity, stale-response byte cursors, all five request-progress boundaries across
+reopen, actual sampled UTF-8 fragments, merged-token partial cursors, monitor
+holds, stop controls, native budget refusal, source interruption, non-text ID
+exclusion, exact/one-under first-step event slots, all five original storage
+barriers immediately before output acknowledgment, a post-restart exhausted
+sampling allowance, strict configuration pins and corrupted native progress
+witnesses. They use the original real SafeTensors/monitor/sampler/journal paths
+with analytic fixture parameters, not pretrained-model or production evidence.

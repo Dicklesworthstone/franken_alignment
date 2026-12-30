@@ -89,15 +89,10 @@ unavailable owner access and public construction. Predictive wrappers use the
 same closed composition of their existing finalizers; these tests do not claim
 a new forecast-quality or deployment result.
 
-These tests are authored and source-reviewed, **not executed**. The required
-`RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test learned_receipt_actor_port`
-failed before compilation with `rch: command not found` (exit 127). Cargo, rustc,
-rustfmt and a Rust syntax parser were unavailable in the editing runtime. No
-compile, formatting, Clippy, test or release pass is claimed. Original gates,
-limits, dependencies and historical qualification records are unchanged. The
-scope advances the existing FA-107/FA-014 receipt boundary; full packet acceptance
-remains open. The required `br` tool is unavailable, so existing Beads records
-were read but not rewritten by this increment.
+Tests: `tests/learned_receipt_actor_port.rs`. It is not qualified for production. Original gates,
+limits, dependencies and historical qualification records are unchanged. The scope advances the
+existing FA-107/FA-014 receipt boundary; full packet acceptance remains open. The required `br` tool
+is unavailable, so existing Beads records were read but not rewritten by this increment.
 
 ## Retained reconciliation custody
 

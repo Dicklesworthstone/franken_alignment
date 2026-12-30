@@ -80,10 +80,5 @@ path but are not independently qualified by these tests. The source addition
 proves no authentication, statistical detection rate, process isolation or
 preemptive latency bound. It does not implement durable checkpoint/reset.
 
-Targeted `cargo test --locked -p fa-reference --test durable_learned_stop` and
-full `cargo run --locked -p xtask -- check` were attempted through
-`RCH_REQUIRE_REMOTE=1 rch exec --`. Both stopped before compilation: `rch` is
-absent (exit 127), as are Cargo, rustc and rustfmt. Compilation, Rust tests,
-rustfmt and Clippy remain UNEXECUTED. Preparation contains selected source, not a
-complete checkout. Source-integrity checks are not runtime validation. No Bead,
-qualification gate or production release is closed.
+Tests: `tests/durable_learned_stop.rs`. Preparation contains selected source, not
+a complete checkout. No Bead, qualification gate or production release is closed.

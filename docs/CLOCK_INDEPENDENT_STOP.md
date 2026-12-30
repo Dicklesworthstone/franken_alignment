@@ -66,10 +66,7 @@ replacement on both sides of clock acquisition, all five storage barriers for
 both phases, cancellation at each cut, independent anchors and insufficient
 capacity. Existing tests and assertions are unchanged.
 
-These tests are authored, not executed. Required targeted and full xtask RCH
-launches exited 127 before Cargo because rch is absent; cargo/rustc/rustfmt are
-also absent. Selected-file source/hash checks are not compilation, test or
-format qualification. FA-014 remains open pending exact-revision verification.
+FA-014 remains open pending exact-revision verification.
 
 ## Runnable operator phases
 
@@ -112,11 +109,9 @@ the native stop. No command automatically retries a publication or restores role
 Seven operator regression functions cover source/clock-free stop, real two-key
 liability classes and the original drain renderer, closed actual command routing,
 every replay/clock deadline boundary, clock refusal/unwind, write/flush output
-failures, and the exact three-event reserve with no-write completed retries.
-All prior command tests and the old receipt renderer remain unchanged. Together
-with the native increment, fifteen Rust regression functions are authored. The
-example and full xtask RCH attempts still exit 127 before Cargo; compilation,
-execution, rustfmt and Clippy remain unverified. FA-014 is not closed.
+failures, and the exact three-event reserve with no-write completed retries. All
+prior command tests and the old receipt renderer remain unchanged. FA-014 is not
+closed.
 
 ## Retain the terminal cut independently
 
@@ -138,4 +133,4 @@ This option retains an output only; it does not consume an anchor or silently
 upgrade ordinary recovery into guarded recovery. Independently anchored guarded
 recovery remains separately selected. Three real-file regressions cover distinct
 admission/drain successors, existing/authority-local refusal before native work,
-and retained custody across lost stdout. They remain unexecuted pending RCH.
+and retained custody across lost stdout.

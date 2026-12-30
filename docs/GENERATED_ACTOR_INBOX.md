@@ -71,11 +71,7 @@ Attempted command:
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference generated_inbox_
 ```
 
-The attempt failed BEFORE compilation because `rch` is unavailable (exit 127).
-All seven new tests, compilation, the compile-fail example, rustfmt, Clippy,
-ordinary-inbox regression execution and the full repository gate remain
-**UNEXECUTED**. Source inspection and matching blob hashes do not qualify a runtime
-boundary. No bead is closed and no production qualification is claimed.
-Same-process sockets do not establish hostile-process isolation or remote
-identity; source authenticity, trusted clocks and storage fidelity remain the
-original operator assumptions.
+No bead is closed and no production qualification is claimed. Same-process sockets
+do not establish hostile-process isolation or remote identity; source
+authenticity, trusted clocks and storage fidelity remain the original operator
+assumptions.

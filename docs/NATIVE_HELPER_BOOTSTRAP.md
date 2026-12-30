@@ -51,9 +51,6 @@ profiles, malformed tokenizers/samplers/monitors, original monitor holds, trunca
 and nonfinite weights, reader-set mismatch, EOF admission and shared budget
 exhaustion. Synthetic parameters test integration, not a learned detector's quality.
 
-The required RCH xtask invocation cannot start in the editing environment
-(`rch: command not found`, exit 127). Rust compilation, rustfmt, Clippy and all
-new tests are UNEXECUTED. Lexical and whitespace checks are not Rust execution.
 No roadmap packet or bead is closed by these source changes.
 
 ## Explicit local files and an existing worker socket
@@ -93,8 +90,7 @@ network dial, executor, shared authority or external side-effect capability.
 
 Twelve additional authored tests cover actual regular files and exact limits,
 asset-reader budget conservation, missing/mismatched inputs, directories/symlinks,
-malformed monitors, trailing weights, Interrupted/invalid reads, growing input,
-and real provisioned Unix sockets. A checkpoint-loaded native helper answers the
+malformed monitors, trailing weights, Interrupted/invalid reads, growing input, and
+real provisioned Unix sockets. A checkpoint-loaded native helper answers the
 original commit/reveal frames; a near-identical monitored hold emits no commitment.
 Invalid salts perform no disk reads, and failed startup closes without a response.
-All 24 new Rust tests remain UNEXECUTED pending the required RCH verifier.

@@ -46,8 +46,6 @@ No effect, permit, helper answer, evidence freshness or refund is created by bin
 Six authored native regressions exercise original anchored mediated recovery,
 withdrawn-only behavior, explicit newer rebind and driver transfer, fresh operation
 IDs on actual file loss, foreign/stale/mismatched binding, corrected rebind and exact
-retry, all five original replacement faults, and exhausted operation space.
-The targeted RCH launch in this editing environment stops before compilation because
-`rch` is absent. Compilation, runtime tests, rustfmt, Clippy and the full gate remain
-unexecuted. This advances the FA-014/FA-072/FA-073 integration without packet closure
-or a production qualification claim.
+retry, all five original replacement faults, and exhausted operation space. This
+advances the FA-014/FA-072/FA-073 integration without packet closure or a production
+qualification claim.

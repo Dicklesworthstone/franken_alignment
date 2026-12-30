@@ -59,8 +59,6 @@ partial continuation versus single-file inference with equal work, and held-run
 recovery. The existing tied-head/legacy tests are unchanged. The shared splitter
 only partitions test F32 archives; production never rewrites an input archive.
 
-**UNEXECUTED:** the fresh required RCH gate invocation failed before compilation
-because `rch` is unavailable (exit 127). Rust compilation, these tests, rustfmt
-and Clippy have not run. Source/hash/whitespace checks do not qualify execution,
-trained-model behavior, detector quality or production deployment. No Beads item
-is closed and no historical receipt certifies this addition.
+Source/hash/whitespace checks do not qualify execution, trained-model behavior,
+detector quality or production deployment. No Beads item is closed and no
+historical receipt certifies this addition.

@@ -30,7 +30,7 @@ Ten public test functions in `tests/learned_probe.rs` cover erased rare-signal a
 
 An independent Python check executed 4,096 eight-coordinate cases with arbitrary finite binary32 original/reconstructed values and mixed-sign weights. Fraction arithmetic confirmed all 4,096 score enclosures, 32,768 coordinate enclosures and 32,768 XOR round trips. It also checked the exact 2^-298 cancellation margin and the false-quiet counterexample produced by discarding the radius around an erased 0.25 signal. This is evidence for the mathematical construction only, not Rust source execution or integration qualification.
 
-The attempted command `RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test learned_probe` stopped before compilation: `rch: command not found`, exit 127. Rust tests, formatting, Clippy and the full revision-bound gate remain unexecuted. No Beads task or production gate is closed.
+No Beads task or production gate is closed.
 
 ## Changelog for this increment
 

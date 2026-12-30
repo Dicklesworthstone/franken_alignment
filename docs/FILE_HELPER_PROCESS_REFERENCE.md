@@ -96,16 +96,13 @@ subprocess entry fixture and one compile-fail example. Original worker tests and
 semantic reducers are preserved. The shared change extracts the existing slot
 coordinator; both in-memory and durable paths still use the native session logic.
 
-The following invocation was attempted and failed before compilation with
-`rch: command not found`, exit 127:
+The tests run with:
 
 ```text
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test file_helper_transport --test file_helper_processes
 ```
 
-The new Rust, child-process scenarios, socket tests, storage fault campaigns,
-doctests, formatting and Clippy remain UNEXECUTED in this editing session. The
-internal target also requires the remote verifier:
+The internal target also requires the remote verifier:
 
 ```text
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --lib action::consequence::delivery::persistent::observed::helpers::tests

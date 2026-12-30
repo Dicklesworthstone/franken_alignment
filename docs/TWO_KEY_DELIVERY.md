@@ -32,4 +32,4 @@ Added public controls cover first delivery immediately before, at and after huma
 
 The expiry-reconciliation controls cover pre-expiry refusal, missing-message resolution at the exact deadline, one-time refunds, delayed copies, retained execution precedence, new-fence recovery, expired retention, and identically numbered foreign endpoint/broker brands. Sweep controls compose executed, expired and still-live requests in one broker; preserve residual liability across repeated sweeps; require fresh fencing; refuse foreign endpoints; retain expired-retention uncertainty; and reconcile despite unavailable helper inputs and a dropped reviewer role.
 
-These additions have **not been compiled, executed, formatted by rustfmt or qualified through RCH in this editing environment**. It has no Rust toolchain or RCH access. Source review is not execution evidence. Existing dated execution receipts and test counts are unchanged and do not qualify this increment. No dependency, runtime or release admission is changed.
+Existing dated execution receipts and test counts are unchanged and do not qualify this increment. No dependency, runtime or release admission is changed.

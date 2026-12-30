@@ -95,9 +95,4 @@ cancellation and nonquiet-probe refusal. Partial work remains visible, no vote
 appears before complete judgment, and cancellation or retries cannot replenish
 the original poll ceiling or numerical reservation. Two earlier fixed-poll
 assumptions now wait for the same explicit token frontier under that unchanged
-ceiling. These source scenarios remain unexecuted.
-
-The preparation environment has no RCH, Cargo, rustc or rustfmt. Targeted and
-full RCH commands stop before compilation (exit 127). Rust compilation, tests,
-formatting and Clippy are UNEXECUTED. Selected source and hash/whitespace checks
-are not a complete checkout or runtime qualification. No Bead or gate is closed.
+ceiling.

@@ -30,10 +30,10 @@ Eight new Rust test functions extend the ten fitting/compression tests from the 
 
 An independent two-dimensional arithmetic calculation, using explicit F32 rounding at the specified boundaries, gave a control deciding logit of approximately 0.5411918163 and a rank-one deciding logit of 0, selecting 1 versus 0. The full-rank arithmetic control equals the original. This executed Python calculation checks the selected synthetic arithmetic, not Rust compilation or runtime behavior. It is additional to the first increment's 45 covariance/eigensolver comparisons and is not a trained-model experiment.
 
-The combined required command was attempted:
+The tests run with:
 
 ```text
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test learned_kv --test learned_decoder
 ```
 
-It failed before compilation with `rch: command not found`, exit 127. All newly added Rust code, the eighteen Rust test functions across both increments, three compile-fail examples, formatting, Clippy and revision-bound qualification remain unexecuted. No Beads packet or production gate was closed. No dependency, unsafe code, alternate executor or model implementation was added.
+No Beads packet or production gate was closed. No dependency, unsafe code, alternate executor or model implementation was added.

@@ -106,12 +106,10 @@ malformed/foreign/incomplete/stale inputs, no downgrade without the option, and
 historical activation versus a fresh permitted activation. Existing tests and
 assertions are preserved.
 
-Required RCH example tests and xtask were attempted; both exited 127 because rch
-is absent. cargo, rustc and rustfmt are absent too. Rust compilation, formatting,
-Clippy and tests remain UNEXECUTED. Scoped diffs, baseline/upload blob hashes and
-lexical checks are not substitutes for execution. No FA-105 closure, calibrated
-reliability or production qualification follows. Live actor-service qualification
-and a production authenticated evaluator remain outside this increment.
+Scoped diffs, baseline/upload blob hashes and lexical checks are not substitutes
+for execution. No FA-105 closure, calibrated reliability or production
+qualification follows. Live actor-service qualification and a production
+authenticated evaluator remain outside this increment.
 
 The planning/composition increment adds six Rust tests (fifteen total with the
 submission increment). It pairs generated original documents with actual helper,
@@ -120,8 +118,8 @@ holds the store lock; rejects stale/foreign predecessors and arithmetic failures
 and distinguishes a well-formed document from a qualifying campaign. Checked-mode
 integration pairs an unrelated current-key change with an inserted forbidden key:
 qualification cannot bypass the original negative witness or drop the stored
-witness profile. These tests remain authored, not executed; the repeated RCH
-example/xtask attempts again exited 127. No existing test assertion is weakened.
+witness profile. The repeated RCH example/xtask attempts again exited 127. No
+existing test assertion is weakened.
 
 ## Live actor-service integration (2026-09-21, unexecuted)
 
@@ -158,13 +156,10 @@ weights. Qualification, endpoint fencing, helper review, independent human revie
 checked publication, cancellation and receipt settlement still use the original
 owners. No runtime, dependency, authority accessor or journal format was added.
 
-Five new regression tests plus a synthetic helper-child fixture are authored.
-They exercise successful credential-checked live publication, missing-file exact
-and conflicting retries, foreign/stale/insufficient capsules, unchanged stale
-actor documents, and option/creation role separation. All prior tests remain
-unchanged. RCH example verification was attempted and exited 127 because `rch`
-is absent; `cargo`, `rustc` and `rustfmt` are absent as well. Compilation, formatting,
-Clippy and Rust tests remain UNEXECUTED. This closes a source integration gap,
+Five new regression tests plus a synthetic helper-child fixture are authored. They
+exercise successful credential-checked live publication, missing-file exact and
+conflicting retries, foreign/stale/insufficient capsules, unchanged stale actor
+documents, and option/creation role separation. This closes a source integration gap,
 not the FA-105 qualification gate; production evaluator authentication remains open.
 
 ## Independent stop before actor admission
@@ -194,8 +189,6 @@ the original endpoint, without refunding the earlier seed publication. The test
 labels and helper responses are synthetic, not independent model evaluations.
 
 Together the live-service increments author nine regression tests and one helper
-child entrypoint. No existing assertion is weakened. Required RCH example and
-xtask commands were retried and failed to start with exit 127 (`rch` missing).
-Compilation, formatting, Clippy and Rust tests remain UNEXECUTED. Checked source
-hashes and scoped diffs do not qualify runtime behavior, evaluator authenticity,
-bounded stop latency or the FA-105 production gate.
+child entrypoint. No existing assertion is weakened. Checked source hashes and
+scoped diffs do not qualify runtime behavior, evaluator authenticity, bounded
+stop latency or the FA-105 production gate.

@@ -36,12 +36,10 @@ and foreign-key refusal before consuming the optimization. They use the existing
 numerical/congress/two-key fixture; no existing test assertions are changed.
 Synthetic parameters are controls, not detector-effectiveness evidence.
 
-Required targeted RCH and full xtask startup attempts stopped before compilation:
-`rch` is absent (exit 127), and the full workspace is not mounted here. Tests,
-compilation, rustfmt and Clippy remain unexecuted. No local compiler fallback,
-performance measurement, qualification or bead closure is claimed. Whole-journal
-encoding, each original numerical event and filesystem replacement remain
-synchronous, and the existing additional-machine memory tradeoff remains.
+No performance measurement or production qualification is claimed.
+Whole-journal encoding, each original numerical event and filesystem
+replacement remain synchronous, and the existing additional-machine memory
+tradeoff remains.
 
 ## Policy-file regressions retained from the pending patch
 

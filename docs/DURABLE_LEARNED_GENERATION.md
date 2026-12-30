@@ -155,12 +155,7 @@ numerical cut and actual continued sampling; stale/invalid quanta; lock retentio
 and abandonment; a late corrupt witness; changed canonical bytes; pending intent
 and charged unknown dispatch; all five original fence-write failure barriers;
 exact capacity refusal with a successful one-more-event twin; and original
-completed-text publication through both keys. These are authored test sources,
-not executed results.
+completed-text publication through both keys.
 
-All new Rust tests, compilation, rustfmt and Clippy are UNEXECUTED in the current
-preparation environment. Required targeted and full RCH commands cannot launch
-because RCH is absent. The current checkout has no available Rust toolchain.
-No historical execution receipt qualifies these changes; no roadmap or Bead is
-closed. The existing release refusal, verification commands, dependency graph,
-license and original numerical/authority algorithms are not weakened.
+The existing release refusal, verification commands, dependency graph, license
+and original numerical/authority algorithms are not weakened.

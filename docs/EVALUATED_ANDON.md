@@ -20,4 +20,4 @@ No review requirement, weight, roster, permit or effect right is modified. The e
 
 ## Verification status
 
-Nine new unit regressions and one compile-fail example accompany the source. Positive cases pair actual stopped reviews with independent safe labels; negative cases change labels, scope, non-holder generations, evidence roots, actual decisions, timing and later batch entries. The original module-registration blob was matched exactly before editing. `RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference action::consequence::oversight::andon` exited 127 because rch is absent. Compilation, rustfmt, Clippy and Rust test execution remain pending; source inspection is not qualification.
+Nine new unit regressions and one compile-fail example accompany the source. Positive cases pair actual stopped reviews with independent safe labels; negative cases change labels, scope, non-holder generations, evidence roots, actual decisions, timing and later batch entries. The original module-registration blob was matched exactly before editing.

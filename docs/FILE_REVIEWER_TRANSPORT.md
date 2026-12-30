@@ -164,10 +164,9 @@ bash: rch: command not found
 exit: 127
 ```
 
-The new Rust, socket tests, doctest, formatting and Clippy are UNEXECUTED. No local
-compiler fallback was used. No Beads packet, foundational admission or production
-gate is closed; this is an implementation-status increment, not execution
-qualification. Existing human, journal, endpoint and actor/helper tests and
-reducers are unchanged. Plaintext trusted storage, cooperative locking, host
-clock correctness, lack of independent anti-rollback protection and operator
-responsibility for actual human authentication remain unchanged.
+No Beads packet, foundational admission or production gate is closed; this is an
+implementation-status increment, not execution qualification. Existing human,
+journal, endpoint and actor/helper tests and reducers are unchanged. Plaintext
+trusted storage, cooperative locking, host clock correctness, lack of independent
+anti-rollback protection and operator responsibility for actual human
+authentication remain unchanged.

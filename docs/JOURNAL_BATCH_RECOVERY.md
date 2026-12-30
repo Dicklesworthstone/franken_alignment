@@ -60,7 +60,5 @@ Required verification was attempted with:
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-journal
 ```
 
-It stopped before compilation: `rch: command not found` (exit 127). Rust tests,
-compilation, rustfmt and Clippy remain UNEXECUTED. No production gate, calibrated
-claim or bead is closed. No original assertion, event format, authority type,
-dependency or external-effect path is replaced.
+No production gate, calibrated claim or bead is closed. No original assertion,
+event format, authority type, dependency or external-effect path is replaced.

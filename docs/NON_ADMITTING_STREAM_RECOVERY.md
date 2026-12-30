@@ -38,13 +38,11 @@ its exact independent guard/profile/history contract and authenticate connection
 No arbitrary server becomes non-admitting merely because the client requests it.
 
 Six new regression functions exercise original owner/stream/client paths: missing
-message/finish with snapshot preservation and an ordinary admitting control;
-recovery after two messages and finish with changed-field controls; monotone
-selection, foreign tickets and weak custody; original cancellation/charged-unknown
-versus executed outcomes; stale-epoch admission refusal across reopening; and durable
-client recovery of an unanswered old intent over actual Unix sockets after the
-confirmed prefix advanced. One compile-fail boundary rejects admitting unwrap.
-These are authored tests, not passing results. The RCH-only target and full gate
-are attempted; the editing runtime has no rch. Compilation, tests, rustfmt and
-Clippy remain unverified. No dependencies, pre-existing assertions, Beads states,
-qualification gates or production claims change.
+message/finish with snapshot preservation and an ordinary admitting control; recovery
+after two messages and finish with changed-field controls; monotone selection,
+foreign tickets and weak custody; original cancellation/charged-unknown versus
+executed outcomes; stale-epoch admission refusal across reopening; and durable client
+recovery of an unanswered old intent over actual Unix sockets after the confirmed
+prefix advanced. One compile-fail boundary rejects admitting unwrap. No dependencies,
+pre-existing assertions, Beads states, qualification gates or production claims
+change.

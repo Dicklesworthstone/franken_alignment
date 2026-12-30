@@ -41,9 +41,8 @@ readers refuse the new tag rather than interpreting it as an original proposal.
 
 Nine regression scenarios cover publication recovery, reservation nonresurrection,
 refusal persistence, exact binding, cancellation, both retention limits, actual
-staging-file failure and the distinct key/attempt namespaces. Rust compilation,
-formatting, tests and RCH qualification have NOT run: the required RCH command
-could not start because rch is unavailable. No original tests, dependency admission,
-production qualifications or bead state changed. Journal authenticity, anti-rollback
-storage, peer authentication and full OversightBroker/decoder migration remain
-outside this narrow operator-controlled Unix file profile.
+staging-file failure and the distinct key/attempt namespaces. No original tests,
+dependency admission, production qualifications or bead state changed. Journal
+authenticity, anti-rollback storage, peer authentication and full
+OversightBroker/decoder migration remain outside this narrow operator-controlled
+Unix file profile.

@@ -52,11 +52,8 @@ failure at every group position, revoked/substituted dispatch, unknown outcomes,
 exact/one-under byte and record limits, nonrefillable lifetime/frame limits,
 empty and hostile groups, and oversized late payloads. Existing tests are intact.
 
-RCH and the Rust toolchain are absent in the editing environment. The prescribed
-remote-only test launch stops before compilation. Compilation, these Rust tests,
-rustfmt and Clippy remain UNEXECUTED; source and hash checks are not qualification.
 No bead is closed, no production claim is made and no prior execution receipt is
-reused to qualify this increment. Run the original gate on the integrated source:
+reused to qualify this increment. The tests run with:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check
@@ -89,5 +86,4 @@ partial records refuse without repair. Five public file regressions use actual
 files, single-record controls and tiny-poll recovery, verify later reconciliation,
 exact budget boundaries, empty groups/locking, and reject every rollback prefix
 behind an acknowledged final group head. Injected callback failures are not
-power-loss experiments. All ten additional Rust tests remain UNEXECUTED under
-the RCH limitation above; no production or performance qualification is claimed.
+power-loss experiments. No production or performance qualification is claimed.

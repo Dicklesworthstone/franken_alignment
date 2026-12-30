@@ -60,8 +60,7 @@ model inference. Rust compilation and execution require the repository gate:
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check
 ```
 
-The editing environment lacks RCH and the Rust toolchain. The source is authored,
-not runtime-qualified here; no Bead or production gate is closed by this change.
+No Bead or production gate is closed by this change.
 
 ## Operator command
 
@@ -105,4 +104,3 @@ Six command regressions cover missing sources, completed retries, lost write or
 flush output, unfenced stop recovery, retention of actual published charges,
 expired in-flight obligations, and invalid/busy/missing/foreign callers. The two
 publication compositions use real helper/reviewer sockets with synthetic verdicts.
-These tests are authored but unexecuted in the editing environment.

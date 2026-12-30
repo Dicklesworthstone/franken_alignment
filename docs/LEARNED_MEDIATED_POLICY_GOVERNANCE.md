@@ -144,8 +144,8 @@ paired archive failures, late deadlines, report-output failures, manual/stale
 source custody and predictive refusal with a permitted nonpredictive control.
 The original common promotion reducer retains its five storage-barrier tests.
 
-These are authored regression sources, not executed qualification. Required
-RCH compilation, tests, formatting and Clippy must run against the resulting
-revision before execution credit is assigned. Fixture models and declared graphs
-do not establish detector quality, policy quality, physical mediation, independent
-governor authentication or completion of the broader campaign/shadow work.
+Required RCH compilation, tests, formatting and Clippy must run against the
+resulting revision before execution credit is assigned. Fixture models and
+declared graphs do not establish detector quality, policy quality, physical
+mediation, independent governor authentication or completion of the broader
+campaign/shadow work.

@@ -258,9 +258,8 @@ recovery, including an archive race after the preparation owner is released.
 The fixtures use imported native numerical assets and the original
 file-backed authority and topology owners.
 
-The edited Rust files have passed syntax inspection. Required remote RCH
-compilation, formatting, Clippy and runtime execution remain pending. These
-source regressions do not qualify a physical mediation perimeter, authenticate
-the source documents or incident detector, establish calibrated predictions,
-demonstrate reset secrecy, or close FA-108/FA-111 or H17. Predictive resets after
-sampling remain outside this prompt-only capability.
+The edited Rust files have passed syntax inspection. These source regressions do
+not qualify a physical mediation perimeter, authenticate the source documents or
+incident detector, establish calibrated predictions, demonstrate reset secrecy,
+or close FA-108/FA-111 or H17. Predictive resets after sampling remain outside
+this prompt-only capability.

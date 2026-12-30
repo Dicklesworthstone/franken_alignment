@@ -96,7 +96,5 @@ ordering, nested pages, exact independent bases, immutable captures and foreign
 tokens, every incomplete replay boundary, admission limits/preconsumed inputs,
 empty-vs-unreadable members and anchored rollback without weaker retry.
 
-The targeted RCH test and Cargo formatting attempts could not start in this
-editing environment: `rch` and `cargo` are absent (exit 127). Tests are authored,
-not executed; source review and Git blob preservation are not compilation or
-runtime qualification. No bead or full FA-136 acceptance condition is closed.
+Source review and Git blob preservation are not compilation or runtime
+qualification. No bead or full FA-136 acceptance condition is closed.

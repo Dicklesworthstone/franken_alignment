@@ -70,10 +70,7 @@ all five original storage barriers and operation-counter exhaustion. Socket
 Allow ballots are test controls, not native helper-model or accuracy evidence.
 Existing test bodies, authority/checker and endpoint reducers are unchanged.
 
-The targeted and full gate must execute through the prescribed RCH path. In this
-preparation environment the launcher is absent, so compilation and Rust tests
-remain UNEXECUTED. Source/hash/whitespace checks are not Rust type, format,
-Clippy, runtime, performance or production qualification. No beads are closed.
+The targeted and full gate must execute through the prescribed RCH path.
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference action::consequence::delivery::persistent::observed::mediation::source::tests::driver

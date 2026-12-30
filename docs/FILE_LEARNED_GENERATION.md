@@ -79,10 +79,8 @@ successor publication, a real monitor alarm, aggregate telemetry exhaustion,
 strict framing and bounds. The near-identical quiet monitor accepts the token
 that its alarm variant holds. Existing replay/archive assertions are unchanged.
 
-The required RCH xtask command was attempted and exited 127 because `rch` is not
-available. Cargo, rustc and rustfmt are absent too. Compilation, Rust tests,
-doctests, formatting and Clippy are UNEXECUTED. Source hashes and non-compiling
-screens are not verification. No packet or production qualification is closed.
+Source hashes and non-compiling screens are not verification. No packet or
+production qualification is closed.
 
 ## Bounded recovery quanta
 
@@ -111,6 +109,4 @@ Five additional authored tests pair segmented recovery with continued original
 numerical execution, retain the lock and staging until success, check cancellation
 and empty-prefix semantics, reject a changed canonical image, and exercise exact
 whole-replay bounds plus each one-less case. Two further compile-fail boundaries
-reject partial-generation access and cloning the recovering owner. All twelve
-new Rust tests and four compile-fail cases remain UNEXECUTED; the required RCH
-attempt again failed to start with exit 127. No qualification gate is closed.
+reject partial-generation access and cloning the recovering owner.

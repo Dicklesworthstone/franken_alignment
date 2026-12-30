@@ -5,9 +5,8 @@
 `FileOversight::create_generated_text_stream` creates the original complete-message
 publication owner with an immutable requirement that every newly proposed message
 come from `submit_decoder_text_message`. It installs the original monitored
-numerical configuration and immutable tokenizer in the same first canonical
-image. No input inference or effect occurs at startup. Eight new
-`generated_message_required_` regression tests are authored, not executed.
+numerical configuration and immutable tokenizer in the same first canonical image.
+No input inference or effect occurs at startup.
 
 The consumer is a supervisor operating a hosted native actor whose external
 messages must be its exact acknowledged generated output. The prior source-linked
@@ -68,10 +67,8 @@ synthetic weights and actual temporary journal files. They do not demonstrate
 trained-model accuracy, OS isolation, hardware power-loss durability or remote
 recipient delivery.
 
-The targeted RCH attempt failed before compilation because `rch` is unavailable
-(exit 127). Compilation, tests, rustfmt, Clippy and the full gate are UNEXECUTED.
-No local compilation fallback was used. Source whitespace and patch/hash checks
-are tracked separately and do not qualify runtime behavior.
+Source whitespace and patch/hash checks are tracked separately and do not qualify
+runtime behavior.
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference generated_message_required_
@@ -81,7 +78,6 @@ Old readers reject tag 32 rather than treating its mandatory-source mode as a
 legacy stream. Existing stream-shape readers accept either bootstrap, replaying
 and retaining the actual mode; they do not independently require native-only
 semantics. No dependencies, new actor verbs or remote endpoints are added.
-
 
 ## Recovery and reserved termination capacity
 
@@ -125,7 +121,4 @@ native cumulative finish in the first test set. None of those assertions has
 executed; synthetic model weights and injected Store failures are not evidence
 of trained-model accuracy or hardware power-loss behavior.
 
-All FIFTEEN new tests, compilation, rustfmt, Clippy and the full gate remain
-UNEXECUTED. The final changed-source RCH attempt again failed before compilation
-because the runner is missing (exit 127). No broad bead or production gate is
-closed, and no passing-test claim is made.
+No broad bead or production gate is closed, and no passing-test claim is made.

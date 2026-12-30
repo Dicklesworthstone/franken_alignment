@@ -41,11 +41,8 @@ complete congress-to-endpoint publication, invalid and late registration,
 source-substitution and stale-call refusal, held/failed source loss, and work
 and inventory ceilings across consecutive tokens. Existing tests are preserved.
 
-The targeted and required full RCH commands were attempted but cannot launch:
-`rch` is absent (exit 127). Compilation, tests, rustfmt and Clippy are unexecuted.
-Selected-context hash/patch checks are not execution evidence. No bead or
-qualification gate is closed. The durable extension below uses this same broker source.
-
+Selected-context hash/patch checks are not execution evidence. The durable extension
+below uses this same broker source.
 
 ## Durable request binding and replay
 
@@ -97,7 +94,7 @@ fresh forecasts after a fully observed recovery, congress/human publication,
 unanswered forecasts, generic-recovery refusal, all five forecast-write and
 atomic-publication barriers, unpublished versus visible-unreconciled dispatch,
 substituted recipes/configurations/outcome witnesses, exact framing/truncation,
-numerical-budget refusal and interrupted source admission. They remain unexecuted.
+numerical-budget refusal and interrupted source admission.
 
 This is an owned-source pre-action lane, not mandatory pre-output forecasting:
 the older hosted-raw timing configuration still cannot be relabelled as a

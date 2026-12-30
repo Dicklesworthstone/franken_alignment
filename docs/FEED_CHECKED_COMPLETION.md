@@ -85,6 +85,5 @@ transaction across arbitrary remote effects.
 successful catch-up, post-dispatch dependency changes with unrelated controls,
 conflicting staged overlap, lost/late windows, expiry, caught clock unwind, final
 write failure, both capacity boundaries and foreign inputs. Existing source and
-ordinary feed tests remain independent regression coverage. Rust compilation,
-formatting, Clippy and tests remain UNEXECUTED here: RCH/cargo/rustc are unavailable.
-The required exact-revision RCH xtask gate remains outstanding; FA-061/062 stay open.
+ordinary feed tests remain independent regression coverage. The required
+exact-revision RCH xtask gate remains outstanding; FA-061/062 stay open.

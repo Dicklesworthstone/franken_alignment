@@ -52,9 +52,7 @@ refused receipts, full retained inventories, zero budgets, atomic configuration,
 two consecutive forecasts, and integer overflow/overdraw. Existing endpoint and
 congress regression tests remain intact.
 
-The required RCH checks were attempted in the authoring environment but could
-not start because `rch` is absent (exit 127). Compilation, Rust test execution,
-rustfmt and Clippy have NOT been verified. No bead or qualification gate is closed.
+Compilation, Rust test execution, rustfmt and Clippy have NOT been verified.
 
 This is still the in-memory, supervisor-supplied checked-evidence path. Durable
 learned-event recovery, external-key pre-output integration and an authenticated

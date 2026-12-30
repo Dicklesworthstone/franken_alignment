@@ -86,8 +86,5 @@ edited sequence numbers. The fixture does not establish detector quality,
 independent evaluator authenticity, hostile-process isolation or joint-failure
 rates outside its own manifest.
 
-The required fresh RCH gate and targeted `native_joint_` test attempts failed
-BEFORE compilation because `rch` is not installed (exit 127). The preparation
-environment has no complete checkout. All nine new regression functions, Rust
-compilation, rustfmt and Clippy are UNEXECUTED. No prior receipt qualifies these
-changes, no Beads item is closed, and no production qualification is claimed.
+No prior receipt qualifies these changes, no Beads item is closed, and no
+production qualification is claimed.

@@ -267,9 +267,8 @@ compile-fail examples introduced with the core route.
 
 The new source received independent source review. Before these changes, two
 qualified-nightly baseline library checks were terminated by SIGKILL without
-compiler diagnostics. The execution workspace then became unavailable.
-Consequently these new sources have **not** passed compilation, Rustfmt,
-Clippy, runtime tests or the remote canonical gate in this session. The
-source-snapshot inventory records exact authored bytes, not an execution claim.
-No production activation, dispatcher-bead closure or full FA-120 completion is
-claimed.
+compiler diagnostics. Consequently these new sources have **not** passed
+compilation, Rustfmt, Clippy, runtime tests or the remote canonical gate in
+this session. The source-snapshot inventory records exact authored bytes, not
+an execution claim. No production activation, dispatcher-bead closure or full
+FA-120 completion is claimed.

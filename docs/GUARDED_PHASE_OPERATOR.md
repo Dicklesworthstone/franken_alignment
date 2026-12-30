@@ -95,9 +95,5 @@ every elapsed checkpoint, failed/panicking/slow clocks, late archive collisions,
 lost stdout, closed options and missing or malformed custody with positive
 controls. Existing assertions and native reducers are unchanged.
 
-The tests are authored, not executed. Preparation used an exact-hash selected-file
-baseline, not a full checkout. Required RCH example tests and the unchanged xtask
-gate cannot start in the editing environment because RCH and the Rust tools are
-absent. Patch/source checks do not qualify compilation, formatting, Clippy or
-runtime behavior. FA-014 and its full prerequisites remain open; no production
-gate is activated by this source increment.
+FA-014 and its full prerequisites remain open; no production gate is activated
+by this source increment.

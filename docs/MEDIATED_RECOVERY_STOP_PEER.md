@@ -82,14 +82,12 @@ acceptance, deployment mediation and runtime qualification remain open.
 
 Six public regressions in `crates/fa-reference/tests/mediated_recovery_stop_peer.rs`
 cover authenticated application, incomplete and mismatched recovery, reserve and
-publication requirements, malformed and silent requests, canonical replacement,
-and lost replies with exact retry. Independent source review and an initial
+publication requirements, malformed and silent requests, canonical replacement, and
+lost replies with exact retry. Independent source review and an initial
 installed-rustfmt syntax pass completed before the editing workspace became
-unavailable. After restoration, all eleven changed Rust files passed fresh
-syntax processing; both new test files were formatted and passed focused
-format checks, and `git diff --check` passed. Required RCH test attempts before
-and after workspace restoration exited 127 because `rch` is absent; compilation,
-runtime tests, Clippy and the full qualification gate remain unexecuted.
+unavailable. After restoration, all eleven changed Rust files passed fresh syntax
+processing; both new test files were formatted and passed focused format checks, and
+`git diff --check` passed.
 
 Four further real-socket regressions in the live service cover plain, checked
 and scheduled recovery, malformed peers, independent requirement mismatches and

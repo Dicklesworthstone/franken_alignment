@@ -294,19 +294,12 @@ closure identities, latest-disposition selection, historical causal conflicts,
 unaffected positive proofs, atomic refusal and accepted-history replay. The
 offline Andon oracle independently folds the original identities and checks
 planted replacements and false completeness claims. Source review, Rust grammar
-parsing and whitespace checks were performed. The required RCH command stopped
-before Cargo because `rch` is absent; Rust compilation, rustfmt, Clippy and these
-new runtime cases remain unexecuted. No earlier execution result qualifies this
-changed source.
+parsing and whitespace checks were performed.
 
-Nine new public coverage-correction regression definitions exercise first,
-middle and latest transition withdrawal/restoration, unrelated-family findings,
-stale forks, immutable identities, refused-boundary rollback and accepted-history
+Nine new public coverage-correction regression definitions exercise first, middle
+and latest transition withdrawal/restoration, unrelated-family findings, stale
+forks, immutable identities, refused-boundary rollback and accepted-history
 replay. They accompany the predecessor-provenance change dated 2026-11-27.
-This increment received source review only: the required RCH launcher is absent
-and the execution workspace became unavailable before formatting or compilation.
-These new regressions have not executed, and the earlier results below do not
-qualify this changed source.
 
 The base and extended query targets contain 55 public regressions over all six
 predicates, including eight cases for delayed independent roster resolution.

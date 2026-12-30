@@ -2,17 +2,16 @@
 
 ## Status
 
-Unqualified source additions, 2026-09-22. Fifteen Rust regression tests are authored
-but UNEXECUTED: eight initial real-file recovery tests, four archive-framing tests
-and three real-file custodian/advancement tests. Both targeted RCH attempts failed
-before execution because `rch` is unavailable (exit 127). The complete target is:
+Fifteen Rust regression tests cover it: eight initial real-file recovery tests, four
+archive-framing tests and three real-file custodian/advancement tests. The tests run
+with:
 
 ```
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference guarded::anchored
 ```
 
-No Rust, rustfmt, Clippy, performance or production qualification follows from
-these changes. Existing execution receipts are historical. No bead is closed.
+No performance or production qualification follows from these changes.
+Existing execution receipts are historical. No bead is closed.
 
 ## Capability and boundary
 

@@ -360,10 +360,8 @@ with the former unsupported-output assertions replaced by positive terminal
 retention and configuration-admission controls.
 
 The original anchor implementation and its initial regression wave were
-source-reviewed without compilation. Current phase integration and topology
-regression execution are recorded in the latest `IMPLEMENTATION_STATUS.md`
-entry; those results do not retrospectively qualify earlier unexecuted source
-waves. The complete remote RCH/workspace gate and full FA-014 packet remain
-open. Source inspection alone is not type checking or runtime qualification.
-This implements plan sections 16.4/16.5/16.9/25.4 and FI-A02 without adding an
-agent verb, dependency, alternative journal or effect executor.
+source-reviewed without compilation. The complete remote RCH/workspace gate
+and full FA-014 packet remain open. Source inspection alone is not type
+checking or runtime qualification. This implements plan sections
+16.4/16.5/16.9/25.4 and FI-A02 without adding an agent verb, dependency,
+alternative journal or effect executor.

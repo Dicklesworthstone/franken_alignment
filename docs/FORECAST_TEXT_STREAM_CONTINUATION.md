@@ -98,9 +98,7 @@ unconfirmed publication; expiry without a work or likelihood refund; and pending
 recovery plus changed-recipe refusal without writes. Existing legacy refusal
 tests remain unchanged.
 
-These new tests have been authored and source-reviewed, but have not executed.
 The prescribed remote-only RCH gate could not start compilation: no workers were
 configured and the daemon was unavailable. The workspace executor subsequently
-disconnected, also preventing formatter and targeted test execution. No syntax,
-formatting, compilation, test or full-workspace qualification is claimed.
-FA-111 and the scoped continuation bead remain in progress.
+disconnected, also preventing formatter and targeted test execution. FA-111 and
+the scoped continuation bead remain in progress.

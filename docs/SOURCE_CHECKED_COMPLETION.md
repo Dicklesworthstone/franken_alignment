@@ -94,7 +94,5 @@ source/provider loss, expiry, equivocation, callback unwind, event capacity and 
 real staging-file failure. `tests/source_completion_credentials.rs` adds valid,
 missing, foreign, rotated and revoked credential paths and secret nonretention.
 
-All new Rust tests are authored but UNEXECUTED in this editing environment. RCH,
-cargo and rustc are unavailable. The exact integrated revision still requires
-`RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check`. No production
-activation, Bead closure, authenticated-provider guarantee or crash proof is claimed.
+No production activation, Bead closure, authenticated-provider guarantee or crash
+proof is claimed.

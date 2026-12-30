@@ -71,14 +71,12 @@ a bad unwritten final event, changed extent after Ready and poisoned owners.
 The collision control explicitly demonstrates that legacy inspection admits the
 other valid prefix before the exact-history path refuses it.
 
-The required command was attempted:
+The tests run with:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-journal --test anchored_batch_recovery
 ```
 
-It exited 127 before compilation because `rch` is absent. Rust compilation,
-regression execution, rustfmt, Clippy and full qualification are not claimed.
 Original assertions, wire encoders, reducers and writer loops are unchanged.
 
 ## Direct bounded recovery from the original file
@@ -128,7 +126,5 @@ complete groups, changed extent during sync, no sync on unverified recovery,
 no extra barriers on existing owners, read interruptions and failure latching.
 Original tests and writer/decoder/reducer assertions remain unchanged.
 
-These fourteen additional functions are authored, not executed. Targeted public
-and internal RCH launches and the full xtask gate all exited 127 before compilation
-because the launcher is absent. The full gate remains required; no packet or
-production qualification is closed by this source change.
+The full gate remains required; no packet or production qualification is closed by
+this source change.

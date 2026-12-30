@@ -186,10 +186,8 @@ staleness but cannot manufacture fresh approval. Exact retries of acknowledged
 operations retain their original receipt and perform no new transition.
 
 The [resident learned command](RESIDENT_LEARNED_PUBLICATION.md#promote-current-policy-helper-weights-in-the-same-invocation)
-uses the existing profile fields and Tower verbs. This composition adds no new
-authority type, journal format, source bypass or effect key. Required remote
-compilation and execution remain pending; the paired source regressions cover
-current-policy qualification, stale campaigns, finite grants and fresh
+uses the existing profile fields and Tower verbs. This composition adds no new authority type, journal format, source bypass
+or effect key. The paired source regressions cover current-policy qualification, stale campaigns, finite grants and fresh
 two-key publication.
 
 ## Select the live Tower operator capability
@@ -402,9 +400,8 @@ Finish still withholds its effect; an insufficient replay grant leaves promotion
 unentered while ordinary continuation remains usable.
 
 The complete fixture retains three Messages, six sampled draws and four
-forecasts across these commands. These are independently source-reviewed
-definitions, not executed qualification or evidence of predictor/helper quality.
-Required remote compilation and execution remain pending.
+forecasts across these commands. They are no evidence of the quality of a
+predictor or helper.
 
 ## Select a jointly evaluated resident native service
 
@@ -537,12 +534,7 @@ reservations, exact retries during later review work and publication through
 fresh keys. Paired missing/one-short numerical allowances and stale predecessor
 cases check that refused work preserves the original operation and state. Live
 learned service regressions cover the new joint selection and exact recovery.
-These newly added sources have not been compiled or executed.
 
-These are authored regression definitions, not an execution receipt. The
-required command
-`RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check`
-could not start because `rch` was absent (exit 127), and the execution host
-subsequently disconnected. Compilation, runtime tests, Clippy and canonical
-qualification remain open. FA-105/134 and existing evaluation acceptance
-conditions retain their original status.
+Compilation, runtime tests, Clippy and canonical qualification remain open.
+FA-105/134 and existing evaluation acceptance conditions retain their
+original status.

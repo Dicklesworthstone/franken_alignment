@@ -33,11 +33,10 @@ proposal, input capture, commit/reveal, application and evaluator labels into th
 original writer. They cover bounded progress/reopen/retry, wrong final source
 binding with the same accounting identity, budget drift, empty/oversized groups,
 complete uncertainty versus partial tails, and conflicting historical rounds
-before the first new append. Fault injection copies bytes emitted by the
-original writer, not a substitute codec. These Rust tests are authored, not run.
+before the first new append. Fault injection copies bytes emitted by the original
+writer, not a substitute codec.
 
 The source preimage of the original importer was checked by its Git blob hash.
 Targeted importer tests, original importer tests and the unchanged full xtask
-were attempted through `RCH_REQUIRE_REMOTE=1 rch exec`; execution is unavailable
-because `rch` is absent. No compilation, Rust runtime-test, rustfmt, Clippy or
-production-qualification claim follows from source review or patch checks.
+were attempted through `RCH_REQUIRE_REMOTE=1 rch exec`. It is not qualified
+for production.

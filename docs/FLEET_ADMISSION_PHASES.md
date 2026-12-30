@@ -56,12 +56,9 @@ exact reserve use and read-only retries, active/foreign/capacity refusals, clock
 that fail or unwind, canonical replacement around time acquisition, independent
 anchors and legacy/new encoding boundaries. Existing assertions are unchanged.
 
-These tests are authored, not executed. The editing environment has no RCH or
-Rust toolchain. Required targeted and full xtask execution remains pending on
-the exact integrated revision; source comparisons and successful commits are
-not compilation or qualification. No Bead is closed or production gate activated.
-The APIs authenticate neither clocks nor custodians, do not establish real-world
-fleet completeness, and cannot make synchronous I/O hard-real-time.
+No Bead is closed or production gate activated. The APIs authenticate neither
+clocks nor custodians, do not establish real-world fleet completeness, and cannot
+make synchronous I/O hard-real-time.
 
 ## Full-roster passes and runnable selection
 

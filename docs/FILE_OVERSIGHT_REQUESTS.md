@@ -51,9 +51,8 @@ Six integration-test functions cover full-input two-key publication and lost-ack
 recovery, reservation/key nonresurrection with fresh-epoch positive publication,
 input drift and human expiry, retained admission refusals, mixed stop obligations,
 and shared request limits plus complete field binding. Existing FileDelivery
-request tests and original FileOversight tests are unchanged. Rust compilation,
-formatting and execution have not run; the required RCH runner is unavailable.
-This is source integration, not a production or revision-bound qualification.
+request tests and original FileOversight tests are unchanged. This is source
+integration, not a production or revision-bound qualification.
 
 Storage/clock/peer provenance and human authentication remain operator assumptions.
 The full hosted decoder and its recovery state are not imported into this journal.

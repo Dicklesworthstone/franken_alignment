@@ -323,5 +323,4 @@ independent human rejection, spent failed admission, finite shared allowances,
 resident Message/Message/Finish handoffs, operator revocation and authenticated
 Stop. The fixtures exercise the actual source, socket and helper-process paths;
 their controlled ballots do not establish detector reliability. Source review
-and scoped Rust syntax/format checks are recorded in `IMPLEMENTATION_STATUS.md`;
-RCH compilation, runtime tests and full qualification remain pending.
+and scoped Rust syntax/format checks are recorded in `IMPLEMENTATION_STATUS.md`.

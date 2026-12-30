@@ -154,8 +154,7 @@ changed-audience refusal, pending generation and incident bounds, fixed budget
 refusal, recovery branding/pause, and actual cancellation/refund of an authorized
 undispatched successor. The codec tests cover all four request kinds, every
 truncation and preservation of the ordinary tags; a compile-fail example prevents
-stream-to-ordinary handle conversion. These definitions have source review only.
-Required RCH compilation, formatting, Clippy and execution remain pending.
+stream-to-ordinary handle conversion.
 
 ## Use the original durable driver
 
@@ -199,15 +198,13 @@ reset still requires fresh work, original source/topology checks and independent
 human approval before a later effect; reacquiring a checkpoint does not resume a
 recovered paused decoder or erase an unfinished generation.
 
-Five additional scenarios in `tests/native_stream_driver_reset.rs` compose
-typed stream custody with the original socket-driver fixture. They define
-Message/reset/fresh Message/Finish publication with both keys, old-key refusal
-and preservation of a newer review during historical retry, healthy preflight
+Five additional scenarios in `tests/native_stream_driver_reset.rs` compose typed
+stream custody with the original socket-driver fixture. They define
+Message/reset/fresh Message/Finish publication with both keys, old-key refusal and
+preservation of a newer review during historical retry, healthy preflight
 controls, sent/Unknown/unconfirmed/newer-audience refusals, recovered pause, and
 entered replay exhaustion without implicit refund. The same native coefficients
-serve permitted and exhausted-budget cases. These definitions are source-reviewed;
-Rust compilation and execution remain pending while RCH and the execution
-environment are unavailable.
+serve permitted and exhausted-budget cases.
 
 ### Cooperative work through the retained driver
 
@@ -235,12 +232,11 @@ original reviewed publication remains usable. Once reset is entered, original
 source withdrawal, incident escalation, reservation accounting and recovery
 pause remain authoritative.
 
-The complete native stream driver regression now exercises both synchronous
-and cooperative capture/reset with the same two-key Message/Finish assertions.
-Additional definitions cover ordinary next-sample parity, unchanged live state
-at each quantum, incomplete/stale finalization preserving the live helper cohort,
-and entered numerical failure retaining reservations and charges. These source
-definitions remain unexecuted while the required RCH environment is unavailable.
+The complete native stream driver regression now exercises both synchronous and
+cooperative capture/reset with the same two-key Message/Finish assertions.
+Additional definitions cover ordinary next-sample parity, unchanged live state at
+each quantum, incomplete/stale finalization preserving the live helper cohort,
+and entered numerical failure retaining reservations and charges.
 
 ## Journal and recovery
 
@@ -256,7 +252,7 @@ On recovery the original fence withdraws old keys, and the decoder stays paused.
 
 Once a new numerical reset starts, failure to encode or persist its result, or a caught unwind, leaves this owner unavailable. It cannot continue using the old eligible state after silently discarding replay failure. Recovery consults only the actual canonical image and performs the existing fence; no unacknowledged receipt or token is returned. These are synchronous reference transactions and whole-history numerical replay, not latency, allocation or hardware power-loss guarantees.
 
-Six public integration tests cover exact next-sample replay, held-state recovery, capture/reset idempotency, explicit recovery pause, old-key rejection, unknown-effect accounting, new two-key publication, native budget refusal and numerical witness tampering. Two unit tests cover the new input codec, all truncations and invalid bounds; one compile-fail doctest rejects checkpoint-to-permit conversion. These are source additions, not passing Rust execution evidence. The RCH verification attempt exited 127 before compilation because `rch` is absent; compilation, formatting, Clippy, tests and doctests remain pending.
+Six public integration tests cover exact next-sample replay, held-state recovery, capture/reset idempotency, explicit recovery pause, old-key rejection, unknown-effect accounting, new two-key publication, native budget refusal and numerical witness tampering. Two unit tests cover the new input codec, all truncations and invalid bounds; one compile-fail doctest rejects checkpoint-to-permit conversion.
 
 Additional driver regression definitions in `tests/file_driver_decoder_reset.rs`
 cover next-sample replay followed by fresh socket review and two-key publication,
@@ -265,7 +261,7 @@ reserved job, foreign and insufficient-budget preflight, entered replay failure,
 sent/Unknown accounting, paused recovery and unfinished generation. Three
 real-child scenarios in `tests/file_driver_decoder_reset_processes.rs` cover
 immediate retirement, retirement after a trusted raw-host reset, and the same
-healthy child cohort surviving a preflight refusal. These definitions have not
-been compiled or run; direct-child retirement is not descendant containment.
+healthy child cohort surviving a preflight refusal. Direct-child retirement is
+not descendant containment.
 
 This advances plan sections 11.2 and 11.10 / FA-108 using the original registered CPU reference decoder and containment logic. It does not qualify a production restart profile, authenticate external model/clock/storage roots, change dependencies, close Beads or promote production gates. Tiny deterministic fixtures do not establish trained-model behavioral forgetting or incident-detection effectiveness.

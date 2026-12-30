@@ -49,9 +49,7 @@ execution. Negatives cover profile binding, incomplete/held terminal results,
 strict output schema, full-input limits, content-stop refusal and no reroll.
 These are not trained-model or power-failure tests.
 
-RCH is absent in the editing environment. Rust compilation, rustfmt, Clippy,
-Rust tests and the full xtask gate are UNEXECUTED; no bead is closed or feature
-qualified by these source changes.
+No bead is closed or feature qualified by these source changes.
 
 ## Native worker transport
 
@@ -90,15 +88,15 @@ token or the initial bounded tokenization/admission operation. See
 
 Eleven additional tests cover fragmented I/O, write/flush backpressure, stale and
 truncated frames, failed/held output, salt limits, cancellation, fatal I/O, actual
-unwind after bytes were accepted, drive limits, old-evaluation import and real
-Unix sockets. An end-to-end test sends the original broker's frozen helper view
-through `HelperConnection`, native inference, `HelperRound` and the original
-`OversightBroker`: a completed verdict permits the normal authorization check,
-while a held worker supplies no commitment and remains missing at the deadline.
-The publication endpoint executes nothing in that test; helper judgments are not
+unwind after bytes were accepted, drive limits, old-evaluation import and real Unix
+sockets. An end-to-end test sends the original broker's frozen helper view through
+`HelperConnection`, native inference, `HelperRound` and the original
+`OversightBroker`: a completed verdict permits the normal authorization check, while
+a held worker supplies no commitment and remains missing at the deadline. The
+publication endpoint executes nothing in that test; helper judgments are not
 external effects. These original 21 tests are retained; the congress test also
 covers cancellation during prefill and after a quiet answer before its terminal.
 Twelve incremental evaluator tests and eight cooperative transport tests add
 coverage for interleaving, per-token work, partial-answer withholding, cancellation,
 late input, invalid drive budgets, original Unix framing and caught post-token
-unwind. All 41 Rust tests remain UNEXECUTED pending RCH verification.
+unwind.

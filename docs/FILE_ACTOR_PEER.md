@@ -37,7 +37,3 @@ or the current holder after a file descriptor transfer. UID/GID-only policies
 admit every connecting process with those credentials. The source-aware cold
 intake hook still needs its own integration through this authenticated transport;
 this commit establishes the generic credential gate it can reuse.
-
-The required RCH runner is unavailable in this environment. Rust compilation,
-formatting, Clippy, tests and doctests remain unexecuted, and no Beads or
-production-gate status is changed.

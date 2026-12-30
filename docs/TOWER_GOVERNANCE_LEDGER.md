@@ -187,7 +187,4 @@ threshold-satisfying reports, and causal response mutations. Invalid scope,
 schema, numeric, cost or failure-list edits must emit nothing and send no later
 document. These fixtures use actual native reviews and independent assessments.
 
-Scoped syntax/format checks and independent source review are separate from
-compilation and execution. Required RCH native tests and canonical qualification
-cannot start in the current workspace because `rch` is unavailable. No runtime,
-Clippy, empirical detector-quality or production qualification is claimed.
+No empirical detector-quality or production qualification is claimed.

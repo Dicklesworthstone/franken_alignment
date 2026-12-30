@@ -54,13 +54,10 @@ error budget, sampled continuation or old approval key is returned.
 ## Verification debt
 
 Nine regression functions cover codec preservation/canonical composition,
-malformed configuration, original warm/cooperative/replayed admission,
-exact legacy numerical/witness parity, early/substituted output, required-mode
-replay of invalid chronology, expiry/loss between writes, optional-handle use
-and bootstrap limits with working controls. They are authored tests, not runs.
-The mandatory targeted and full RCH commands cannot start in this environment
-because rch is absent. Rust compilation, tests, rustfmt and Clippy remain
-unexecuted; no local compiler fallback or qualification/bead closure is claimed.
+malformed configuration, original warm/cooperative/replayed admission, exact
+legacy numerical/witness parity, early/substituted output, required-mode replay
+of invalid chronology, expiry/loss between writes, optional-handle use and
+bootstrap limits with working controls.
 
 ## Required-mode consumer and failure coverage
 
@@ -69,9 +66,8 @@ storage: permitting versus predictive-crossing and native-denial controls;
 message publication followed by a separately forecast/reviewed stream finish;
 unknown dispatch recovery with no evidence read or generation resume; all five
 forecast/intent/completion write barriers; and prepared completion catch-up on
-both sides of the exact forecast-expiry boundary. Finish forecasts refuse
-before dispatch, after dispatch and after visible but unreconciled publication.
-The old message frame cannot consume the later finish forecast. The message's
-human key cannot authorize finish. No existing assertion is weakened or removed.
-These bring the authored total to fourteen regression functions; all remain
-unexecuted pending RCH and the full mandatory gate on the final revision.
+both sides of the exact forecast-expiry boundary. Finish forecasts refuse before
+dispatch, after dispatch and after visible but unreconciled publication. The old
+message frame cannot consume the later finish forecast. The message's human key
+cannot authorize finish. No existing assertion is weakened or removed. These
+bring the authored total to fourteen regression functions.

@@ -76,11 +76,8 @@ refusal, current-fence advancement, fresh-time refusal, irreversible intake clos
 and original execution receipts winning over sealing. Existing assertions and
 underlying reducers are unchanged; no dependency or unsafe code was added.
 
-The required RCH runner is absent in this editing environment. The RCH invocation
-failed with `rch: command not found`; no local compilation fallback was used.
-These new Rust tests and the implementation have NOT been compiled or executed.
-Formatting, Clippy and the full revision-bound gate remain pending. No Beads task
-or production gate is closed on the strength of source-level test construction.
+No Beads task or production gate is closed on the strength of source-level test
+construction.
 
 ```text
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test file_delivery_stop

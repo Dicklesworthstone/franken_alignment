@@ -64,9 +64,8 @@ and complete-image size reduction versus expansion. Existing source capture,
 serialization, and restoration implementations are unchanged apart from the new
 module declaration. Their existing assertions remain intact.
 
-Rust/RCH compilation, execution, formatting, Clippy and the revision-bound project
-gate remain pending. No Beads packet or production gate is closed. The fixtures
-are numerical controls, not trained-model or safety evidence.
+No Beads packet or production gate is closed. The fixtures are numerical controls,
+not trained-model or safety evidence.
 
 ## Actual full-decoder continuation
 
@@ -148,9 +147,6 @@ The result JSON binds the script and codec source SHA-256. Random finite bit
 patterns are NOT a workload distribution, and their zeroing count is not a model
 metric. This check validates neither the Rust implementation nor any serving host.
 
-All twenty new Rust test functions and three compile-fail examples remain
-UNCOMPILED and UNEXECUTED. The RCH test command failed before compilation because
-`rch` is absent; no local compiler fallback or verification-gate change was used.
 No Beads packet is closed. Actual performance, independent native continuation
 qualification, wider codec baselines, learned compression and held-out functional
 fidelity campaigns remain outstanding.

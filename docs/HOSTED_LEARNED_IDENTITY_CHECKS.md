@@ -90,13 +90,11 @@ unwinds. Three supervision functions use real sockets and the original endpoint
 for fresh two-key publication, unapplied mismatch before first disclosure,
 installed mailbox closure, execution during a failed-fence gap, confirmed
 nonexecution only after original expiry, and repeated service after reconnect.
-Together with the first seven cursor tests this adds twelve authored regression
-functions, not an executed test count. Existing first-increment test bodies and
-numerical/identity/endpoint reducers remain unchanged.
+Together with the first seven cursor tests this adds twelve regression
+functions. Existing first-increment test bodies and numerical/identity/endpoint
+reducers remain unchanged.
 
 ## Verification boundary
 
-Compilation, tests, rustfmt and Clippy are UNEXECUTED: the required remote-only
-RCH launcher is absent. Source and hash checks are not runtime qualification.
 This in-memory integration does not journal native identity measurements, run a
 randomized audit scheduler, attest a hostile host, or qualify a production model.

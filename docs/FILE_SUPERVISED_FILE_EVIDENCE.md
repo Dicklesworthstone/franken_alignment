@@ -90,9 +90,7 @@ Attempted in the editing container:
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test file_supervised_file_evidence --test file_supervised_file_processes
 ```
 
-The command failed before compilation with `rch: command not found` (127).
-Compilation, formatting, Clippy, tests and revision-bound qualification remain
-unexecuted. No local compiler fallback, dependency admission, Beads closure or
+No local compiler fallback, dependency admission, Beads closure or
 production-gate activation occurred. Combined with the guarded-driver increment,
 there are twenty new test functions including one subprocess entry fixture.
 

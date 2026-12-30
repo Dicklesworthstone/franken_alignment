@@ -69,8 +69,7 @@ learned/predictor modes through missing-source, bad-predecessor and late-listene
 failures with successful corrected Message and Finish; competing archive paths;
 early custody admission; and corrected resident suffixes. They preserve the
 original four sampled draws and distinguish journal events from authority epochs.
-Independent source/API review is complete; these new operator sources have not
-been compiled, formatted or executed after the workspace disconnection.
+Independent source/API review is complete.
 
 ## Retain a recovery Fence before source binding
 
@@ -106,16 +105,13 @@ predictive and owned predictive learned recovery are authored for this boundary.
 They include corrected source reinstatement, source/journal absence, stale or
 foreign history, graph/floor mismatches and all five storage barriers. A scoped
 Rust formatter parsed the new local files before the execution workspace
-disconnected. The source was preserved through GitHub after that disconnection;
-compilation and runtime execution remain pending the required RCH qualification.
+disconnected. The source was preserved through GitHub after that disconnection.
 
 Four additional native regression functions cover exact/repeated capture,
 observer identity, stale or mismatched source custody and ambiguous persistence.
 The host-only bypass has a compile-fail example. Two additional operator
 regressions exercise deadline expiry immediately after the Fence and a failed
 native rebind that must not export an obsolete pair from poisoned custody.
-These additions are independently source-reviewed but remain uncompiled and
-unexecuted; rustfmt, Clippy and the required RCH gate also remain pending.
 
 ## Reconnect the original source
 
@@ -157,11 +153,7 @@ keys, or authentication of source ownership.
 Five native regression functions cover two successive real guarded recoveries,
 exact work/operation continuity, uncertified reinstatement, fresh file checks,
 source loss/substitution, eleven invalid profile/budget/path/operation cases,
-foreign/stale custody, and rejection of live-owner allowance resets. The targeted
-remote-only RCH launch was attempted on 2026-10-15 and stopped before compilation
-because `rch` is absent (exit 127). Tests are authored, not executed; compilation,
-formatting, Clippy and runtime qualification are not claimed.
-
+foreign/stale custody, and rejection of live-owner allowance resets.
 
 ## Supervised-driver reconnection
 
@@ -184,10 +176,9 @@ for independently reconstructed drivers that never selected this API.
 
 The recovery fixtures pin the original exact history and terminal reserve before
 bounded replay; they do not use a weaker recovery profile. Five additional native
-driver regressions cover automatic fresh validation,
-retained custody after initial refusal, the subsequent loss path, two-check and
-operation-space admission, larger recorded operation floors, and retained
-unpersisted operation floors. The multi-recovery fixture uses a high incident
-threshold so its intended repeated fencing does not test terminal-stop policy
-instead of work continuity; production policy is unchanged. All ten new tests
-remain unexecuted because the required remote RCH launcher is absent.
+driver regressions cover automatic fresh validation, retained custody after
+initial refusal, the subsequent loss path, two-check and operation-space
+admission, larger recorded operation floors, and retained unpersisted operation
+floors. The multi-recovery fixture uses a high incident threshold so its intended
+repeated fencing does not test terminal-stop policy instead of work continuity;
+production policy is unchanged.

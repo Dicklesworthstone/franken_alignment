@@ -94,9 +94,7 @@ Seven authored tests exercise strict profiles, the actual helper/reviewer proces
 path, valid publication, original absence versus current phantom/unrelated keys,
 post-dispatch revalidation/settlement, missing or action-substituted originals,
 missing current sources, and receipt-only recovery with mismatched-profile refusal.
-Synthetic helper verdicts are explicitly fixtures. The RCH gate is unavailable in
-the editing environment; Rust compilation, formatting, Clippy and these tests are
-UNEXECUTED. Lexical, fixture-JSON and whitespace checks are not execution evidence.
+Synthetic helper verdicts are explicitly fixtures.
 
 ## Required live change feed (version 2)
 
@@ -176,8 +174,7 @@ Path strings are transport choices, not a new authenticated source identity.
 Seven additional full-workflow tests cover initial profile atomicity, successful
 catch-up, missing/gapped/expired feeds with a neighboring live control, post-send
 phantoms versus unrelated changes, feed loss versus conflicting history, native
-policy-source loss and producer-free recovery with exact profile pinning. The
-fourteen tests across both slices are authored but UNEXECUTED pending RCH. They
+policy-source loss and producer-free recovery with exact profile pinning. They
 use real native owners, files, launched helper fixtures and reviewer sockets; the
 fixtures do not establish trained-model accuracy, source authentication, complete
 real-world dependency capture, filesystem isolation or production qualification.

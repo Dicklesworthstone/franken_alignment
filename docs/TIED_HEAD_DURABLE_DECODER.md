@@ -44,8 +44,6 @@ independent numerical control with conserved work, and monitor holds across
 recovery. The tests run shared synthetic weights through the original decoder
 and assert `ab -> A -> Control`; no precomputed report supplies that result.
 
-The required RCH gate attempt failed before compilation because `rch` is absent
-(exit 127). The new tests, Rust compilation, rustfmt and Clippy are UNEXECUTED.
 Source and whitespace review do not qualify production execution, and previous
 receipts do not validate this change. No Beads item is closed.
 
@@ -66,9 +64,8 @@ and held/limited generation. One additional generated-recipe test drives actual
 loaded tied weights to a monitored stop without publication. Its prior tied
 refusal test now pairs missing-weight refusal with valid tied-file admission,
 while retaining the foreign-tenant check. The shared 259-token fixture retains
-its original weight values; a parameterized form supplies the separate
-257-token generated-recipe fixture. All these tests remain UNEXECUTED; fresh
-RCH attempts again stopped before compilation with exit 127.
+its original weight values; a parameterized form supplies the separate 257-token
+generated-recipe fixture.
 
 No changes are made to numerical execution, helper/human approval, witness
 validation, actor intake, deadline, stop or receipt reducers. Tied journals

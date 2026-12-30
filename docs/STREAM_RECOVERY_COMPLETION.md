@@ -40,8 +40,7 @@ pairs each refusal with an otherwise identical completed report that retains a
 nonzero execution charge. These pure inputs create no endpoint history and are
 not evidence of a persisted irrecoverable transition.
 
-At preparation, compilation and test execution were pending the required RCH
-gate. Full FA-014 closure and remote exactly-once assurance remain unqualified.
+Full FA-014 closure and remote exactly-once assurance remain unqualified.
 
 On 2026-10-24, exact source `a985f9cd` passed all four original stream-completion
 functions and the new pure diagnostic unit within the 63-function combined

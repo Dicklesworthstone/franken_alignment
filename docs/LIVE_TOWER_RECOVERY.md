@@ -38,8 +38,7 @@ live intake, including partial actor frames.
 
 This composition uses the original authority store, guarded finalizer and
 resident owner. It introduces no new journal format or recovery authority.
-Source and regression coverage are present; required RCH compilation and runtime
-qualification remain pending.
+Source and regression coverage are present.
 
 ## Topology-enforced owners
 
@@ -276,17 +275,12 @@ through all three disclosure profiles, finite shared query limits, fresh-source
 denial, final topology and checked-witness failures after dispatch, partial-frame
 Stop, replay Stop without live assets, stale epoch refusal, recorded-request
 refusal and canonical endpoint/archive/source/store collisions. These additions
-have been source-reviewed and syntax-checked. Runtime execution and qualification
-remain pending because the required RCH runner is unavailable.
+have been source-reviewed and syntax-checked.
 
 The earlier mediated Stop integration sources were reconstructed after the editing workspace
-became unavailable and independently reviewed. After the workspace returned,
-all eleven changed Rust files passed installed-rustfmt syntax processing; both
-new test files were formatted and passed focused format checks, and
-`git diff --check` passed. The renewed focused native/example RCH attempt still
-exited 127 because the required runner was absent. Its raw log is retained in
-`artifacts/execution/2026-11-11-mediated-stop-integration-verification.log`.
-Compilation, Clippy, runtime execution and full qualification remain pending.
-No bead or packet is closed. Modeled
-topology completeness and trusted storage, clock and custody retain their
-original deployment assumptions.
+became unavailable and independently reviewed. After the workspace returned, all eleven
+changed Rust files passed installed-rustfmt syntax processing; both new test files were
+formatted and passed focused format checks, and `git diff --check` passed. Its raw log is
+retained in `artifacts/execution/2026-11-11-mediated-stop-integration-verification.log`. No
+bead or packet is closed. Modeled topology completeness and trusted storage, clock and
+custody retain their original deployment assumptions.

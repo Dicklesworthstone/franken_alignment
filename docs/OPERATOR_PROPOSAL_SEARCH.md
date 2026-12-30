@@ -161,13 +161,11 @@ output failures, concurrent writer progress, and partial range evidence. A
 separate control proves subset-minimal solutions can have different sizes.
 Existing diagnosis tests and the native solver are unchanged.
 
-Status: authored implementation and regression sources, **not compile/test
-qualified**. Required targeted and full remote gate attempts and the exact
-selected source manifest are recorded in
-[the attempt receipt](../artifacts/execution/2026-10-13-proposal-search-attempt.json).
-The launcher is unavailable in this editing environment. No Rust test, formatter,
-Clippy, production gate or bead is reported complete by this source increment.
-
+Required targeted and full remote gate attempts and the exact selected source manifest
+are recorded in [the attempt
+receipt](../artifacts/execution/2026-10-13-proposal-search-attempt.json). No Rust
+test, formatter, Clippy, production gate or bead is reported complete by this source
+increment.
 
 ## 2026-10-24 selected execution
 

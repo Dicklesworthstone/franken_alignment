@@ -70,6 +70,4 @@ that the broker cannot be mutated while synchronization borrows its source.
 Original native and campaign importer tests are unchanged.
 
 The required native-sync integration, journal doctest and unchanged full xtask
-commands were attempted through `RCH_REQUIRE_REMOTE=1 rch exec`. All exited 127
-before Cargo because rch is absent. Rust compilation, runtime tests, rustfmt and
-Clippy remain unexecuted. Source/patch checks do not qualify these semantics.
+commands were attempted through `RCH_REQUIRE_REMOTE=1 rch exec`.

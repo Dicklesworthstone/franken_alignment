@@ -106,9 +106,6 @@ near-identical successful case. Tests reuse the original two-key fixtures,
 canonical encoder, replay reducer and Store fault injection. The original
 source-free recovery tests are unchanged.
 
-These new tests have not executed. Required remote-only RCH dispatches stopped
-before compilation because `rch` is absent in this environment. Typechecking,
-formatting qualification, Clippy and the full xtask gate remain unexecuted.
 The scoped work and full FA-014 acceptance remain open. The implementation serves
 plan sections 16.4, 16.5, 16.9 and 25.4, FI-A02 and nonresurrection invariants; it
 is not a production safety or release qualification.

@@ -52,12 +52,6 @@ frozen prices/provenance, cancellation, invalid inputs and non-vacuity. Two
 compile-fail examples prohibit cloning the task and elevating its output to a
 VerifiedCut. Existing assertions and independent algorithms are not weakened.
 
-These tests and Rust compilation are UNEXECUTED in the preparation environment:
-`rch`, `cargo`, `rustc` and `rustfmt` are absent. The required remote-only test
-launch stopped before compilation. Selected-source blob and whitespace checks
-are not runtime, format, Clippy, performance or deployment qualification. No
-bead is closed and prior execution receipts do not qualify this code.
-
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test mediation_cooperative_planning
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check
@@ -110,14 +104,11 @@ owner-drop/reopen without accidental lock or observer retention. Manual ballots
 are explicit controls, not independent helper inference or accuracy evidence.
 Existing test bodies and native authority/verification reducers are unchanged.
 
-These nine tests, the eight graph tests and all three compile-fail examples are
-AUTHORED, NOT EXECUTED. Remote-only RCH attempts for the owner tests and the full
-integrated gate stop before compilation because the launcher is absent. No
-compile, formatting, Clippy, runtime, latency or production pass is claimed.
-Owner binding/snapshot checks, projection setup, the independent final verifier,
-history reconstruction, encoding and storage synchronization remain synchronous;
-only the planner's searches and augmentations yield at edge quanta. This does
-not claim to make every publication or supervisory operation nonblocking.
+No latency or production qualification is claimed. Owner binding/snapshot checks,
+projection setup, the independent final verifier, history reconstruction,
+encoding and storage synchronization remain synchronous; only the planner's
+searches and augmentations yield at edge quanta. This does not claim to make
+every publication or supervisory operation nonblocking.
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference action::consequence::delivery::persistent::observed::mediation::planning

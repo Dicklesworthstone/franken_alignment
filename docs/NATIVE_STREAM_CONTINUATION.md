@@ -167,20 +167,14 @@ prepared cuts, content stop rejection and remaining context/disclosure limits.
 The change implements complete-message continuation under plan §8.7 and the
 existing recovery contracts, not a new authority rule or production adapter.
 
-The fresh required `RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask
--- check` attempt stopped before compilation (`rch` unavailable, exit 127).
-These five tests, Rust compilation, rustfmt and Clippy are UNEXECUTED. Local files
-are selected-source preparation, not a complete checkout. No prior execution
-receipt qualifies this addition and no Beads item is closed.
+No prior execution receipt qualifies this addition and no Beads item is
+closed.
 
 The executable integration adds six regression functions and a synthetic helper
 entrypoint. Its helper protocol checks each actual post-recovery policy epoch.
 Tests cover two-message publication with both human outcomes under unchecked,
-witness-checked and joint-policy bootstraps; interrupted new-intent recovery;
-exact second-message receipts with live sources removed; late witness changes;
+witness-checked and joint-policy bootstraps; interrupted new-intent recovery; exact
+second-message receipts with live sources removed; late witness changes;
 missing-intent/source-loss refusal; and strict public option/qualification routing.
 The original numerical, source-acquisition, intake and recovery bodies remain
-unchanged, as do previous test bodies. The targeted `native_continuation_` test
-command and a new complete gate attempt both stopped before compilation because
-`rch` is absent (127). All eleven new regressions and the synthetic entrypoint
-remain UNEXECUTED; source/whitespace/hash checks are not runtime qualification.
+unchanged, as do previous test bodies.

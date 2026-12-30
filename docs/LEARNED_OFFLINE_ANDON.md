@@ -244,7 +244,5 @@ paired history/source retention without live source files.
 Independent source review and qualified `nightly-2026-09-08` Rust 2024 syntax
 parsing passed for all twelve changed Rust files; the three added regression
 modules were formatted with the same dated formatter. These checks do not
-establish runtime execution. Required RCH compilation, tests, full-workspace
-formatting, Clippy and the complete gate remain pending because the launcher is
-unavailable. No production
-qualification or Beads gate is closed.
+establish runtime execution. No production qualification or Beads gate is
+closed.

@@ -70,10 +70,8 @@ fork accepted by unanchored replay but rejected by anchored replay, invalid
 unanchored suffixes, foreign paths, rollback and every event-cut cancellation.
 The existing read-only extraction and authority tests are unchanged.
 
-These Rust tests and compilation are UNEXECUTED in the preparation environment:
-the required remote-only RCH launcher is absent. Source/hash/whitespace checks
-are not runtime qualification. No bead is closed or existing execution receipt
-reused for this increment. The original integrated gate remains:
+No bead is closed or existing execution receipt reused for this increment. The
+tests run with:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference action::consequence::delivery::persistent::observed::replay
@@ -135,17 +133,16 @@ emitted before complete verification and rendering. A partial stdout write or
 flush failure is reported as output failure; it cannot rerun inference, dispatch
 an effect, mutate the journal, remove staging or retry recovery.
 
-Six additional authored operator regression functions use original loaded
-primary models, native helper inference, sidecar views and two-key publication.
-They cover ordinary/raw/owned forecast modes through the actual command router,
+Six additional authored operator regression functions use original loaded primary
+models, native helper inference, sidecar views and two-key publication. They
+cover ordinary/raw/owned forecast modes through the actual command router,
 missing live assets, unchanged staging and live state, a real native denial,
 checkpoint cancellation including Ready/pre-output, closed option/path admission,
 output failure and a valid changed generation recipe. A seventh unit regression
 checks exact/overflow output-buffer admission. Together with the six anchored
-reader tests, thirteen regression functions are new. They remain UNEXECUTED:
-operator and integrated RCH gate launches again stopped before compilation with
-exit 127 because `rch` is absent. These controlled tiny models do not establish
-learned detection quality, production containment or performance.
+reader tests, thirteen regression functions are new. These controlled tiny models
+do not establish learned detection quality, production containment or
+performance.
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --example supervise_publication audit
@@ -163,7 +160,6 @@ LLVM test harnesses with the official Cranelift native library; see the
 exact scope, failed attempts and the unchanged dependency-admission gate refusal.
 This update does not claim execution of every earlier native audit test or full
 release qualification.
-
 
 ## Completed refinement rounds
 
@@ -209,13 +205,10 @@ review APIs still return only applied-review records.
 
 Native regression sources exercise genuine learned generation and sidecar
 refinement, original independent reviews, later two-key publication, frozen
-cuts, anchors, suffix rejection, cancellation and compatibility. The execution
-environment became unavailable during this session, before the new code was
-written. These new Rust tests, compilation, rustfmt, Clippy and the canonical
-RCH gate have not run. Independent source review and content-hash checks do not
-qualify execution, detector quality, model alignment or production deployment.
-No packet or bead is closed by this increment.
-
+cuts, anchors, suffix rejection, cancellation and compatibility. Independent
+source review and content-hash checks do not qualify execution, detector
+quality, model alignment or production deployment. No packet or bead is closed
+by this increment.
 
 ## Live native refinement projection
 
@@ -278,8 +271,4 @@ produce no live recovery, helper call, publication retry or journal write.
 
 The operator regression source exercises an actual native coarse refinement,
 later independent publication, the new report schema, original applied output,
-anchor/recipe refusal, cancellation and output failure. The new command path
-has received independent source and format-literal review, but its Rust tests,
-compilation, formatting, Clippy and required RCH gate remain unexecuted because
-the execution environment is unavailable. The source review does not replace
-those checks or close production qualification.
+anchor/recipe refusal, cancellation and output failure.

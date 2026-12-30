@@ -156,7 +156,5 @@ presence.
 
 Native and actual-command positive and negative regression sources accompany
 the implementation, including fresh human approval/rejection and failed current
-source checks. Required RCH compilation, formatting, Clippy, runtime tests and
-full qualification remain pending. The development workspace became unavailable
-during this change; source review is not execution evidence. No claim of
-production qualification or general post-sampling narrowing is made.
+source checks. No claim of production qualification or general post-sampling
+narrowing is made.

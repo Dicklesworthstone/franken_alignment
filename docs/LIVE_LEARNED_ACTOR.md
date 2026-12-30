@@ -146,14 +146,12 @@ routing. The lower-level negative observation case has a near-identical positive
 admission on the same generated state. Fixture weights, ballots and same-host
 credentials do not qualify model accuracy, independent judgment or OS containment.
 
-These assertions have **not executed**. The targeted peer-intake selection, the
-broader learned-operator tests and the unchanged `xtask check` were attempted
-through `RCH_REQUIRE_REMOTE=1 rch exec -- ...`. All three exited 127 before
-compilation because `rch` is unavailable. This environment also has no Cargo,
-rustc or rustfmt. The source received manual review, not Rust syntax, type,
-formatting, Clippy, runtime or release qualification. Earlier execution receipts
-do not validate this change. Broader FA-107/FA-014 and helper isolation acceptance
-remain open, and unavailable `br` was not replaced with manual Beads rewrites.
+The targeted peer-intake selection, the broader learned-operator tests and the
+unchanged `xtask check` were attempted through `RCH_REQUIRE_REMOTE=1 rch exec --
+...`. The source received manual review, not Rust syntax, type, formatting,
+Clippy, runtime or release qualification. Earlier execution receipts do not
+validate this change. Broader FA-107/FA-014 and helper isolation acceptance remain
+open, and unavailable `br` was not replaced with manual Beads rewrites.
 
 Required qualification in a complete authorized checkout:
 

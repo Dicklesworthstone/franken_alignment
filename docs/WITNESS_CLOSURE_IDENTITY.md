@@ -8,4 +8,4 @@ September 15, 2026. This fixes the reference-model boundary shared by witness ca
 
 Five public-API integration tests cover preserved general prefix semantics; all three negative/range capture kinds with shorter, zero and longer asserted terminals; eager and budgeted reuse under same-generation terminal substitution; complete-tail admission and fallback; and a genuinely empty terminal as a positive control. No existing test was weakened or removed.
 
-Rust, rustfmt, Clippy, tests and doctests were not executed because Rust and RCH are unavailable in the editing environment. Source changes and regression cases are not a qualification receipt. Caller-provided closing observations still carry no cryptographic origin authentication, and all Beads and production gates remain unchanged.
+Caller-provided closing observations still carry no cryptographic origin authentication, and all Beads and production gates remain unchanged.

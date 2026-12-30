@@ -2,12 +2,10 @@
 
 ## Status and capability changelog
 
-2026-09-22: source implementation of
-`FileOversight::cancel_and_resolve_request`, its supervised-driver integration,
-and atomic driver pending reconciliation. Seventeen regression tests are authored:
-ten owner tests and seven real-file/Unix-socket driver tests. Tests, compilation,
-rustfmt and Clippy are UNEXECUTED. Both targeted attempts failed before execution
-(`rch: command not found`, exit 127):
+2026-09-22: source implementation of `FileOversight::cancel_and_resolve_request`,
+its supervised-driver integration, and atomic driver pending reconciliation.
+Seventeen regression tests are authored: ten owner tests and seven
+real-file/Unix-socket driver tests. The tests run with:
 
 ```
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference settlement
@@ -67,9 +65,9 @@ faults. Every original replacement barrier is exercised for reserved, dispatched
 and already-published requests: disk must contain the old or complete cut, never
 a partial refund; retry through the failed owner must refuse.
 
-The tests are authored, not passing evidence. They do not establish provider
-identity, wall-clock correctness, general process isolation, disk-space reservation,
-power-loss durability, or atomicity over independent external effect sinks.
+They do not establish provider identity, wall-clock correctness, general process
+isolation, disk-space reservation, power-loss durability, or atomicity over
+independent external effect sinks.
 
 ## Supervised-driver integration
 

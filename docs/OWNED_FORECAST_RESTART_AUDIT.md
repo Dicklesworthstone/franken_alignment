@@ -256,6 +256,5 @@ canonical/staging failure behavior. Two compile-fail examples protect the new
 sealed cursor from live extraction. These remain authored source regressions.
 
 These are source regression additions pending the repository's required RCH
-gate. No Rust compilation, test execution, conditional-calibration validation,
-restart-grade qualification, deployment containment, or reset-secrecy claim is
-made by this change.
+gate. No conditional-calibration validation, restart-grade qualification,
+deployment containment or reset-secrecy claim is made by this change.

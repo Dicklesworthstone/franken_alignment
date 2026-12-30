@@ -49,9 +49,8 @@ checkpoint continuation after source loss. Deterministic fixture parameters are
 not evidence of learned capability. The original single-file tests and official
 format fixture remain unchanged.
 
-The Rust changes have not been compiled or executed in this editing environment;
-Rust and RCH are unavailable. Previous execution evidence does not qualify these
-changes. No bead is closed, no dependency is admitted and no historical test
-result is promoted. Architecture/tokenizer compatibility, signatures, trusted
-source identity, pretrained-model evaluation and serving-host qualification remain
-outside this reference import boundary.
+Previous execution evidence does not qualify these changes. No bead is closed, no
+dependency is admitted and no historical test result is promoted.
+Architecture/tokenizer compatibility, signatures, trusted source identity,
+pretrained-model evaluation and serving-host qualification remain outside this
+reference import boundary.

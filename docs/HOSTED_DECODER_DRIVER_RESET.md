@@ -62,10 +62,9 @@ PID-identified child termination/reaping after a lower-level reset followed by a
 backwards-clock refusal, preserving the original Stopped event. The fixtures use
 synthetic weights and helper verdicts. Combined with HOSTED_DECODER_RESET.md this
 increment has thirteen scenarios, fourteen Rust test functions and one
-compile-fail example. None has been compiled or executed here. The required RCH
-command could not start because rch is absent. Historical execution logs,
-production qualifications, dependency manifests, original tests and br-managed
-task states have not been changed.
+compile-fail example. Historical execution logs, production qualifications,
+dependency manifests, original tests and br-managed task states have not been
+changed.
 
 This remains bounded full-prefix reference recomputation. It does not provide
 whole-process authority recovery, hostile-process/descendant containment,

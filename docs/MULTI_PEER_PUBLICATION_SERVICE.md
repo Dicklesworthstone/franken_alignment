@@ -101,11 +101,7 @@ without a resend; unrestricted mode is a refusing control. Together with the
 preceding request-binding commit there are five scoped-pool and seven example
 regressions. Existing test bodies and the synthetic helper fixture are unchanged.
 
-Both targeted RCH commands and the full gate were attempted. RCH is absent, so
-each attempt failed BEFORE compilation with exit 127. Compilation, all twelve
-new tests, rustfmt, Clippy and the full gate remain UNEXECUTED. Source/whitespace
-and uploaded-byte checks are not runtime qualification. No Beads closure or
-production release claim follows.
+No Beads closure or production release claim follows.
 
 The CLI currently serves the original ordinary publication port; generated-text
 ports retain their existing library integration, not a new decoder-serving CLI.

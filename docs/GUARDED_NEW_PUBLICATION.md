@@ -146,10 +146,8 @@ irrecoverable liabilities; actual command publication/receipt retry; and combine
 export/output failure. Original continuation and qualification tests are retained.
 Synthetic helper ballots establish enforcement cases, not statistical calibration.
 
-Rust compilation and these tests have not executed in this environment. The
-required RCH target and unchanged xtask gate are attempted without a local
-fallback; a missing launcher is not a pass. Exact upstream blob identity,
-selected-file patch application and whitespace checks do not establish type
-correctness, runtime safety or release qualification. No Beads acceptance or
-full FA-014 prerequisite is closed. This scoped integration serves plan 8,
-16.4/16.5/16.9 and 17.1, and FI-A02, on the original implementation boundaries.
+Exact upstream blob identity, selected-file patch application and whitespace
+checks do not establish type correctness, runtime safety or release
+qualification. No Beads acceptance or full FA-014 prerequisite is closed. This
+scoped integration serves plan 8, 16.4/16.5/16.9 and 17.1, and FI-A02, on the
+original implementation boundaries.

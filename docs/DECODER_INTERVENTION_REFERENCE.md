@@ -71,10 +71,8 @@ empty prefixes, and numerical-overflow atomicity. Three compile-fail examples
 assert that experimental results cannot be relabeled as original state/capture.
 Existing decoder, checkpoint and imported-weight tests remain unchanged.
 
-The prescribed RCH command was attempted but rch is not installed in the editing
-environment. Rust compilation/tests have NOT run and this source is NOT qualified
-by prior execution receipts. No local compiler fallback, bead closure, trained
-model quality, production authority, causal-necessity or deployment claim is made.
+No local compiler fallback, bead closure, trained model quality, production
+authority, causal-necessity or deployment claim is made.
 
 ## Paired full-continuation comparisons
 
@@ -118,5 +116,4 @@ propagating to later-layer NEW KV, and imported SafeTensors checkpoint integrati
 One unit regression covers comparison arithmetic, signed zero and invalid vectors.
 The small analytic fixtures' sign/divergence, later-layer propagation and expected
 overflow were additionally checked with standalone Python scalar arithmetic; that
-check does not execute or qualify Rust. All 17 new Rust test functions and three
-compile-fail examples remain uncompiled/unexecuted pending RCH access.
+check does not execute or qualify Rust.

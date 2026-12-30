@@ -10,13 +10,11 @@ operations through its existing owning delivery path. There is no second budget
 ledger and enrollment never constructs, copies or transfers effect rights.
 Distinct domains retain their independent funding.
 
-This is std-only, in-memory reference progress toward FA-120 and plan 8.11,
-15.3 and 15.4, grounded in FI-A02. It does not close the production packet or its
-FA-034/FA-041 prerequisites. Rust compilation, formatting, Clippy and tests have
-not run in this session: Cargo, rustc, rustfmt and RCH are unavailable. Sixteen
-public integration tests are supplied in `tests/fleet_fences.rs` and
-`tests/fleet_oversight.rs`; they are source, not passing execution evidence.
-Beads remain open.
+This is std-only, in-memory reference progress toward FA-120 and plan 8.11, 15.3
+and 15.4, grounded in FI-A02. It does not close the production packet or its
+FA-034/FA-041 prerequisites. Sixteen public integration tests are supplied in
+`tests/fleet_fences.rs` and `tests/fleet_oversight.rs`; they are source, not
+passing execution evidence. Beads remain open.
 
 ## Ordered issue, local enforcement, acknowledgment
 

@@ -73,6 +73,5 @@ symlink refusal and replay that repeats the original monitor hold. The existing
 portable archive tests, including the fresh-process continuation test, remain
 unchanged.
 
-Rust compilation, formatting, Clippy and these tests are UNEXECUTED in this
-preparation environment: cargo, rustc, rustfmt and RCH are unavailable. No bead,
-release gate, portability claim or production control profile is closed.
+No bead, release gate, portability claim or production control profile is
+closed.

@@ -59,11 +59,8 @@ substitution; exercise exact and one-less limits; and preserve earlier coarse
 views. Two compile-fail examples prohibit hidden source/view extraction.
 Tiny weights and synthetic ballots are controls, not deployment evidence.
 
-These tests are authored but unexecuted. The required remote-only RCH command
-cannot start in this environment because `rch` is absent. No compilation,
-rustfmt, Clippy, runtime correctness, detector qualification or Bead closure is
-claimed by source inspection or Git publication. The local material is a
-selected-source checkout, not the complete project.
+No detector qualification is claimed. The local material is a selected-source
+checkout, not the complete project.
 
 ## Native helpers use numerical evidence, not residual-count heuristics
 
@@ -107,9 +104,8 @@ fixture computes its answers through the original tokenizer, decoder, monitors
 and strict verdict parser. No preselected vote replaces that computation.
 
 Both receiver and evaluator require independently provisioned typed source
-bindings in this process. This does not add portable authenticated source
-import, a new process launcher, a sandbox, automatic deployment into the existing
-socket driver, durable recovery or CLI wiring. Existing source-currentness,
-congress, human-key and one-use effect checks remain unchanged. All eighteen
-regression functions and four compile-fail examples are still unexecuted pending
-the required RCH gate; this source addition is not production qualification.
+bindings in this process. This does not add portable authenticated source import,
+a new process launcher, a sandbox, automatic deployment into the existing socket
+driver, durable recovery or CLI wiring. Existing source-currentness, congress,
+human-key and one-use effect checks remain unchanged. This source addition is not
+production qualification.

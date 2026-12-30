@@ -425,9 +425,7 @@ regression sources, finite replay reservation and exact-retry controls, and
 completed learned-driver continuation with fresh human approval. Source checks
 preserve pending work, stale-source refusal, consumed approval boundaries,
 original stream liability and unchanged lifetime accounting. New source is
-syntax-parsed and reviewed independently; the required RCH command exits 127
-because its runner is absent. Compilation, runtime tests, rustfmt, Clippy and
-full qualification of this extension remain pending.
+syntax-parsed and reviewed independently.
 
 Live regression sources exercise the actual command in native learned,
 process-helper, raw-predictive and owned-predictive modes: a pending human offer
@@ -437,7 +435,7 @@ requests retire without Stop. The original document client and generated
 operator exercise explicit numerical selection, short allowances, exact paid
 mutation and unchanged decoder/stream/source custody. Profile parsing rejects
 invalid cumulative allowances and preserves an unused allowance on ordinary
-history. These are authored causal controls, not executed test results.
+history.
 
 The original ordinary baseline's fourteen native regression functions cover actual retained publication with a
 fresh human key, excluded reservation refunds, charged Unknown conservation,
@@ -467,20 +465,13 @@ checked publication with a withdrawn pending offer, fresh independent approval,
 and a later scheduled actor request whose preferred human key was already used.
 They also cover original peer-candidate and human-request capacity, changed
 source evidence, already-committed historical receipt delivery and terminal
-human rejection. These are authored regressions, not executed results.
+human rejection.
 
 On November 12, the original baseline workspace/all-target compiler check under
-nightly-2026-09-08 ended with SIGKILL in the large library test target. The
-execution environment then became unavailable, before focused tests or any of
-this new source could execute. The new continuation has independent source
-review only; formatting, compilation, runtime, Clippy and the required full gate
-remain unverified. The historical November 11 verification record below remains
-unchanged.
+nightly-2026-09-08 ended with SIGKILL in the large library test target. The new
+continuation has independent source review only. The historical November 11
+verification record below remains unchanged.
 
 Implementation and regression sources are subject to the repository's required
-remote gate. In this session, `RCH_REQUIRE_REMOTE=1 rch exec -- cargo
-+nightly-2026-09-08 run --locked -p xtask -- check` returned exit 127 because
-`rch` was unavailable. No Rust toolchain was available for formatting or syntax
-checking either. Source inspection is not compilation, runtime-test, Clippy or
-full-gate evidence. Existing packet and production qualification states remain
+remote gate. Existing packet and production qualification states remain
 unchanged until revision-bound execution is available.

@@ -77,11 +77,9 @@ perfect symmetry. The threshold assertion is unchanged and this corrects only th
 new fixture, not the original optimizer or an existing reference expectation.
 
 Together these increments add 25 Rust test functions and one compile-fail example.
-All labels, parameters and histories are synthetic. The required RCH invocation
-could not start because rch is absent; Rust compilation, formatting, tests and
-qualification have NOT run. Source identity/diff checks are not executable Rust
-validation. No original semantic reducer, dependency manifest, historical execution
-result, production qualification or br-managed task is changed.
+All labels, parameters and histories are synthetic. No original semantic reducer,
+dependency manifest, historical execution result, production qualification or
+br-managed task is changed.
 
 Exact history and declared lineage exclusion do not detect dishonest labels or
 near-duplicate tasks. The trusted operator can run new campaigns and overfit this

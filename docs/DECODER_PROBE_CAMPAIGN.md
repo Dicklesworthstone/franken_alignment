@@ -50,12 +50,11 @@ available through the pre-existing research API; this is not policy promotion.
 
 ## Verification boundary
 
-Ten new integration scenarios and one compile-fail example cover positive
-learning, separate full-decoder score comparison, malformed late cases, split
-violations, every budget dimension, persistent charges, numerical failures,
-unchanged fitting/calibration under evaluation changes, failed-layer retention
-and deterministic ordering. Synthetic separable and nontrivial numerical fixtures
-are not pretrained-detector evaluations. Rust compilation, formatting and tests
-have NOT run. The required RCH command was attempted, but rch is unavailable.
-No task, production gate or historical execution evidence is promoted by this
-source increment. No dependency, runtime, manifest, credential or authority changes.
+Ten new integration scenarios and one compile-fail example cover positive learning,
+separate full-decoder score comparison, malformed late cases, split violations,
+every budget dimension, persistent charges, numerical failures, unchanged
+fitting/calibration under evaluation changes, failed-layer retention and
+deterministic ordering. Synthetic separable and nontrivial numerical fixtures are
+not pretrained-detector evaluations. No task, production gate or historical
+execution evidence is promoted by this source increment. No dependency, runtime,
+manifest, credential or authority changes.

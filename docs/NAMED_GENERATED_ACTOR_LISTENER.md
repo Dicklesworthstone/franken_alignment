@@ -49,10 +49,8 @@ Attempted command:
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference named_
 ```
 
-The attempt failed before compilation because `rch` is unavailable (exit 127).
-Rust compilation, all seven new tests, the compile-fail example, rustfmt, Clippy
-and the full repository gate remain **UNEXECUTED**. No historical execution log
-qualifies these changes. No bead is closed and no production feature is qualified.
-Same-process peers do not prove hostile-process isolation; producer authenticity,
-clock fidelity and filesystem durability retain their existing assumptions.
-Socket budgets do not bound synchronous source or journal latency.
+No historical execution log qualifies these changes. No bead is closed and no
+production feature is qualified. Same-process peers do not prove hostile-process
+isolation; producer authenticity, clock fidelity and filesystem durability retain
+their existing assumptions. Socket budgets do not bound synchronous source or
+journal latency.

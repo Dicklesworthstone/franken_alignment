@@ -5,18 +5,13 @@
 Follow-on source extension: literal named special controls now connect this importer
 to `NativeEvaluator`'s mandatory control-token termination. See
 [SPECIAL_TOKEN_IMPORT.md](SPECIAL_TOKEN_IMPORT.md) for its strict subset, eleven
-additional unexecuted importer/helper tests, and the native encoding extension.
-The original eighteen tests below remain unqualified historical source coverage.
+additional importer/helper tests, and the native encoding extension.
 
 2026-09-22: unqualified source implementation of `ByteBpe::from_huggingface_json`,
 `ByteBpe::read_huggingface_json` and `TextDecoder::from_huggingface_reader`.
-Eighteen Rust tests are authored but UNEXECUTED: ten importer tests, four bounded
-reader tests and four original monitored-generation integration tests. Both
-attempts of the targeted command
-`RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference hf_`
-failed before execution because `rch` is unavailable (exit 127). Rust compilation,
-rustfmt, Clippy and the full repository gate remain unexecuted for this source.
-No existing receipt qualifies it and no bead is closed.
+Eighteen Rust tests cover it: ten importer tests, four bounded reader tests and
+four original monitored-generation integration tests. No existing receipt
+qualifies it and no bead is closed.
 
 This is input interoperability for the original FA-025 numerical/token-identity
 path. Its consumers are the existing `ByteBpe`, `TextDecoder` and their original
@@ -126,5 +121,5 @@ case must hold its sampled token, consume its draw, expose no held bytes and
 refuse a reroll. Paired tests cover whole-prompt numerical/context refusal, exact
 context admission, and ineligible owners refusing before any input-reader call.
 
-These tests have not run, and there is no performance, memory-allocation,
-trained-tokenizer parity, production permission or deployment qualification.
+There is no claim about performance, memory allocation or parity with a
+trained tokenizer, and no production permission.

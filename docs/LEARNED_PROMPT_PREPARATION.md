@@ -325,9 +325,7 @@ The six additional functions in `checkpoint_prepare/guarded.rs` pair actual
 prepared-to-published continuation with human rejection, absent/mismatched live
 credentials, late witness changes, invalid inventory/profile admission, exact
 aggregate asset exhaustion and altered recovery requirements. They inspect the
-original numerical continuation and retained history. Independent source review,
-syntax parsing and new-test formatting are complete; required RCH compilation,
-runtime execution and full qualification remain pending.
+original numerical continuation and retained history.
 
 The five functions in `checkpoint_prepare/identity.rs` cover actual computed
 preparation without helper assets, exact zero-event capture reacquisition,
@@ -344,13 +342,9 @@ A separate correction preserves the recovery clock boundary: live identity
 status is unavailable until current time is observed, then the previous match
 is missing while its historical report remains available.
 
-These nine functions are regression source, **not executed results**. Independent
-source/type/fixture review is complete. Qualified formatter and whitespace
-checks are recorded separately from execution. This integration session could
-not compile or run the extension because required RCH is unavailable; no local
-compilation fallback was used. Required RCH compilation, runtime execution and
-full qualification remain pending. Earlier identity execution records do not
-qualify this new preparation integration.
+Independent source/type/fixture review is complete. Qualified formatter and
+whitespace checks are recorded separately from execution. Earlier identity
+execution records do not qualify this new preparation integration.
 
 Seven further regression functions in `checkpoint_prepare/guarded/joint.rs`
 and `mediated_predictive_stream_reset/joint.rs` cover the joint extension. Actual
@@ -381,7 +375,6 @@ Independent source/fixture review and pinned syntax/format checks are complete.
 The complete production example and original test harness pass scoped pinned
 metadata/type/borrow checks after the emitted library metadata and all 824 actual
 library input hashes were verified. These checks do not link or execute the
-regressions. Required runtime, RCH, Clippy and full qualification remain pending;
-the canonical driver still refuses the unreconciled source snapshot before its
-downstream gates. Historical verification statements above describe their earlier
-increments and are not replaced by this scoped evidence.
+regressions. The canonical driver still refuses the unreconciled source snapshot
+before its downstream gates. Historical verification statements above describe
+their earlier increments and are not replaced by this scoped evidence.

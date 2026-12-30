@@ -47,7 +47,5 @@ RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-journal --test batch_
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check
 ```
 
-Both commands stopped before compilation because `rch` is absent (exit 127).
-Rust compilation, tests, rustfmt and Clippy remain UNEXECUTED. These are authored
-regressions, not runtime qualification. No dependency, authority semantics, shared
-registry, production gate or bead closure is changed.
+No dependency, authority semantics, shared registry, production gate or bead
+closure is changed.

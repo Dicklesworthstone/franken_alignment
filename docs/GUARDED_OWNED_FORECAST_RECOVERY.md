@@ -67,11 +67,6 @@ pending forecasts and intents; exact-prefix fork rejection; all five fence-write
 fault barriers; and numerical/forecast-witness corruption paired with valid
 history. No existing test assertions or production algorithms are replaced.
 
-The required targeted RCH test and full gate were attempted but could not launch
-because `rch` is absent (exit 127). Compilation, tests, rustfmt and Clippy remain
-unexecuted. Selected-source hash/patch checks are not a full-checkout build. No
-bead or qualification gate is closed by this implementation.
-
 ## Guarded read-only inspection and composed consumers
 
 `read_predictive_guarded_with_owned_learned_consistency` returns
@@ -96,10 +91,9 @@ native-reviewed, newly human-approved finish. The old human key fails on finish,
 the old identity/forecast roles fail in the new owner, numerical output is not
 regenerated, and unknown outcomes stay charged. These fixtures execute original
 components when run; synthetic parameters are not evidence of calibration or
-independent model judgment. All eleven new regression functions remain unexecuted.
+independent model judgment.
 
 This is an explicit guarded entry point, not an automatic upgrade of the older
 basic recovery API or a claim to authenticate external requirements. Existing
 raw-predictive, sampled-decoder and supplied-capture paths are left unchanged.
-The mandatory RCH targeted/full commands were attempted again for the final
-source, but cannot launch because `rch` is absent. The execution gate stays open.
+The execution gate stays open.

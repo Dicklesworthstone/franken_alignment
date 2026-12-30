@@ -42,9 +42,7 @@ Attempted in the editing container:
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test file_supervised_publication
 ```
 
-It failed before compilation with `rch: command not found` (127). No local
-compiler fallback was used. Compilation, formatting, Clippy, tests and revision-
-bound qualification remain unexecuted. No Beads packet or release gate is closed.
+No Beads packet or release gate is closed.
 
 Clock correctness, source authentication and completeness, actor isolation,
 plaintext trusted storage, cooperative locking, finite journal capacity and

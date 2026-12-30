@@ -44,15 +44,13 @@ unchanged. This is not a live guarded-recovery shortcut. Learned or predictive
 histories needing external reconstruction recipes retain their explicit APIs.
 No producer/evaluator authentication or complete mediation follows from replay.
 
-Eight native regression functions cover original-transition parity across
-quanta and reserved/sent/executed/expired liabilities; cancellation at every
-boundary; invalid polls and early completion; failure/unwind latching; exact
-full-capacity retries and anchors; canonical changes before/during the final
-clock; all five native storage barriers and visible-replacement retry; and
-independent profile, reserve and valid-fork anchor refusals. They use the original
-two-key journal fixtures and leave existing tests unchanged. Rust compilation,
-runtime tests, formatting qualification and Clippy remain pending the exact-
-revision remote-only RCH verifier. Source review is not executed qualification.
+Eight native regression functions cover original-transition parity across quanta
+and reserved/sent/executed/expired liabilities; cancellation at every boundary;
+invalid polls and early completion; failure/unwind latching; exact full-capacity
+retries and anchors; canonical changes before/during the final clock; all five
+native storage barriers and visible-replacement retry; and independent profile,
+reserve and valid-fork anchor refusals. They use the original two-key journal
+fixtures and leave existing tests unchanged.
 
 ## Ordinary offline command
 
@@ -85,8 +83,7 @@ all deadline checkpoints, cumulative expiry neighbors and uninterrupted lock
 custody, a valid canonical replacement at Ready, full-capacity clock-free retries,
 actual executed versus irrecoverably unknown effects, and elapsed/terminal-clock
 unwinds with corrected retries. Existing command tests are unchanged except for
-registering this new test module. These 14 new tests and the ownership doctests
-remain unexecuted until exact-revision RCH verification; missing RCH is not a pass.
+registering this new test module.
 
 On 2026-10-24, source `81365a31` executed the complete original 50-function
 operator stop namespace on qualified RCH: 48 passed, two retention-state

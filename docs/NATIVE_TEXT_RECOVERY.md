@@ -126,12 +126,10 @@ charges and stream obstruction, explicit authenticated Stop and zero-write
 retry. Two compile-fail examples protect early-owner and consumed-cursor
 boundaries. Synthetic weights test protocol invariants, not detector quality.
 
-Independent source review, targeted dated-rustfmt processing and whitespace
-checks are complete for this library increment. Compilation, runtime tests,
-Clippy and the required full RCH gate remain pending because `rch` is unavailable.
-No new runtime pass, Beads closure or production qualification is claimed. The
-live service uses this cursor as described in the
-[native publication contract](NATIVE_TEXT_PUBLICATION_SERVICE.md#cooperative-reopen-and-continue-stop).
+Independent source review, targeted dated-rustfmt processing and whitespace checks are complete for
+this library increment. No new runtime pass, Beads closure or production qualification is claimed. The
+live service uses this cursor as described in the [native publication
+contract](NATIVE_TEXT_PUBLICATION_SERVICE.md#cooperative-reopen-and-continue-stop).
 
 ## Independently retained prefixes for source-bound recovery
 
@@ -174,9 +172,7 @@ Eight additional regression functions in `source/recovery/tests/anchored.rs`
 pair actual resumed native computation under all six source/publication
 selections with equal-counter forks, valid truncation, foreign stores, invalid
 suffixes, changed independent inputs, Unknown-liability Stop/retry, cancellation
-and canonical replacement after Ready. Independent source review is complete.
-The execution environment is unavailable; compilation, Rust formatting, runtime
-tests, Clippy and the required RCH gate have not run for this increment.
+and canonical replacement after Ready.
 
 ## Source status and change record — 2026-09-25
 
@@ -195,15 +191,10 @@ dependencies, production activation rules and prior test bodies are unchanged.
 The [native publication service](NATIVE_TEXT_PUBLICATION_SERVICE.md) now consumes
 this opener in explicit `serve-open --native-text` recovery. It keeps unsubmitted
 continuation separate from exact recorded-request receipt recovery, without
-replacing the numerical or authority reducers. Its seven additional regression
-functions are also unexecuted.
+replacing the numerical or authority reducers.
 
-**UNEXECUTED:** the required fresh command
-`RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check` failed
-before compilation because `rch` is absent (exit 127). Rust compilation, the five
-new tests, rustfmt, Clippy and the full gate have not run. Static inspection is
-not execution evidence; historical gate receipts do not qualify these changes.
-No Beads item is closed or modified.
+Static inspection is not execution evidence; historical gate receipts do not
+qualify these changes. No Beads item is closed or modified.
 
 ## Anchored recovery through authenticated Stop
 
@@ -223,6 +214,4 @@ After restoring the acknowledged terminal image, it repeats the same
 authenticated operation and requires a zero-event retry with the identical
 receipt and canonical bytes. This extends the existing direct-finalizer tests;
 it does not replace them or establish deployment authentication beyond the
-original Linux peer-credential contract. The test is authored and independently
-source-reviewed; compilation and execution remain pending while the execution
-workspace is unavailable.
+original Linux peer-credential contract.

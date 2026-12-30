@@ -77,14 +77,11 @@ limits and anchor substitution, corruption and extent changes, v2 reserved-tail
 inspection followed by original settlement, EINTR, read failures and unwinds.
 All existing assertions and original event/record formats remain unchanged.
 
-These tests are authored, not executed. The required commands were attempted:
+The tests run with:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-journal
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check
 ```
 
-Both stopped before compilation with exit 127 because `rch` is absent. Cargo,
-rustc and rustfmt are also absent. Source/patch/hash checks are not Rust execution.
-No compilation, formatting, Clippy, test, runtime or performance qualification is
-claimed, and no bead or production gate is closed.
+No performance or production qualification is claimed.

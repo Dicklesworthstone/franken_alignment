@@ -374,11 +374,11 @@ including the mediated schema, command routing, a real expired Unknown attempt,
 required independent output custody, source/floor/predecessor refusals,
 pre-acknowledgment and post-acknowledgment elapsed checkpoints, stdout write/flush
 failure, output-file races, exact retry and recovery without live evidence/helper
-inputs. These are authored tests, not execution results. Fault injection is not
-a physical power cut or proof about a remote endpoint.
+inputs. Fault injection is not a physical power cut or proof about a remote
+endpoint.
 
 The preparation environment has no RCH executable or configured worker. The
 pinned nightly-2026-09-08 rustfmt parser provides syntax/format checking only; no
-local compilation fallback is used. Compilation, runtime tests, Clippy, canonical
-admission and full FA-014 completion remain pending. The existing dependency
-admission guard is unchanged, and the scoped bead remains in progress.
+local compilation fallback is used. FA-014 as a whole is not complete. The
+existing dependency admission guard is unchanged, and the scoped bead remains in
+progress.

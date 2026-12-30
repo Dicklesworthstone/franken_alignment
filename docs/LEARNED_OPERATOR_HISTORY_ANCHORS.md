@@ -141,11 +141,6 @@ staging on refusal, guard/reserve/floor preservation, real native review and
 publication followed by receipt-only anchored recovery, closed file admission,
 and a post-publication output race preserving the original effect and response.
 
-Eleven new test functions are authored and independently source-reviewed. Seven
-changed Rust files passed syntax parsing with an older, unqualified rustfmt;
-that did not rewrite source or type-check it. The targeted anchor-test dispatch
-and the complete `xtask check` dispatch both stopped before compilation with
-`env: rch: No such file or directory` (exit 127). No Rust compilation, test,
-Clippy or complete workspace qualification is claimed. Scoped work items remain
-in progress; the full FA-014 packet retains its original prerequisites and open
-acceptance.
+Scoped work
+items remain in progress; the full FA-014 packet retains its original
+prerequisites and open acceptance.

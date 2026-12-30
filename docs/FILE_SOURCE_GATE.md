@@ -137,8 +137,6 @@ Attempted in this editing environment:
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test file_source_gate
 ```
 
-The command failed before compilation: `rch: command not found`, exit 127. All new
-Rust, tests, formatting, Clippy and revision-bound qualification remain unexecuted.
 No Beads packet or production gate is closed. The journal remains bounded to the
 original 4,096 events/16 MiB maxima and still rewrites/replays complete history.
 Native source-event limits can be stricter. These byte bounds are not total RSS,

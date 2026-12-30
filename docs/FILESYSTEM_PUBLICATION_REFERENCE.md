@@ -81,10 +81,8 @@ unexecuted dispatch is refunded only after its durable seal, while an already
 executed dispatch retains its charge and exact receipt. A later independently
 approved effect can still publish through the restored original endpoint.
 
-Required runtime qualification remains pending: the canonical RCH command cannot
-start in this environment because `rch` is unavailable (exit 127), and no Rust
-compiler is installed. These new tests do not replace the earlier execution
-obligations or close FA-012/FA-014.
+These new tests do not replace the earlier execution obligations or close
+FA-012/FA-014.
 
 ### Original filesystem increment
 
@@ -92,6 +90,6 @@ Nine storage-unit tests cover each named pre-write/publication/synchronization f
 
 Eight public integration tests construct actual policy reviews and permits through OversightBroker and pair real file publication with lost-ack recovery, exact-policy/helper holds, definitive sealing, dispatcher restart, human-key expiry, prior-execution preservation, actor reset with an unknown Finish, refusal of a newly funded controller and storage failure without an automatic refund. Fixture helpers and snapshots are explicit test inputs, not a claim of live inference or authenticated provider capture. One compile-fail doctest rejects cloning the recovery handle.
 
-These seventeen Rust test functions and the doctest have NOT been compiled or executed in this session. Cargo/rustc and a configured RCH runner are absent from the active environment. Formatting, Clippy and the full revision-bound repository gate remain pending. No bead or production gate is closed, and no previous execution receipt qualifies these additions.
+No bead or production gate is closed, and no previous execution receipt qualifies these additions.
 
 This is scoped filesystem/data-plane progress toward FA-006, FA-012 and FA-014, serving the existing effect/reconciliation contracts in plan 8.3, 8.4 and 16.9. It does not replace the required Asupersync/FrankenSQLite authority transactions, foundation admission, authenticated provider boundary or real whole-system recovery campaigns. Existing assertions and execution gates are unchanged.

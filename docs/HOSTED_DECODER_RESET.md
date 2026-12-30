@@ -66,7 +66,6 @@ supervisor permitted to invoke the existing reset contract.
 Seven integration scenarios and one compile-fail example cover exact stochastic
 continuation/full logits, learned holds, original permit revocation, both key
 profiles and unknown effects, stale/foreign requests, monitoring exhaustion,
-incident escalation, bounded capture and terminal stopping. The numerical
-fixtures and helper verdicts are synthetic. Rust compilation, formatting and
-tests have NOT run in this editing environment; RCH is unavailable. No dependency,
-original test expectation, historical execution receipt, or bead status changes.
+incident escalation, bounded capture and terminal stopping. The numerical fixtures
+and helper verdicts are synthetic. No dependency, original test expectation,
+historical execution receipt, or bead status changes.

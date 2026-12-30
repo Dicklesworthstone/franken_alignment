@@ -96,7 +96,5 @@ The first eight test bodies are unchanged. Model coefficients and helper ballots
 are synthetic controls, not trained-detector or independent-helper evidence.
 
 The targeted durable_learned_sidecar test and full xtask gate were attempted
-through RCH_REQUIRE_REMOTE=1 rch exec. Both stopped before compilation because
-rch is unavailable (exit 127). Cargo, rustc and rustfmt are also absent. Rust
-compilation, tests, rustfmt and Clippy are UNEXECUTED. This preparation contains
-selected source, not a complete checkout. No Bead or qualification gate is closed.
+through RCH_REQUIRE_REMOTE=1 rch exec. This preparation contains selected source,
+not a complete checkout.

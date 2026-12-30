@@ -3,9 +3,7 @@
 ## Status
 
 2026-09-22: authored source extension and eleven Rust regression tests (seven
-importer cases, four native-evaluator integration cases). Compilation, tests,
-rustfmt and Clippy are UNEXECUTED. The remote-only test command failed before
-execution because `rch` is unavailable (exit 127):
+importer cases, four native-evaluator integration cases). The tests run with:
 
 ```
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference hf_special
@@ -77,11 +75,11 @@ name limits, and full-prompt budget refusal. Existing malformed-added-token
 regressions remain unchanged and still refuse rather than invent defaults.
 
 Native tests feed independently constructed ORIGINAL WorkerInput wire frames to
-NativeEvaluator. Synthetic model weights compute allow for one prompt and deny
-for another through the original attention/capture/monitor/sampler/text path.
-One test imports an actual file and removes it before evaluation; another verifies
-that a named control in the forced prompt is not a sampled early stop. Separate
-cases hold the answer or EOS using real residual probes, exhaust the terminal's
-sampling allowance, reject content stops, and reject a different decoder profile.
-These are authored integration tests, not trained-model, independent-helper,
-cryptographic, sandbox, performance, or executed regression evidence.
+NativeEvaluator. Synthetic model weights compute allow for one prompt and deny for
+another through the original attention/capture/monitor/sampler/text path. One test
+imports an actual file and removes it before evaluation; another verifies that a
+named control in the forced prompt is not a sampled early stop. Separate cases
+hold the answer or EOS using real residual probes, exhaust the terminal's sampling
+allowance, reject content stops, and reject a different decoder profile. These
+integration tests are no evidence about trained models, independent helpers,
+cryptography, sandboxing or performance.

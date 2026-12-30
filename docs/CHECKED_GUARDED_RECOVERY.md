@@ -45,11 +45,7 @@ floors and invalid suffixes; cancellation at every event cut; all five original
 Store failure barriers and visible-cut retries; and subtree-versus-prefix
 routing. Positive controls use original constructors and completion routes.
 
-These tests have not executed in this environment. Required targeted tests and
-the unchanged xtask gate were attempted through RCH_REQUIRE_REMOTE=1 rch exec,
-but the launcher is absent and both stopped before Cargo (exit 127). Rust
-compilation, test, formatting and Clippy qualification remain pending. Source
-inspection and selected-file hash/patch checks are not execution evidence.
 FA-014 and its broader prerequisites remain open. This scoped capability serves
-plan 8, 16.4/16.5/16.9 and 17.1, and FI-A02, without claiming production safety,
-independent custodian authentication, remote settlement or hard latency bounds.
+plan 8, 16.4/16.5/16.9 and 17.1, and FI-A02, without claiming production
+safety, independent custodian authentication, remote settlement or hard latency
+bounds.

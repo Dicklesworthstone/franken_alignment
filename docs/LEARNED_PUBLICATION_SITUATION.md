@@ -55,11 +55,8 @@ foreign custody, pending numerical intents, wrong bootstrap and malformed suffix
 The existing numerical fixture and original publication/review constructors are
 used; synthetic weights and fixture ballots do not establish empirical safety.
 
-These tests are authored, not executed in this editing environment. Targeted
-RCH testing and the canonical check cannot start because `rch` is absent; Cargo
-formatting also cannot start because `cargo` is absent (exit 127). Whitespace and
-source-preservation review are not compilation, runtime tests or qualification.
-No bead or full FA-136 acceptance condition is closed.
+Whitespace and source-preservation review are not compilation, runtime tests or
+qualification. No bead or full FA-136 acceptance condition is closed.
 
 ## Operator command
 
@@ -101,9 +98,7 @@ without live evidence/reviewer assets, plain/raw/owned recipes, omitted or chang
 recipes and missing model assets, all loader/binding deadline checkpoints,
 anchored rollback, and partial stdout with unchanged live state. Two grammar
 functions cover option order, duplicates, missing values and mutation-option
-rejection before files. Together with the eight native functions, these sixteen
-new runtime tests remain unexecuted: required RCH native/operator/canonical and
-Clippy commands cannot start, and Cargo formatting cannot start (exit 127).
-Original base hashes and narrowly scoped modifications are checked separately;
-those checks do not establish compilation or runtime correctness. Existing tests
-and the broader FA-136 acceptance conditions are unchanged.
+rejection before files. Original base hashes and narrowly scoped modifications are
+checked separately; those checks do not establish compilation or runtime
+correctness. Existing tests and the broader FA-136 acceptance conditions are
+unchanged.

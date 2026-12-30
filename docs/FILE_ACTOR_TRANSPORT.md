@@ -26,7 +26,7 @@ reads, three-byte writes and bounded operation counts, then perform original
 congress-backed publication and observe its redacted outcome. The reconnect case
 loses the socket before its prepared response is sent, retains the same wire
 session, and requires an exact retry to leave the durable request count/revision
-unchanged. These are executable test sources, not executed network measurements.
+unchanged. These are tests, not network measurements.
 
 The additional storage regression reuses the existing test-only barriers around
 stage creation, write, file synchronization, rename and directory synchronization.
@@ -40,11 +40,8 @@ This is not a power-loss, malicious rollback or filesystem authenticity proof.
 
 Together with the first two increments there are twenty regression scenarios in
 twenty-one new Rust test functions, including the subprocess entry point, plus one
-compile-fail boundary. All original test bodies are retained. The required command
-RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check was attempted
-but could not start because rch is absent; compilation, formatting, Clippy, Rust
-tests and revision-bound qualification remain unexecuted. Source hash/diff checks
-are not Rust execution. No dependency, original reducer, bead closure or historical
-verification evidence changed. The operator-file scope and remaining authentication,
-anti-rollback, full-OversightBroker migration and hostile-process limitations in
+compile-fail boundary. All original test bodies are retained. No dependency,
+original reducer, bead closure or historical verification evidence changed. The
+operator-file scope and remaining authentication, anti-rollback,
+full-OversightBroker migration and hostile-process limitations in
 FILE_ACTOR_GATEWAY.md continue to apply.

@@ -288,7 +288,7 @@ altered or substituted captures, finite caller/profile/transport/native bounds,
 wrong peers, owner/output loss, and learned publication before and after its
 independent human approval. They are under the example's operator and client
 `journal_tail` test modules. Their source also passes the installed formatter's
-syntax check; execution remains pending for the same environment limitation.
+syntax check.
 
 This session has no configured RCH executable or worker and lacks the qualified
 `nightly-2026-09-08` toolchain. Source review and permitted syntax-only checks do

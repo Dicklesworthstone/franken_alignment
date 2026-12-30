@@ -65,11 +65,6 @@ or global inference escrow. Synthetic ballots are protocol controls, not
 empirical detector measurements. Original synchronous launch/replay/fsync costs
 are not turned into a wall-clock guarantee by a bounded poll count.
 
-All new Rust checks remain UNEXECUTED. Fresh targeted and full remote-only RCH
-attempts stop before compilation because `rch` is unavailable (exit 127).
-Selected-source integrity and whitespace checks do not establish compilation,
-runtime correctness or production qualification. No Bead or gate is closed.
-
 ## Startup interruption and honest cleanup status
 
 The shared process constructor now catches an unwinding POST-launch clock
@@ -94,5 +89,4 @@ Three additional regressions use real starts: successful first-round control
 versus a post-launch clock panic; the same panic during successor startup with
 retained children and prior outcome; and an unreturned pre-launch constructor
 that must not claim cleanup. Ten regression functions, one child entrypoint,
-and the compile-fail example are authored in this target. All remain
-UNEXECUTED pending the required remote-only RCH gate.
+and the compile-fail example are authored in this target.

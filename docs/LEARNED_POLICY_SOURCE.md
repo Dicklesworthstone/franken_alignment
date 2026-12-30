@@ -126,8 +126,5 @@ reservation and after dispatch, query-only unknown-outcome recovery, and both
 stream append and independently reviewed receipt-confirmed finish. Synthetic
 weights establish intended mechanics, not detector effectiveness/independence.
 
-Both targeted and full mandatory RCH commands were attempted and could not
-launch (`rch: command not found`, exit 127). No local compiler fallback was used.
-Compilation, tests, rustfmt and Clippy are unexecuted. Preimage hashes and source
-review do not substitute for those gates. Raw attempts are retained in
+Raw attempts are retained in
 `artifacts/execution/2026-10-05-learned-policy-source.log`.

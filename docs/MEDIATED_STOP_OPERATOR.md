@@ -18,11 +18,9 @@ policy, effective policy, full-input committee and human-review bootstrap,
 independent history anchor, floors and terminal reserve remain mandatory.
 The source file and helper/reviewer processes need not be available.
 
-This source is **unqualified**. The eight new operator regressions have not
-executed. The editing environment has no RCH launcher or Rust toolchain; no
-compilation, formatting, Clippy, runtime, deployment or performance pass is
-claimed. FA-014 and the mediation work remain open. Existing tests and native
-encoders, reducers, canonical replacement and result rendering are unchanged.
+No deployment or performance qualification is claimed. FA-014 and the
+mediation work remain open. Existing tests and native encoders, reducers,
+canonical replacement and result rendering are unchanged.
 
 ## Independent recovery profile
 

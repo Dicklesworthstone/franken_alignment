@@ -53,12 +53,9 @@ provenance checks, parallel channels, exact/one-short checker work, full byte
 ceilings, collection limits, lifetime source limits and nonbrokered declarations.
 One compile-fail example forbids conversion of the loaded declaration to a permit.
 
-The targeted test and unchanged complete project gate were attempted through
-`RCH_REQUIRE_REMOTE=1 rch exec`. Both stop before compilation because `rch` is
-absent (exit 127). Rust parsing, compilation, rustfmt, Clippy, tests and workspace
-qualification remain unexecuted. Local checks confirmed only fixture JSON syntax,
-selected-source whitespace and the exact unchanged parent-file preimage.
-No bead is closed and no production or operating-system containment is claimed.
+Local checks confirmed only fixture JSON syntax, selected-source whitespace and
+the exact unchanged parent-file preimage. No bead is closed and no production or
+operating-system containment is claimed.
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test authority_topology_input

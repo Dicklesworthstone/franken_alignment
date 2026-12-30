@@ -95,10 +95,7 @@ not an OS-process halt, remote-provider settlement or production release claim.
 
 ## Qualification
 
-The implementation and its regression sources are unqualified. Required target
-and unchanged xtask-gate attempts stop before Cargo because `rch` is absent in
-this environment. Rust compilation, tests, formatting qualification and Clippy
-have not executed. FA-014 and all broader prerequisites remain open.
+FA-014 and all broader prerequisites remain open.
 
 The new tests cover bounded parsing, absent live assets, actual command dispatch,
 all elapsed replay cuts, independent source/floor/anchor refusal, custody-path

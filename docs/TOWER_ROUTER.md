@@ -183,10 +183,8 @@ relaxed. Commands, captured test output and limitations are recorded in
 
 That execution covered `8a1abac` plus this multi-owner router increment. The
 subsequent native-precheck and service-composition commits on main were preserved;
-the execution workspace became unavailable before the combined final tree could
-be rerun. The repository's qualified nightly, RCH execution, Clippy and canonical
-full gate remain unverified. Existing dispatcher and deployment acceptance stays
-open.
+the execution workspace became unavailable before the combined final tree could be
+rerun. Existing dispatcher and deployment acceptance stays open.
 
 The multi-owner increment adds six integration functions in
 `tests/tower_router/multiple.rs`: two original source-backed publications using

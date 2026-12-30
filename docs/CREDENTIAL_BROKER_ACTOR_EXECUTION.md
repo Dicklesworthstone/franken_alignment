@@ -37,7 +37,6 @@ credential presentation, terminal credential revocation followed by deadline-bac
 refund, and dispatcher restart after endpoint reopen with the original execution
 receipt retained.
 
-The Rust has not been compiled or executed in this editing environment; RCH remains
-unavailable. Formatting, Clippy, tests and doctests are pending. This source does not
-close FA-011/FA-012 or any production gate, and it does not add peer authentication,
-durable secret storage, a remote provider protocol or hostile-process containment.
+This source does not close FA-011/FA-012 or any production gate, and it does not add
+peer authentication, durable secret storage, a remote provider protocol or
+hostile-process containment.

@@ -65,11 +65,7 @@ invalid-suffix tests are unchanged. Two compile-fail examples prohibit early
 archive and owner access. Ballots are controlled reference inputs, not measured
 helper accuracy or independent evidence of detection quality.
 
-Rust compilation, tests, rustfmt and Clippy are UNEXECUTED in this preparation
-environment. The required remote-only RCH launcher is absent; attempts stop before
-compilation. Selected-source hash/whitespace checks are not runtime qualification.
-No bead is closed and no prior execution receipt qualifies the new source. The
-original gate must run on the full integrated checkout:
+The tests run with:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference action::consequence::delivery::persistent::observed::replay
@@ -110,8 +106,7 @@ reject changed total-generation allowance despite identical first messages,
 reject a changed independent owned predictor generation, and cancel during native
 history without changing live numerical state. Generic unbound replay remains a
 refusal. The probability table and congress ballots are explicit fixtures, not
-learned detector validation. These five tests are authored but UNEXECUTED under
-the same remote-only RCH limitation; no deployment or performance claim follows.
+learned detector validation. No deployment or performance claim follows.
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test learned_text_stream_durable review_audit

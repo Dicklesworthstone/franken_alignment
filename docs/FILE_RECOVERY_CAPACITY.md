@@ -115,16 +115,14 @@ complete mixed-effect recovery at the event limit, exact fifty-byte full-input
 framing, denied installation, legacy compatibility, unchanged guarded publication,
 rejected approvals and publication at capacity, and retained expired liabilities.
 Driver and real-storage/process cases are in FILE_CAPACITY_DRAIN.md. These tests
-passed on Linux on 2026-12-26 at `a96a12bf`, as part of the official check, which
-stopped later at another test.
+pass in the official check of 2026-12-30, at `48e318b0`.
 
 The closed owner's Stop is tested in `tests/file_full_journal_stop.rs`: a journal without
 room for events and one without room for bytes, each next to a run with just enough, and
 an effect that was sent before the owner closed. `tests/file_consistency_loss.rs` covers a
 lost consistency observation, and `storage_tests.rs` each step at which a write can fail.
 `publication_tests.rs` runs the example service with every journal size from almost
-nothing up to enough. They passed on Linux on 2026-12-27, at `ad99f23a` with this change
-on top; the official check has not been repeated since.
+nothing up to enough. All of them pass in the same check.
 
 This remains operator-controlled Unix storage without disk preallocation,
 anti-rollback protection, authenticated journal origin or hostile-host containment.

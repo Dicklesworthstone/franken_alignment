@@ -164,7 +164,7 @@ charge of an action that was already sent stays until somebody settles it. A ful
 at the same step, as `StorageFull`; that has not been tried.
 
 `FileOversight`, which the live service uses, keeps its history through the same five steps.
-Its entries are larger and are not measured here. **These tests have not run yet.**
+Its entries are larger and are not measured here.
 
 This baseline replays and rewrites the bounded history for EVERY mutation. Its
 cumulative work/write amplification is quadratic in operation count. Snapshot,
@@ -204,7 +204,5 @@ The required RCH test command is:
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test file_delivery
 ```
 
-Rust compilation/tests, rustfmt, Clippy and the full revision-bound gate remain
-pending. The editing environment has no rch or Rust toolchain; there is no local
-compiler fallback. No Beads task or production gate is closed. Successful source
-construction is not execution evidence or a complete G1/production qualification.
+No Beads task or production gate is closed. Successful source construction is not
+execution evidence or a complete G1/production qualification.

@@ -8,8 +8,7 @@ independent human approval and the final topology check.
 
 This advances the existing ordinary live evaluation work in
 `franken_alignment-address-resolver-6w62.6`, alongside the topology contract, under
-plan §§9.9, 13.4 and 17.8. Source and regression definitions are present; required
-remote compilation and execution remain pending. No bead or qualification closes.
+plan §§9.9, 13.4 and 17.8.
 
 ## Create the combined owner
 
@@ -158,7 +157,7 @@ Native and actual command regression definitions exercise original delayed
 labels, independently held roles, wrong or incomplete source/history cuts,
 missing live inputs, preserved unknown liabilities and source work, terminal Stop
 and persistence failures. They require the same remote compilation and execution
-qualification described below; authored cases are not a passing runtime receipt.
+qualification described below.
 
 The live publication path above still requires a genuinely new request and fresh
 source checks. The historical selection rejects operator, governor, precheck and
@@ -211,8 +210,5 @@ assessing the original final held or executed case. Positive controls use actual
 native owners and publication transitions. One compile-fail example prevents
 unwrapping the sealed recovery cursor into a weaker completion path.
 
-Independent source review, Rust grammar parsing and whitespace checks do not
-establish compilation or passing execution. The required RCH launcher is absent
-in this editing environment. Runtime tests, rustfmt, Clippy and the full
-repository gate remain pending; calibration, deployment authenticity and
-production qualification are separate obligations.
+Calibration, deployment authenticity and production qualification are
+separate obligations.

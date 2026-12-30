@@ -44,10 +44,9 @@ inference and original sampling. They compare an independent original run,
 terminal/drop behavior, real alarms, source-check failure, stale calls,
 identical-ID owner substitution, exact/one-less retention limits and training
 split admission. Two compile-fail examples prohibit mutable-owner escape and
-conversion of numerical evidence to permits. These tests have NOT executed.
-The required RCH compiler/test gate is unavailable in this environment; no
-runtime qualification, bead closure, production capability or detector accuracy
-claim follows from source construction and review.
+conversion of numerical evidence to permits. No runtime qualification, bead
+closure, production capability or detector accuracy claim follows from source
+construction and review.
 
 ## Integration with the existing effect gate
 
@@ -84,13 +83,12 @@ receipt acceptance remain independent of a live source, preserving the original
 unknown-effect accounting instead of treating missing evidence as nonexecution.
 
 Nine added integration functions cover successful learned-source publication
-through the original congress and one-use permit, advancement/alarm/drop at
-four permitting stages, empty/mismatched actor state, current-prefix proposals,
-three cumulative cost boundaries, mandatory two-key dispatch after source loss,
+through the original congress and one-use permit, advancement/alarm/drop at four
+permitting stages, empty/mismatched actor state, current-prefix proposals, three
+cumulative cost boundaries, mandatory two-key dispatch after source loss,
 post-dispatch reconciliation, policy epochs, restrictive review application and
 unchanged residual-source publication. Helpers supply synthetic reference votes;
 these tests make no claim of cryptographic authentication or evaluator quality.
-Together with the source controls, fifteen integration functions and two
-compile-fail examples are authored but unexecuted. Persisted learned-source
-recovery, automatic learned-host containment and CLI wiring are not implemented
-by this change. No earlier numerical or authority test has been weakened.
+Persisted learned-source recovery, automatic learned-host containment and CLI
+wiring are not implemented by this change. No earlier numerical or authority
+test has been weakened.

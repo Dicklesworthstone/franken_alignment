@@ -44,11 +44,10 @@ image cannot legitimately lag the complete feed decoded from the same bundle.
 Legacy source bindings must use the original strict APIs; opting into deferral
 requires an already bound version-two capture, not an on-the-fly upgrade.
 
-Nine authored helper-socket tests cover initial lag and successful catch-up,
-lag after reservation, unchanged approvals, exact negative evidence, equivocation,
+Nine authored helper-socket tests cover initial lag and successful catch-up, lag
+after reservation, unchanged approvals, exact negative evidence, equivocation,
 missing feed records, key expiry/revocation, independent committee/source failures,
-post-dispatch strictness, cancellation, and interruption. They have not executed:
-RCH and Rust are unavailable in this editing environment. No build/test result,
+post-dispatch strictness, cancellation, and interruption. No build/test result,
 production activation, source-authentication claim or FA-061/062 closure follows.
 
 ## Runnable bounded waiting
@@ -81,9 +80,8 @@ Six runnable regressions cover schema admission and legacy controls, caught-up
 publication versus changed negative evidence, exact one/two-retry exhaustion,
 missing original cuts, source-free receipt recovery and strict post-dispatch lag.
 One budget unit test checks every admitted limit and its overflow/zero neighbors.
-These seven tests plus nine driver tests are authored but UNEXECUTED. The required
-RCH xtask verifier cannot start because rch is unavailable; no test pass, compiler,
-formatting, Clippy, production activation or Bead-closure claim is made.
+No test pass, compiler, formatting, Clippy, production activation or Bead-closure
+claim is made.
 
 ## Learned-input driver composition
 

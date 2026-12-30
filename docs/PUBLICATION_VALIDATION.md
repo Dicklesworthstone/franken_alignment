@@ -145,7 +145,7 @@ Current inputs remain trusted host assertions. Neither profile captures a live
 provider request, authenticates an adapter, proves every remote change was
 recorded, or establishes wall-clock freshness. Existing live policy-state and
 whole-committee gates are not replaced. The packet prefix profile is not a
-production stream adapter, and authored tests are not crash or alignment proofs.
+production stream adapter, and these tests are not crash or alignment proofs.
 
 ## What stops an action, and until when
 

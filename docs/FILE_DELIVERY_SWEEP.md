@@ -60,12 +60,8 @@ process-death scenarios, NOT hardware power-cut or hostile-filesystem tests.
 
 ## Execution status
 
-The required RCH command was attempted during editing and failed with
-`rch: command not found`. There is no local Cargo/rustc fallback. The added Rust
-source, subprocess tests, fault campaigns, doctests, formatting and Clippy have
-NOT been compiled or executed in this session. Test source is not proof that
-any scenario has passed. No Beads task, production claim or revision-bound
-qualification gate is closed.
+No Beads task, production claim or revision-bound qualification gate is
+closed.
 
 Commands for the repository's required remote runner:
 

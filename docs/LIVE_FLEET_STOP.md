@@ -11,8 +11,7 @@ This is scoped FA-120 source serving FI-A02 and plan sections 8.11, 15.3, 15.4
 and 16.9. It uses the original `StopClient`, credential admission and
 `StopControlConnection`; the original driver owns stop, fence, reserved drain
 and unknown liabilities. It creates no fleet journal, new authority reducer,
-lease policy or independent publication capability. Compilation and execution
-qualification remain pending.
+lease policy or independent publication capability.
 
 ## Command and independent roster
 

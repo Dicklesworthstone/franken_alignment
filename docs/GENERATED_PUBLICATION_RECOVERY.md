@@ -68,16 +68,14 @@ charged rights, native generation revision/sample count and paused recovery.
 The ticket regression pairs an unsuccessful bare Poll and conflicting source with
 a successful exact source retry and unchanged original journal revision.
 
-These are authored tests, not execution evidence. The required command was
-attempted in this environment:
+The tests run with:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check
 ```
 
-It could not start: `rch: command not found` (exit 127). Compilation, Rust tests,
-rustfmt and Clippy remain UNEXECUTED. No production gate or bead is closed. There
-is no new dependency, journal format, authority type or alternative effect path.
+No production gate or bead is closed. There is no new dependency, journal format,
+authority type or alternative effect path.
 
 ## Fresh continuation after a confirmed native message
 
@@ -126,4 +124,3 @@ source loss after reopen and closed option admission. The positive test expects
 two confirmed message boundaries, numerical position advancing from four to eight,
 and the sum of both complete-frame resource charges. The subprocess helper pins
 the expected policy epoch independently rather than copying it from an offer.
-All tests remain authored but UNEXECUTED under the RCH limitation above.

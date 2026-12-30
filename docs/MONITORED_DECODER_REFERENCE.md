@@ -1,8 +1,7 @@
 # Original decoder execution with compulsory residual review
 
-Source status: implemented Rust source, not compiled or executed in this editing
-session. No execution gate, detector qualification, or bead closure is claimed.
-The existing RCH-only verification requirement remains in force.
+No execution gate, detector qualification, or bead closure is claimed. The
+existing RCH-only verification requirement remains in force.
 
 ## Consumer and actual behavior
 

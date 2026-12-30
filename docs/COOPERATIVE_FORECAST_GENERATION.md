@@ -93,8 +93,5 @@ between quanta and checks original stop/drain with no sampled or published outpu
 Socket errors are not skipped. Existing per-sample and multi-message operator
 tests remain unchanged.
 
-These tests are authored, not executed. In this delivery environment `rch`,
-`cargo`, `rustc` and `rustfmt` are absent. The prescribed remote-only invocation
-stops before compilation with exit 127. No Rust syntax, formatting, type-check,
-Clippy, test, performance, calibration or production qualification is claimed.
-FA-111 and its existing in-progress operator beads remain open.
+No performance, calibration or production qualification is claimed. FA-111 and
+its existing in-progress operator beads remain open.

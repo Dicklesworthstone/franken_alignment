@@ -11,9 +11,7 @@ It composes the existing exact-policy, congress, permit and containment path;
 it does not introduce a second budget ledger.
 
 **Verification pending.** These sources and their regression tests were added
-on September 9, 2026. Cargo, rustc and RCH were unavailable in this session.
-No compilation, rustfmt, Clippy, Rust tests or repository gate were executed.
-Historical receipts do not qualify these changes and no bead was closed.
+on September 9, 2026.
 
 This is scoped reference progress toward the FA-012/FA-014 effect-boundary and
 reconciliation obligations, not completion of those production packets. Their
@@ -138,13 +136,13 @@ no interface that labels arbitrary caller-provided outcome bytes verified.
 Twenty test functions and one compile-fail doctest accompany this batch. The
 public tests drive real reference policy/congress reviews through authorization,
 dispatch, endpoint payload mutation and reconciliation. They cover duplicate
-messages and receipts; acknowledgment loss after execution; missing status;
-both execution-versus-sealing outcomes; remote version conflicts; retention
-expiry; foreign endpoint evidence; all six orders of delayed delivery, fence
-installation and sealing; interruption before and after dispatch; stale fences
-and queries; capacity; policy replacement; actor reset; private witness exclusion;
-and retention arithmetic overflow. Every permitted recovery has a near-identical
-forbidden case. These tests have not been executed.
+messages and receipts; acknowledgment loss after execution; missing status; both
+execution-versus-sealing outcomes; remote version conflicts; retention expiry;
+foreign endpoint evidence; all six orders of delayed delivery, fence installation
+and sealing; interruption before and after dispatch; stale fences and queries;
+capacity; policy replacement; actor reset; private witness exclusion; and
+retention arithmetic overflow. Every permitted recovery has a near-identical
+forbidden case.
 
 No instruction-level crash injection, kill/restart subprocess experiment,
 fsync/barrier test, provider data-loss or rollback campaign, remote signing-key

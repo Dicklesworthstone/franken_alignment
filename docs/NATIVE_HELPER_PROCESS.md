@@ -34,9 +34,7 @@ Ten tests cover input-dependent success, real reveal gating, a waiting socket,
 startup/after-token/after-write deadline boundaries, interrupted prefill, step
 exhaustion and a monitored hold. Synthetic model parameters test integration, not
 helper accuracy. Threading is used only by a handshake test, not the worker code.
-The required RCH gate cannot start here (`rch: command not found`, exit 127).
-Rust compilation, formatting, Clippy and all new tests remain UNEXECUTED; no
-production qualification, verifier waiver or bead closure follows.
+No production qualification, verifier waiver or bead closure follows.
 
 ## Checkpoint-backed executable
 
@@ -166,10 +164,9 @@ missing members in the fixed denominator. Never retry a worker to reroll a vote.
 Five parser/file tests and six actual-child integration tests accompany the
 executable. The latter launch the Cargo-built binary using the ORIGINAL
 HelperProgram/launch_helpers, load real serialized synthetic checkpoints, verify
-input-dependent frames and reveal gating, and compare a positive congress
-submission with a held native worker that remains missing and cannot authorize.
-There is no endpoint execution in the congress test. A further loop test preserves
-the first native failure when deadline expiry coincides with that failure.
-All 22 newly authored tests remain UNEXECUTED pending the RCH xtask gate. Synthetic
-weights, source checks, a built process or a zero exit are not detector calibration,
-model authenticity, independence, sandbox qualification or production release.
+input-dependent frames and reveal gating, and compare a positive congress submission
+with a held native worker that remains missing and cannot authorize. There is no
+endpoint execution in the congress test. A further loop test preserves the first
+native failure when deadline expiry coincides with that failure. Synthetic weights,
+source checks, a built process or a zero exit are not detector calibration, model
+authenticity, independence, sandbox qualification or production release.

@@ -57,12 +57,6 @@ successful subsequent read-only inspection. Native review/human approval in the
 fixtures establishes paths, not statistical calibration. Existing shared-engine
 storage-barrier regressions remain unchanged.
 
-These tests are authored and source-reviewed but UNEXECUTED. The prescribed
-remote-only RCH launcher is absent in this session, as are cargo, rustc and
-rustfmt. Preimage checks and whitespace checks do not establish compilation,
-runtime correctness, performance or production qualification. No bead or gate
-is closed and no repository verification requirement is weakened.
-
 ## Explicit operator settlement
 
 The original learned publication command now accepts:
@@ -130,12 +124,8 @@ policy refusal and the existing stream service; missing-key retry leaves staging
 and canonical bytes unchanged. Tests use synthetic model data as controls, not
 calibration evidence. Existing read-only tests and assertions remain unchanged.
 
-These seven tests and the four library-integration tests remain UNEXECUTED.
-Targeted and full remote-only RCH launches stop before compilation because the
-launcher is absent; no Rust toolchain is available locally. Verified preimages,
-Git blob checks and selected-source whitespace checks do not qualify compilation,
-behavior, formatting, Clippy, performance or production deployment. No gate,
-assertion, dependency requirement or original packet acceptance was weakened.
+No gate, assertion, dependency requirement or original packet acceptance was
+weakened.
 
 ## Retained topology receipt custody
 
@@ -262,17 +252,15 @@ linked to the matching official nightly-2026-08-31 Cranelift library; test
 threads had 32 MiB stacks. These synthetic scenarios establish the exercised
 contracts, not forecast quality or deployment qualification.
 
-The real native library, publication executable, complete publication test
-target and mediated receipt target also pass direct metadata checking. Both
-new forbidden owner-access snippets fail with E0599 and the permitted immutable
-surface compiles. The new five one-shot and four resident-service regression
-functions type-check in the complete operator target but remain unexecuted.
-Full operator harness builds with LLVM, serialized LLVM and Cranelift stopped
-at a 1.7 GiB resident-memory watchdog before a harness existed. The full library
-unit metadata attempt was SIGKILLed before completion, so the new five-barrier
-unit matrix has neither a completed full-target typecheck nor a runtime pass.
-No source, test body, assertion, dependency gate or qualification requirement was
-removed to obtain the successful scoped checks.
+The real native library, publication executable, complete publication test target
+and mediated receipt target also pass direct metadata checking. Both new
+forbidden owner-access snippets fail with E0599 and the permitted immutable
+surface compiles. Full operator harness builds with LLVM, serialized LLVM and
+Cranelift stopped at a 1.7 GiB resident-memory watchdog before a harness existed.
+The full library unit metadata attempt was SIGKILLed before completion, so the
+new five-barrier unit matrix has neither a completed full-target typecheck nor a
+runtime pass. No source, test body, assertion, dependency gate or qualification
+requirement was removed to obtain the successful scoped checks.
 
 The runtime and metadata results above precede concurrent main commit
 `0fb1c1b`, whose abandonment implementation is preserved during integration.

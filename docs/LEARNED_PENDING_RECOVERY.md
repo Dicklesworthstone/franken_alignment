@@ -78,10 +78,7 @@ recorded numerical failures; and charged unknown effects with withdrawn keys.
 They use the existing original-model fixture and real journal files; synthetic
 probe parameters are not detector-quality evidence.
 
-Required targeted and full RCH commands were attempted and failed before
-compilation because `rch` is absent (exit 127). Rust compilation, test execution,
-rustfmt and Clippy are UNEXECUTED. The unchanged original learned event and reset
-intent codecs were compared byte-for-byte in the preparation environment; that
-is not runtime qualification. No historical receipt qualifies these changes.
-Beads remain unchanged because their required `br` CLI is unavailable; no gate
-is promoted.
+The unchanged original learned event and reset intent codecs were compared
+byte-for-byte in the preparation environment; that is not runtime qualification.
+Beads remain unchanged because their required `br` CLI is unavailable; no gate is
+promoted.

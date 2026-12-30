@@ -74,9 +74,6 @@ exact retries, stale/conflicting operations, retained actor identities, suspensi
 resource ceilings, lifetime bounds, and all predicate forms. One compile-fail
 example excludes interpreting an update receipt as endpoint evidence.
 
-Rust compilation, formatting, Clippy and tests have NOT run. The required command
-RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check failed before
-compilation with command-not-found (127). Source checks are not revision-bound
-execution qualification. No original assertion, dependency, Beads status,
-historical result or production gate is changed. The operator-controlled Unix
-storage, anti-rollback and hostile-host limitations remain in force.
+No original assertion, dependency, Beads status, historical result or production
+gate is changed. The operator-controlled Unix storage, anti-rollback and
+hostile-host limitations remain in force.

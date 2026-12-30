@@ -35,11 +35,10 @@ Bundle access still requires permission to see the full input, not just its feed
 This is coherent local observation, not authenticated origin, remote completeness,
 or an atomic transaction across producer and effect stores.
 
-Eight real-file regression tests cover catch-up before input revision selection,
-a producer replacement after the read, negative dependency/positive controls,
-read-loss retry with original keys, foreign and raw reader refusal, expiry,
-failed final replacement and caught clock unwind. They are authored, not executed.
-RCH, cargo and rustc are unavailable here; compilation, formatting, Clippy and the
+Eight real-file regression tests cover catch-up before input revision selection, a
+producer replacement after the read, negative dependency/positive controls,
+read-loss retry with original keys, foreign and raw reader refusal, expiry, failed
+final replacement and caught clock unwind. Compilation, formatting, Clippy and the
 exact-revision xtask gate remain outstanding. FA-061/062 remain open.
 
 ## Existing supervised and completion consumers
@@ -77,5 +76,3 @@ Eight additional helper-socket integration tests exercise producer updates durin
 capture at ordinary and atomic boundaries, exact negative/positive controls,
 original-permit retry, late bundle loss, failed final installation, caught provider
 unwind, and independent native policy-lease renewal. Prior tests remain intact.
-All 16 new Rust tests remain unexecuted pending the required RCH gate. Source
-lexical/whitespace checks are not compilation, formatting or runtime verification.

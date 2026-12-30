@@ -56,10 +56,8 @@ executed and expired obligations; pending resolution versus changed finalized
 intent; valid equal-counter domain forks; rewritten refusals hidden by later
 visits; independent plan/path/capacity/revision pins; every coordinator write
 barrier; closed archive framing and redacted Debug; and attempted custody advance
-from an older healthy owner. Existing tests are unchanged. Rust compilation,
-tests, formatting and Clippy remain UNEXECUTED until the exact-revision RCH gate.
-The editing environment lacks rch/cargo/rustc/rustfmt; missing tools are not a
-pass. No production activation or FA-014 closure is claimed.
+from an older healthy owner. Existing tests are unchanged. No production
+activation or FA-014 closure is claimed.
 
 ## Runnable operator custody
 

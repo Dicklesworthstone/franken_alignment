@@ -41,11 +41,7 @@ unchanged external-floor enforcement, numerical parity and unrepaired pending
 forecast coverage on successful recovery. Fixture weights and probabilities are
 controlled inputs, not calibration evidence.
 
-These tests are authored, not executed. The required command
-`RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --example supervise_publication`
-stopped before compilation because `rch` is absent (exit 127). This environment
-also lacks Cargo, rustc and rustfmt. No Rust compile, test, formatting, Clippy,
-workspace or production qualification is claimed.
+It is not qualified for production.
 
 This is scoped implementation work for the recovery obligations of FA-014 and
 the forecast-publication integration in FA-111, under plan sections 8, 11 and
@@ -78,9 +74,8 @@ deadlines. Every selected history/source custody output is attempted independent
 before the command reports terminal startup. No helper, next-source refresh,
 effect clock, numerical continuation or artificial drain is introduced. See the
 [authenticated recovery Stop contract](LEARNED_RECOVERY_STOP_PEER.md) for the
-exact operator behavior, custody repair and authored regression coverage. The
-new tests remain pending RCH execution; earlier verification records below are
-historical and do not qualify this implementation.
+exact operator behavior, custody repair and authored regression coverage. Earlier
+verification records below are historical and do not qualify this implementation.
 
 For an explicit offline durable stop, use
 `create-learned-generated CONFIG LEARNED_RECIPE --recover-stop OPERATION`.
@@ -113,13 +108,10 @@ functions are authored and independently source-reviewed. The actual continuatio
 entry is tested as well as its helpers; existing terminal message/finish tests
 retain panic-on-live-time callbacks through the changed receipt path.
 
-Six changed Rust files passed older, unqualified rustfmt syntax parsing only;
-the parser output did not rewrite source and is not formatting or type-check
-qualification. Both the learned example target and the full
-`RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check` dispatch
-stopped before compilation because `rch` is absent (exit 127). The source snapshot
-includes the complete parent tree and this integration; raw attempt logs are
-outside it. No compile/test result is claimed. The scoped bead remains in
+Six changed Rust files passed older, unqualified rustfmt syntax parsing only; the
+parser output did not rewrite source and is not formatting or type-check
+qualification. The source snapshot includes the complete parent tree and this
+integration; raw attempt logs are outside it. The scoped bead remains in
 progress; the full FA-014 packet and its prerequisites remain open.
 
 ## Complete accounted learned continuation · 2026-11-23
@@ -136,7 +128,6 @@ terminal Stop retain their successor anchor through the original output rules.
 This supports explicit single-request generation continuation, next Message and
 Finish with fresh role/source/review/human custody. It does not reset historical
 work, labels, costs or unknown liabilities. The shared replay driver changes only
-module visibility so this composition can reuse it. See
-[live continuation](LIVE_ANDON_EVALUATION.md#continue-an-evaluated-learned-service)
-for supported profiles and invocation lifetime. The new causal regression sources
-remain pending the required RCH compilation and execution gate.
+module visibility so this composition can reuse it. See [live
+continuation](LIVE_ANDON_EVALUATION.md#continue-an-evaluated-learned-service) for
+supported profiles and invocation lifetime.

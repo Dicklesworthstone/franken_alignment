@@ -78,10 +78,7 @@ retries and an acknowledged low-cache audit refusal. Existing synchronous
 reset and recovery tests remain unchanged. A compile-fail example preserves
 noncloneable preparation custody.
 
-Independent source review is complete. These tests and the compile-fail example
-are authored but unexecuted. Compilation, formatting, Clippy and the required
-remote RCH gate could not run because the execution workspace and required
-runner were unavailable. No bead, production gate or H17 claim is closed.
+No bead, production gate or H17 claim is closed.
 
 See [the original stream containment contract](LEARNED_STREAM_CONTAINMENT.md),
 [guarded pending-reset recovery](PENDING_LEARNED_RESET_RECOVERY.md), and

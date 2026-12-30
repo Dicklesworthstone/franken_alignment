@@ -71,6 +71,5 @@ agreement, a benign mid-run alarm hidden by its quiet final frame, late versus
 timely alarms, complete quiet misses, budget holds, six admission dimensions,
 single-use behavior, split/history reuse, malformed tails, threshold equality,
 numerical failure without censoring, deterministic order and model-owner lifetime.
-All weights and labels are synthetic. Rust compilation, formatting and tests have
-NOT run: the required RCH invocation failed because rch is unavailable. No existing
-assertion, dependency admission, historical execution evidence or bead was changed.
+All weights and labels are synthetic. No existing assertion, dependency admission,
+historical execution evidence or bead was changed.

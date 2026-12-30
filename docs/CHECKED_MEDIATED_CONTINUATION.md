@@ -113,11 +113,9 @@ wrong/missing bootstrap profiles without fencing or staging cleanup; rejection
 of richer profiles and malformed flags; replay and Ready expiry; human rejection;
 and the real top-level checked continuation command.
 
-These tests are **authored and source-reviewed, not executed**. The editing
-runtime has no RCH launcher or Rust toolchain. Dispatcher attempts stopped before
-compilation with exit 127. A sparse patch-review tree is not a full build checkout;
-file identity and patch application checks do not establish Rust syntax, type
-correctness, formatting, Clippy, runtime behavior or release qualification.
+A sparse patch-review tree is not a full build checkout; file identity and patch
+application checks do not establish Rust syntax, type correctness, formatting,
+Clippy, runtime behavior or release qualification.
 
 The original source baseline for both modified files was checked by Git blob
 identity against `454385b441bf0858a929a8aeef8b8b7f40009805` and remained unchanged

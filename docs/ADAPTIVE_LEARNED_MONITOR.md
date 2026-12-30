@@ -28,4 +28,4 @@ The targeted command was attempted in this editing environment:
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test learned_monitor
 ```
 
-It failed before compilation with `rch: command not found`, exit 127. Rust compilation, tests, formatting, Clippy and revision-bound qualification remain unexecuted. No Beads packet or production gate is closed. This reference implementation adds no dependency, unsafe block or substitute inference/runtime foundation.
+No Beads packet or production gate is closed. This reference implementation adds no dependency, unsafe block or substitute inference/runtime foundation.

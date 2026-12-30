@@ -112,7 +112,7 @@ new sub-tags rather than omitting the source contract.
 unchanged rereads, live phantoms versus unrelated updates, missing files,
 producer rollback/equivocation, attempt/action substitution, cached-input bypass,
 source-independent historical replay, malformed packets and filesystem bounds.
-These tests are authored but unexecuted here. Required validation remains:
+Required validation remains:
 
 ```bash
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check

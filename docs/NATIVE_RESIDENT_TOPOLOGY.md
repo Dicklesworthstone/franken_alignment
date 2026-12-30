@@ -147,8 +147,7 @@ the same custody checks before clocks or owner work.
 Regression definitions cover full Message/Message/Finish publication, retained
 operator and per-entry disclosure limits, correct and stale recovered epochs,
 human rejection, Stop, deadline expiry, late topology loss and future custody
-conflicts. These additions have independent source review; RCH compilation and
-runtime qualification remain pending.
+conflicts.
 
 ## Independent policy governance
 
@@ -225,14 +224,12 @@ The new service regression definitions cover governed topology creation,
 promotion and recovery. Dedicated evaluator regressions cover both marginal
 and joint accounting, original-listener retention across promotion, labels for
 old and current policy cases, source withdrawal before publication and refusal
-of overlapping evaluator/governor credentials. Independent source review and
-syntax parsing are complete; compilation and execution remain pending.
+of overlapping evaluator/governor credentials.
 
-Additional regression definitions recover an actually promoted prefix with a
-live independent governor and marginal/joint evaluators, exercise complete
+Additional regression definitions recover an actually promoted prefix with a live
+independent governor and marginal/joint evaluators, exercise complete
 policy/campaign/floor refusals followed by exact correction, and acknowledge Stop
-with future source files unavailable. These additions have source review;
-compilation, syntax/format qualification and execution remain pending.
+with future source files unavailable.
 
 ### Control the original source before generation
 
@@ -294,7 +291,7 @@ requires its paired governor and promotion operator selections. Scheduled exact
 prechecks and the independently selected observation/admission-Stop operator
 compose under the complete custody and finite-budget rules above.
 
-The service regressions exercise three real actor/reviewer exchanges, loss of the topology source during the second review, retained-prefix Finish recovery, missing next source, a future socket collision, the evaluated prefix and Finish, continued pending generation and authenticated Stop during evaluated recovery. They use fixture weights and helper programs. Required remote execution remains pending.
+The service regressions exercise three real actor/reviewer exchanges, loss of the topology source during the second review, retained-prefix Finish recovery, missing next source, a future socket collision, the evaluated prefix and Finish, continued pending generation and authenticated Stop during evaluated recovery. They use fixture weights and helper programs.
 
 ## Refresh or rebind topology after a confirmed Message
 
@@ -376,6 +373,4 @@ held-out activation route.
 Additional regression definitions cover actual joint/feed Message prefixes,
 qualified Finish with independent governor inspection and fresh human approval
 or rejection, source loss after activation or after the human decision, exact
-contract recovery, insufficient/stale capsules and custody conflicts. Source
-review and syntax parsing are distinct from execution; required RCH compilation
-and runtime qualification remain pending.
+contract recovery, insufficient/stale capsules and custody conflicts.

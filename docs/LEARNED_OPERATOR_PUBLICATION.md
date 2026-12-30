@@ -64,10 +64,9 @@ and actor protocol](LIVE_ACTOR_PRECHECK.md#learned-actor-releases).
 
 For several independently selected releases in one invocation,
 [`serve-learned-generated`](RESIDENT_LEARNED_PUBLICATION.md) retains one original
-owner through 2..=16 Messages and an optional final Finish. It preserves the
-same generation, forecast observer and topology source while requiring a fresh
-actor request, native or process congress and human decision for each release.
-This source remains pending compilation and execution qualification.
+owner through 2..=16 Messages and an optional final Finish. It preserves the same
+generation, forecast observer and topology source while requiring a fresh actor
+request, native or process congress and human decision for each release.
 
 Use the repository-built `supervise_publication` example on Linux:
 
@@ -244,13 +243,12 @@ Final-publication witnesses are independently selectable through the outer
 the original topology guard and do not replace its current cut or source custody.
 
 Four operator regression functions cover authenticated actor/native/human
-message publication and Finish across all three predictor modes, anchored
-source continuity, offline receipts and stop, loss of the source after dispatch,
-an initial bypass before numerical work, and closed option parsing. Five public
+message publication and Finish across all three predictor modes, anchored source
+continuity, offline receipts and stop, loss of the source after dispatch, an
+initial bypass before numerical work, and closed option parsing. Five public
 receipt tests additionally cover full capacity, exact envelopes, independent
 recovery requirements, real settlement versus unknown liability, and canonical
-changes. Source review and nonmutating syntax parsing passed; compilation and
-runtime execution remain pending because the required RCH daemon is unavailable.
+changes.
 
 ### Requalify helpers after recovery
 
@@ -297,10 +295,10 @@ or another publication. Inspect the original state before retrying.
 Seven regression functions cover original native/human publication after fresh
 qualification in all three learned modes, historical and malformed capsules,
 pending forecast and numerical intent preservation, deadline/source/stop ordering,
-the actual continuation caller and receipt command. Their campaigns and models
-are deterministic enforcement fixtures, not calibrated or authenticated live
-evaluation evidence. Execution and the required RCH qualification gate remain
-pending; this operator bridge does not close the full FA-105 research packet.
+the actual continuation caller and receipt command. Their campaigns and models are
+deterministic enforcement fixtures, not calibrated or authenticated live
+evaluation evidence. This operator bridge does not close the full FA-105 research
+packet.
 
 An explicit finish uses an existing store and a new recipe request ID after the
 exact original message's confirmed receipt. It preserves the numerical recipe,
@@ -1022,17 +1020,15 @@ is implied by loading a checkpoint source or replaying a recorded receipt.
 The new live independent-evaluation composition has six substantive learned
 service regression functions, one independent-process harness and a shared
 evaluator deadline regression. Scoped qualified nightly-2026-09-08 Rust parsing,
-format and whitespace checks passed. Its compilation, runtime tests, Clippy and
-canonical gate remain unexecuted because RCH is unavailable; the historical
-execution record below does not qualify this new selection.
+format and whitespace checks passed. The historical execution record below does
+not qualify this new selection.
 
 The accounted continuation increment adds nine substantive regressions and a
 separate evaluator subprocess entry. They exercise real command generation,
 Message/Finish, old pending labels, fresh human rejection, exact recovery
 requirements, all replay deadlines, authenticated Stop and retained cuts after
 post-fence refusal. Its source checks and remote gate attempt are recorded in
-`artifacts/execution/2026-11-23-accounted-learned-continuation-source-checks.log`;
-required compilation/runtime/Clippy/canonical qualification remain pending.
+`artifacts/execution/2026-11-23-accounted-learned-continuation-source-checks.log`.
 
 The last executed learned-command selection predates recipe version 5. It was
 independently reviewed and executed with qualified `nightly-2026-09-08`.
@@ -1077,8 +1073,8 @@ All complete-input, nonzero K/V, native-token, reservation, residual-spending,
 original-outcome and source-history assertions remain. These synthetic fixtures
 establish executable contract behavior; they do not establish pretrained probe
 quality, independent model judgment, OS isolation or a matched-cost research
-result. The command was unexecuted when first authored; this later execution
-found and fixed real atomic-reserve and post-read-freshness omissions.
+result. This later execution found and fixed real atomic-reserve and
+post-read-freshness omissions.
 
 The fresh original complete project gate passes qualified compiler identity but
 stops at the reviewed source snapshot: its 512-file discovery ceiling,

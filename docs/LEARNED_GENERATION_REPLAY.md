@@ -62,6 +62,4 @@ with ten corrupted expected-state fields and verifies failure latching. Four
 compile-fail examples prevent mutable-owner escapes and checkpoint-to-permit
 conversion. Existing assertions and algorithms are unchanged.
 
-The required RCH test/gate commands could not run in the preparation environment:
-`rch`, `cargo`, `rustc` and `rustfmt` are absent. These Rust tests, compilation,
-formatting and Clippy are UNEXECUTED. No Bead, qualification or release is closed.
+No Bead, qualification or release is closed.

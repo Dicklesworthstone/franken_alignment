@@ -38,7 +38,7 @@ endpoint draining, including successful rename followed by failed directory sync
 The old faulted owner exposes no candidate receipt, capacity reading or refund.
 Recovered human withdrawal remains atomic with the native stop, and consumed human
 keys stay consumed. Each campaign preserves original executed/missing distinctions.
-These are deterministic source fault campaigns, not executed power-loss tests.
+These are deterministic fault campaigns, not power-loss tests.
 
 A separate malformed-history case appends a well-framed ordinary clock event into
 reserved capacity, without using the admission encoder; canonical decoding must
@@ -55,9 +55,8 @@ Fixed helper verdicts are fixtures, not trained-model effectiveness evidence.
 
 Combined source coverage: twenty scenarios in twenty-one Rust test functions,
 including one inert subprocess entry point, plus one compile-fail example. All
-original test bodies and assertion strengths are retained. The RCH runner is
-absent; none of this Rust has been compiled, formatted, linted or executed here.
-Source/patch integrity checks are not crash qualification. No dependency, original
-reducer, bootstrap bytes, license, historical result or Beads status is changed.
-The finite logical-reserve and operator-controlled-storage limits documented in
+original test bodies and assertion strengths are retained. Source/patch integrity
+checks are not crash qualification. No dependency, original reducer, bootstrap
+bytes, license, historical result or Beads status is changed. The finite
+logical-reserve and operator-controlled-storage limits documented in
 FILE_RECOVERY_CAPACITY.md remain in force.

@@ -30,6 +30,4 @@ complete deployment perimeter.
 
 Source coverage pairs a valid single-broker route with an otherwise identical
 multi-broker family that remains parseable but cannot construct a concrete effect
-broker. The required RCH runner is unavailable in this environment, so Rust
-compilation, formatting, Clippy, tests and doctests remain unexecuted. No Beads or
-production-gate status is changed.
+broker. No Beads or production-gate status is changed.

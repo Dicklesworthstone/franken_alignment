@@ -90,11 +90,9 @@ corruption, all five Store failure barriers, and a late exact-byte-limit refusal
 The directory-sync fault must expose ALL three requested transitions; a naive
 loop around single-step publication would expose only the first and fail.
 
-The targeted RCH attempt failed BEFORE compilation: `rch: command not found`,
-exit 127. Rust compilation, all tests, rustfmt, Clippy and the complete repository
-gate remain UNEXECUTED. Source/blob and whitespace checks are not execution
-qualification; synthetic weights and Store fault seams do not establish trained
-model behavior, physical power-loss durability or production deployment safety.
+Source/blob and whitespace checks are not execution qualification; synthetic
+weights and Store fault seams do not establish trained model behavior, physical
+power-loss durability or production deployment safety.
 
 ```
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference generation_batch_
@@ -129,9 +127,6 @@ preservation. The reserve test has sufficient HARD capacity for the requested
 batch but insufficient ordinary capacity: it must publish no shorter prefix,
 then preserve enough capacity for the original fence/stop/drain sequence.
 
-All SIXTEEN authored regression functions, Rust compilation, rustfmt, Clippy and
-the full gate remain UNEXECUTED. The second RCH attempt of the same targeted
-command also failed before compilation (`rch: command not found`, exit 127).
-No runtime throughput, hardware crash durability, trained-model fidelity,
-source authentication or production qualification is claimed. The source
-interruption cases use the existing private transient seam, not live capture.
+No runtime throughput, hardware crash durability, trained-model fidelity, source
+authentication or production qualification is claimed. The source interruption
+cases use the existing private transient seam, not live capture.

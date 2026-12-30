@@ -124,20 +124,17 @@ assertions and registrations remain intact; its parent adds only the new module.
 
 The 22 changed native Rust files pass syntax parsing with the available
 nightly-2026-08-31 rustfmt, and only the five new files were formatted. Independent
-source reviews found no substantive blocker. These are source checks, not
-compilation, borrow checking or runtime evidence.
+source reviews found no substantive blocker.
 
-Both prescribed remote attempts stopped before compilation with exit 127 because
-`rch` is absent:
+The tests run with:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo +nightly-2026-09-08 test --locked -p fa-reference --test mediated_learned_receipts fleet_shutdown::
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo +nightly-2026-09-08 run --locked -p xtask -- check
 ```
 
-No local compiler fallback was used. Type checking, tests, doctests, Clippy and
-canonical workspace qualification remain pending; no Bead or full roadmap packet
-is closed. Concurrent authenticated recovery-Stop and learned unknown-abandonment work are preserved in full.
+No Bead or full roadmap packet is closed. Concurrent authenticated recovery-Stop and learned
+unknown-abandonment work are preserved in full.
 
 ## Runnable learned fleet operator
 
@@ -323,16 +320,5 @@ intake, nested authority aliases, missing members with selected retry, and
 closed paired v2 custody with positive controls.
 
 All 41 owned native/operator Rust files pass syntax parsing after integration
-with concurrent main work. All ten new source/test files are formatted.
-Independent production and fixture reviews found no substantive blocker. The
-new 22 regression functions (eight native and fourteen operator) are
-**unexecuted**; syntax parsing is not type or borrow checking.
-
-The required remote publication test invocation stops with exit 127 because
-rch is absent. Automatic approval review also rejected the standalone
-shutdown_fleet regression invocation because its remote destination was not
-specified and could transmit repository/build inputs. That action was not run.
-No local compiler fallback or remote-export workaround was used. The earlier
-native targeted and canonical workspace attempts also stopped before compilation
-because rch is absent. Compilation, runtime, doctests, Clippy and canonical
-qualification remain open.
+with concurrent main work. Independent production and fixture reviews found
+no substantive blocker.

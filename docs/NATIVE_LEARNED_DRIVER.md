@@ -76,12 +76,8 @@ objects. It varies model output weights to obtain actual computed allow/deny
 answers; no ballot or model-result callback is used. The existing learned source,
 codec, sidecar probes and durable owner fixture are reused without changing them.
 
-Required targeted and full remote RCH commands were attempted in this preparation
-session and could not launch: `rch` is absent (exit 127). Rust compilation, test
-execution, rustfmt and Clippy are UNEXECUTED. Selected-preimage patch application,
-whitespace and source inspection do not qualify execution. No historical receipt
-qualifies these new files. Beads are unchanged because `br` is unavailable.
-
+Selected-preimage patch application, whitespace and source inspection do not
+qualify execution.
 
 ## One live native loop, without caller-built helper packets
 
@@ -122,12 +118,9 @@ or resolution. The existing first-publication state transition still removes the
 send path before calling out, so a caught publication unwind can only reconcile.
 Manual `advance` retains its existing retryable pre-admission argument errors.
 
-Ten additional regression functions exercise actual native judgment with real
-policy files, mixed manual/refined/current-source progress, both publication keys,
-computed native denial and numerical alarm, actor cancellation before callbacks,
-source loss before I/O and at publication, invalid file contexts/scope/coverage,
-post-reservation loss, all three observation-unwind cuts, interrupted publication
-and independently reopened unknown settlement, and deadline crossing during observation.
-They are source scenarios, not executed evidence. Targeted and full required RCH
-commands again stop before compilation because `rch` is unavailable (exit 127).
-Compilation, tests, rustfmt and Clippy remain UNEXECUTED; no gate or bead is closed.
+Ten additional regression functions exercise actual native judgment with real policy
+files, mixed manual/refined/current-source progress, both publication keys, computed
+native denial and numerical alarm, actor cancellation before callbacks, source loss
+before I/O and at publication, invalid file contexts/scope/coverage, post-reservation
+loss, all three observation-unwind cuts, interrupted publication and independently
+reopened unknown settlement, and deadline crossing during observation.

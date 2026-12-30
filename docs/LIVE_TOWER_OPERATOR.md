@@ -576,9 +576,7 @@ The [complete cancellation contract](SCOPED_REQUEST_CANCELLATION.md) includes
 request examples, exact predecessors, numerical replay limits and response
 schemas. Its regression sources include a real plain/checked service sequence
 where the first Authorized request is cancelled and the second publishes with
-the original source budget and actor connection. The integration syntax and
-format checks passed; runtime and compiler qualification remain pending because
-the required RCH runner was absent.
+the original source budget and actor connection.
 
 ## Restrict the original run to selected targets
 
@@ -638,15 +636,13 @@ publication waits for its selected producer. It does not rerun generation or
 helpers, resume pending work or renew a budget. Original source, predictive,
 credibility, credential, topology and final publication checks remain mandatory.
 
-The original grant and exact retry cache survive reconnects and request handoff
-without replenishment. See the [complete narrowing contract](SCOPED_AUTHORITY_NARROWING.md)
-for request examples, response schemas, finite work and the active-driver
-boundary. Authored learned native/process/raw-predictive/owned-predictive command
-regressions cover withdrawn human offers and actual publication, while excluded
-requests and exact/short replay allowances provide causal controls. Original
-plain/checked service regressions remain in place. Source and syntax review are
-separate from execution and formatting, which remain
-pending because the required Rust/RCH tools are unavailable.
+The original grant and exact retry cache survive reconnects and request handoff without
+replenishment. See the [complete narrowing contract](SCOPED_AUTHORITY_NARROWING.md) for
+request examples, response schemas, finite work and the active-driver boundary. Authored
+learned native/process/raw-predictive/owned-predictive command regressions cover withdrawn
+human offers and actual publication, while excluded requests and exact/short replay
+allowances provide causal controls. Original plain/checked service regressions remain in
+place.
 
 ## Explicitly continue an ordinary held review
 
@@ -1181,7 +1177,7 @@ The receipt-reconciliation addition has four service/profile, three client and
 one learned-startup regression functions covering real original receipts,
 explicit action selection, exact retries, stale and unknown outcomes, restricted
 authority and rejection of altered responses before later work. These new tests
-received source review; compilation and runtime execution remain unverified.
+received source review.
 
 The numerical resolution profile adds two authored profile/service regressions
 and a real learned generation/congress/human/client regression spanning both an
@@ -1189,9 +1185,7 @@ executed original receipt and a charged missing receipt. Exact/short budgets,
 reconnects, cached results and the driver's settled-state handling are covered.
 Independent source review is complete; new compilation and execution are pending.
 
-The admission-fence integration adds four profile/service, three client, one
-learned socket and four original cleanup regression functions. Independent
-source review is complete; these new tests have not compiled or executed in
-this session because the execution workspace became unavailable after two
-baseline SIGKILLs. The [fence contract](TOWER_FENCE.md#regression-scope-and-qualification)
-records this qualification boundary.
+The admission-fence integration adds four profile/service, three client, one learned
+socket and four original cleanup regression functions. The [fence
+contract](TOWER_FENCE.md#regression-scope-and-qualification) records this qualification
+boundary.

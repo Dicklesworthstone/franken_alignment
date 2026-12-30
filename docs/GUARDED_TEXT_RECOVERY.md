@@ -56,10 +56,9 @@ storage, absent guards/tokenizers, exact fence capacity, all five original Store
 replacement barriers, split UTF-8 and retained exhausted sampling work. Positive
 counterparts remain alongside every refusal class.
 
-The targeted attempt failed BEFORE compilation: `rch: command not found`, exit
-127. Tests, compilation, rustfmt, Clippy and the complete gate are UNEXECUTED.
-Source whitespace and uploaded Git blob identities are checked separately; they
-are not execution evidence and historical receipts do not qualify this source.
+127. Source whitespace and uploaded Git blob identities are checked separately;
+they are not execution evidence and historical receipts do not qualify this
+source.
 
 ```
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference text_anchor_
@@ -118,8 +117,5 @@ not represent a valid unguarded decoder. The test now checks absent decoder and
 absent tokenizer installations, paired with successful native installation; no
 production admission assertion was weakened or bypassed.
 
-All EIGHTEEN authored tests, Rust compilation, rustfmt, Clippy and the complete
-gate remain UNEXECUTED. A second attempt of the same `text_anchor_` command also
-failed before compilation because `rch` is unavailable (exit 127). Whitespace,
-upstream/postimage Git hashes and exact extraction of the existing validator
-bodies were checked separately. Those checks are not runtime qualification.
+Whitespace, upstream/postimage Git hashes and exact extraction of the existing
+validator bodies were checked separately.

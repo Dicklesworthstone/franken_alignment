@@ -67,8 +67,7 @@ claimed wall-clock execution bound or cross-producer atomic snapshot.
 leased source, real files, real committee reduction and original two-key accounting.
 They pair lease-refresh success with callback/expiry failures, and cover changed
 sources, read loss, catch-up, failed replacement, clock unwind, foreign keys and
-capacity. These tests and compilation/formatting/Clippy remain UNEXECUTED here:
-RCH, cargo and rustc are unavailable. No production qualification or FA-061/062
-closure is claimed. Producer authenticity, source completeness and filesystem
-control remain host assumptions; this is atomicity for the original canonical
-journal-as-publication sink, not arbitrary remote effects.
+capacity. No production qualification or FA-061/062 closure is claimed. Producer
+authenticity, source completeness and filesystem control remain host assumptions;
+this is atomicity for the original canonical journal-as-publication sink, not
+arbitrary remote effects.

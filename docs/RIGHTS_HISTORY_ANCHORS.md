@@ -90,9 +90,8 @@ Ready and finish, cancellation, same-CRC divergent accounting, poisoned capture,
 unacknowledged suffixes, pre-open context refusal, invalid files, changed extent
 after Ready, and explicit reserve capacity with unknown liabilities still charged.
 
-These are authored regressions, not executed evidence: RCH and the Rust toolchain
-are unavailable in the editing environment. Run the targeted journal tests and
-the repository's required remote qualification before claiming acceptance:
+Run the targeted journal tests and the repository's required remote qualification
+before claiming acceptance:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-journal

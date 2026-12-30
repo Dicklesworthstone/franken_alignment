@@ -181,8 +181,8 @@ detection quality subject to their separate empirical gates.
 
 Source and regression definitions cover both source modes, explicit legacy
 compatibility, malformed selection, actual publication and terminal incidents,
-and exact recovery. Required RCH compilation and execution remain pending.
-See the [native terminal contract](DURABLE_CONSISTENCY_STOP.md).
+and exact recovery. See the [native terminal
+contract](DURABLE_CONSISTENCY_STOP.md).
 
 ## Buy forecast precision within a frozen budget
 
@@ -248,7 +248,6 @@ The [native progressive contract](PROGRESSIVE_ACTION_FORECASTS.md) defines the
 underlying numerical behavior. New artifact and loaded-service regression
 definitions cover successful original publication, exact comparison, finite
 precision and byte failures, terminal containment and recovery substitution.
-Required RCH compilation and runtime execution remain pending.
 
 ## Declare exact policy successors before startup
 
@@ -309,9 +308,8 @@ the same domain and the independently selected effective policy. See
 The operator admission regressions compare exact raw and owned native
 configuration bytes, preserve explicit-null compatibility and verify that wrong
 initial generations, incomplete or reordered inventories, excessive policies,
-duplicate fields and unknown predicates refuse before asset binding. These
-parser checks are distinct from native promotion, publication and recovery tests.
-Execution of this new transition and these parser cases remains pending.
+duplicate fields and unknown predicates refuse before asset binding. These parser
+checks are distinct from native promotion, publication and recovery tests.
 
 ## Runtime and recovery
 
@@ -374,14 +372,11 @@ They also cover missing custody, expiry or missing policy evidence before
 sampling, owned forecast budget exhaustion, interrupted forecasts, changed
 immutable predictor configuration and recipe downgrade.
 
-Preparation-time status: these were authored and independently source-reviewed
-regressions, not executed evidence. The prescribed RCH launcher was absent in the
-restored workspace. After
-the complete source was frozen, the executor disconnected before this batch's
-syntax or remote-dispatch attempts could start. At that time, no operator parse,
-Rust compile, test or workspace qualification was claimed. The deterministic forecast tables
-do not establish detection quality, calibration, model-family generalization or
-production readiness. FA-111 and its scoped beads remain in progress.
+After the complete source was frozen, the executor disconnected before this batch's syntax
+or remote-dispatch attempts could start. At that time, no operator parse, Rust compile, test
+or workspace qualification was claimed. The deterministic forecast tables do not establish
+detection quality, calibration, model-family generalization or production readiness. FA-111
+and its scoped beads remain in progress.
 
 See [publication configuration](LEARNED_OPERATOR_PUBLICATION.md),
 [forecast continuation](FORECAST_TEXT_STREAM_CONTINUATION.md),

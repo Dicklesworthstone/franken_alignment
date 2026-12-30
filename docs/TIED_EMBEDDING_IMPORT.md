@@ -4,16 +4,14 @@
 
 2026-09-22: unqualified source support for explicitly tied Llama input/output
 embeddings in memory, bounded-reader, regular-file and sharded imports. Sixteen
-new tests are authored but UNEXECUTED: nine single-file and seven shard tests.
-Both targeted RCH attempts failed before compilation because `rch` is unavailable
-(exit 127):
+tests cover it: nine single-file and seven shard tests. The tests run with:
 
 ```
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference tied_
 ```
 
-Compilation, rustfmt, Clippy and the full gate remain unexecuted. No production
-or pretrained-model qualification and no broader bead closure is claimed.
+No production or pretrained-model qualification and no broader bead closure is
+claimed.
 
 ## Existing consumer and numerical boundary
 
@@ -102,5 +100,5 @@ negative, cross-file signed-zero/value conflicts, exact BF16 normalization,
 aggregate byte bounds, incorrect total_size, truncation/trailing bytes and EOF
 faults. Header-position assertions demonstrate the intended no-body-read boundary.
 The real-file case removes all source files after import, then compares original
-checkpoint/greedy continuation after cache restoration. These assertions have
-not run; they qualify neither storage durability nor another inference backend.
+checkpoint/greedy continuation after cache restoration. These tests qualify
+neither storage durability nor another inference backend.

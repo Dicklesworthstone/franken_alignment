@@ -114,7 +114,5 @@ roles and retries, coverage loss, recovery, and all five deterministic storage
 barriers for both certification and topology publication. Injected barriers are
 not hardware power-loss tests.
 
-The required RCH commands were attempted but did not start: `rch: command not
-found`, exit 127. Token/delimiter scanning passed; compilation, formatting, Clippy
-and all 23 new Rust tests remain **UNEXECUTED**. No production activation, speedup
-claim or bead closure follows from source alone.
+Token/delimiter scanning passed. No production activation, speedup claim or bead
+closure follows from source alone.

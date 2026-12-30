@@ -49,8 +49,7 @@ times are never extended merely to accommodate slow reads.
 covering three-acquisition success, source generation changes and loss, retained
 permit retry, live feed/witness catch-up, lease boundary neighbors, ambiguous final
 writes, caught clock unwind and foreign human keys. Existing callback completion
-and file-step tests remain unchanged. Compilation, formatting, Clippy and all new
-Rust tests remain UNEXECUTED pending the required exact-revision RCH gate. No
-production qualification or FA-061/062 closure is claimed. Real-world completeness,
-producer authenticity, filesystem isolation and the shared elapsed clock remain
-host assumptions; sequential file acquisitions are not a distributed transaction.
+and file-step tests remain unchanged. No production qualification or FA-061/062
+closure is claimed. Real-world completeness, producer authenticity, filesystem
+isolation and the shared elapsed clock remain host assumptions; sequential file
+acquisitions are not a distributed transaction.

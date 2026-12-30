@@ -48,10 +48,8 @@ use, foreign owners/codecs, training overlap, one-less source budgets, missing
 residuals, changed input/epochs and held numerical owners. Two compile-fail
 examples reject planner extraction and permit conversion.
 
-Source addition only. Compilation, formatting, Clippy and all new tests remain
-unexecuted: the required RCH route is unavailable in this environment. A fresh
-revision-bound RCH gate is required. No production, restart, detector or Beads
-qualification follows from source review or historical execution receipts.
+No production, restart, detector or Beads qualification follows from source
+review or historical execution receipts.
 
 ## Source-bound adaptive congress rounds
 
@@ -91,5 +89,4 @@ changes, old Allow reviews, clock/deadline boundaries, and failure of the REAL
 broker input-capacity admission after funded refinement preparation. The capacity
 test spends the original recorder's allowance; it does not edit private counters.
 The first six test bodies are unchanged. One further compile-fail example rejects
-mutable planner access. All fourteen integration tests and three compile-fail
-examples remain unexecuted pending the required fresh RCH gate.
+mutable planner access.

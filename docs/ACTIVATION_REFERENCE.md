@@ -8,11 +8,9 @@ mandatory lane in `OversightBroker` consumes the results at the existing review,
 authorization and dispatch boundaries, including two-key human dispatch. This
 is not a new rights ledger or an always-success adapter.
 
-Rust compilation, rustfmt, Clippy and Rust tests have **not** run in this session:
-Cargo, rustc and RCH are unavailable. No original acceptance criterion or bead is
-closed. Existing frozen-source receipts do not qualify this batch. A separate
-Python arithmetic port was executed against Python's exact Fraction arithmetic;
-it is evidence about the algorithm, not execution of this Rust implementation.
+No original acceptance criterion or bead is closed. A separate Python arithmetic
+port was executed against Python's exact Fraction arithmetic; it is evidence about
+the algorithm, not execution of this Rust implementation.
 
 The numerical code is `action::consequence::activation`, with `probe` and
 `monitor` submodules. Its location is the existing reference-control umbrella,

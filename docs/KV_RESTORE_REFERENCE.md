@@ -54,6 +54,6 @@ The second increment adds one sharing test, eight public image tests and one com
 
 The file consumer adds four source tests: a mixed-width dense round trip, empty-layout refusal, actual file read/write and no-overwrite behavior, and malformed-input/no-output plus bounded-read checks. Its filesystem tests create and remove only their own exclusively created temporary directories. They are test source, not a report of executed disk restoration.
 
-These twenty-one Rust test functions and the doctest have not been compiled or executed: Cargo and the required RCH runner are unavailable in this session. No bead or production gate is closed. The changes add no dependencies and do not weaken prior assertions or execution gates. Source review checked each new method against the existing tensor/KV APIs; it is not a compiler or gate receipt.
+No bead or production gate is closed. The changes add no dependencies and do not weaken prior assertions or execution gates. Source review checked each new method against the existing tensor/KV APIs; it is not a compiler or gate receipt.
 
 This is scoped progress toward the data restoration/serialization obligations of FA-026, FA-085 and structural sharing in FA-090, serving FI-I03/FI-I05 and plan 10.6, 11.1, 11.2 and 11.7. It does not waive the native-host, complete mutable-state, durability, compatibility or executed-negative-test obligations of those packets.

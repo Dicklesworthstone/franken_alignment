@@ -40,10 +40,8 @@ bounded native report capture. A sixth regression checks replacement-path cleanu
 Existing peer credential checks remain, with their fixture paths corrected and
 the document-read test moved onto the same bounded I/O interface.
 
-Required remote-only example tests and the unchanged xtask gate could not start:
-`rch` is absent (exit 127 before Cargo). These tests are authored, not executed.
 Source hashes, indexed patches and whitespace checks do not prove compilation,
-Rust behavior, population calibration or deployment safety. No bead is closed.
+Rust behavior, population calibration or deployment safety.
 
 ## Audience-bound requests and native result receipts
 
@@ -89,6 +87,5 @@ malformed/extra/duplicate fields, counter/operation drift and byte ceilings.
 Three integration regressions use actual source capture, applied congress review,
 original file recovery and real kernel-verified sockets: benign assessment with
 exact retry and conflicting-label refusal, wrong-domain admission before fencing,
-and lost reply with native charge/anchor retention intact. They are authored,
-not executed. Remote-only targeted tests and unchanged xtask still cannot start
-because rch is absent. No qualification or production-containment claim follows.
+and lost reply with native charge/anchor retention intact. No qualification or
+production-containment claim follows.

@@ -33,6 +33,5 @@ live/offline encoding equivalence, unreachable-member retention and later succes
 reserved/sent/executed/expired liabilities, mismatched profile/path/revision,
 framing-only archives, exact roster/byte boundaries, initial empty histories, and
 newest-anchor rollback refusal with a genuine-successor control. Existing tests
-are unchanged. Compilation and Rust tests are unexecuted in this environment;
-remote-only RCH qualification of the exact revision remains required. No packet
-closure, production activation, new runtime, dependency or journal format.
+are unchanged. No packet closure, production activation, new runtime, dependency
+or journal format.

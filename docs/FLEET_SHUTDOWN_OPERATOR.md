@@ -152,22 +152,17 @@ tests supply independent plan-equivalence and rollback controls. No existing tes
 assertion was weakened. The new zero-event fixture uses the native canonical
 member path for Unix systems whose temporary directory has an alias.
 
-Required exact-revision target tests and `cargo run --locked -p xtask -- check`
-were attempted through `RCH_REQUIRE_REMOTE=1 rch exec`; the launcher is absent,
-so no Rust compilation, test, formatting or Clippy pass is claimed. This worktree
-contains selected files, not a full checkout. No FA-014 closure, production
-activation, authenticated producer or simultaneous cross-domain stop is claimed.
+This worktree contains selected files, not a full checkout. No FA-014 closure,
+production activation, authenticated producer or simultaneous cross-domain stop
+is claimed.
 
 ## Learned numerical members
 
-The publication executable now provides
-`supervise_publication shutdown-fleet create|recover|resume PROFILE` using this
-same coordinator, custody and report machinery. Its closed version-three profile
-adds independent learned recipes, paired v2 topology/source custody for mediated
-members, and one shared allowance for numerical and historical topology input. That route defaults to terminal clocks; the standalone ordinary entry
-above retains its existing behavior and rejects learned recipe selection.
-See [the learned fleet contract](LEARNED_FLEET_RECOVERY.md#runnable-learned-fleet-operator)
-for the exact profile, phases, limitations and unexecuted verification scope.
+The publication executable now provides `supervise_publication shutdown-fleet create|recover|resume PROFILE` using this same coordinator, custody
+and report machinery. Its closed version-three profile adds independent learned recipes, paired v2 topology/source custody for mediated members, and
+one shared allowance for numerical and historical topology input. That route defaults to terminal clocks; the standalone ordinary entry above
+retains its existing behavior and rejects learned recipe selection. See [the learned fleet
+contract](LEARNED_FLEET_RECOVERY.md#runnable-learned-fleet-operator) for the exact profile, phases and limitations.
 
 ## Reconcile an interrupted fleet without issuing new shutdown commands
 

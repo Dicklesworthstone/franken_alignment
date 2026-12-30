@@ -60,11 +60,8 @@ source does not establish numerical decoder continuation or hostile-process cont
 
 Across both increments there are eighteen scenarios in nineteen Rust test functions,
 including the process entry point, and one compile-fail example. The older storage
-tests gain only a module declaration; all their bodies remain intact. Source and
-blob checks are not Rust execution. The required RCH command returned 127 because
-rch is unavailable; compilation, formatting, Clippy, all Rust tests and revision-
-bound qualification remain unexecuted. No dependency, Beads status, acceptance
-threshold or historical execution result changed.
+tests gain only a module declaration; all their bodies remain intact. No dependency,
+Beads status, acceptance threshold or historical execution result changed.
 
 This is the existing synchronous, operator-controlled Unix publication profile.
 Authenticating actor-state observations, anti-rollback storage, an independent

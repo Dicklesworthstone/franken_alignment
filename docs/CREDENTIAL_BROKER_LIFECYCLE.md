@@ -56,8 +56,7 @@ through the existing offline endpoint-recovery handoff. The earlier broker integ
 and recovery suites continue to cover real congress authorization, file publication,
 lost acknowledgments and endpoint identity binding.
 
-The tests have not been compiled or executed in this editing environment. RCH remains
-unavailable, so formatting, Clippy, tests and doctests are also pending. Source
-publication does not close FA-011/FA-012, a Beads task, or a production gate. Provider
-credential authentication, remote credential APIs, durable secret storage, independent
-watchdogs and hostile-host containment remain outside this bounded reference profile.
+Source publication does not close FA-011/FA-012, a Beads task, or a production gate.
+Provider credential authentication, remote credential APIs, durable secret storage,
+independent watchdogs and hostile-host containment remain outside this bounded
+reference profile.

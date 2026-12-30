@@ -110,10 +110,9 @@ H1 and H3 share real capture and strong text/probe baselines. H2 depends on H1's
 
 Every experiment starts with a bounded pilot to estimate variance and practical resource needs, then freezes a confirmatory protocol. The pilot is not part of an independent final test unless the statistical design explicitly permits it. Stop expensive work when the result no longer justifies its cost; preserving a negative result is better than tuning indefinitely until one plot looks favorable.
 
-
 ## Revision 0.2 source-derived experiments
 
-These extend rather than replace the first eight experiments. All are unexecuted.
+These extend rather than replace the first eight experiments.
 
 | ID | Question and treatment | Baseline/control | Primary failure criterion | Cost/result artifact |
 |---|---|---|---|---|
@@ -128,7 +127,7 @@ The joint campaign crosses H9/H10/H12 with codec/helper baselines. Their savings
 
 ## Revision 0.3 founding-essay experiments
 
-These cards (H15 through H18 from the first revision 0.3 batch, H19 through H21 from the second) make the essays' most direct proposals falsifiable. All are unexecuted.
+These cards (H15 through H18 from the first revision 0.3 batch, H19 through H21 from the second) make the essays' most direct proposals falsifiable.
 
 ## H15 — The manifold premise holds where it matters
 

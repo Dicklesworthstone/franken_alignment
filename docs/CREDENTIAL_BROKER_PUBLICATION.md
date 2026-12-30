@@ -69,8 +69,7 @@ private adapter and credential bytes. Helper verdicts remain deterministic test
 fixtures, and the perimeter inventory and supplied credential remain operator
 assumptions.
 
-Rust compilation, formatting, Clippy, tests and doctests have not run in this
-editing environment. RCH remains unavailable. No Beads status or production gate
-is promoted by source publication. This does not yet implement authenticated
-credential rotation, a remote provider protocol, whole-process broker recovery,
-anti-rollback storage, or a complete deployment perimeter.
+No Beads status or production gate is promoted by source publication. This does
+not yet implement authenticated credential rotation, a remote provider protocol,
+whole-process broker recovery, anti-rollback storage, or a complete deployment
+perimeter.

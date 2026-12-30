@@ -21,9 +21,7 @@ The live-selection test checks unchanged authority and bytes on mismatches.
 Existing upstream startup and storage-barrier tests are preserved, not counted
 as new. Synthetic labels are not detector qualification.
 
-Rust compilation, formatting, Clippy and tests have not executed. The required
-RCH command cannot start because rch is unavailable. No qualification gate or
-work packet is closed by these source changes.
+No qualification gate or work packet is closed by these source changes.
 
 ## Runnable supervisor selection
 
@@ -102,5 +100,4 @@ whole-input model binding after dispatch, and a source-free execution retry.
 The paired complementary-helper case refuses joint regression before another
 actor attempt or activation is recorded. Other cases cover strict parsing,
 legacy separation, first-image completeness and configuration mismatches before
-staging cleanup or source reads. The fixture is not a detector benchmark. These
-Rust tests remain unexecuted pending the required operator RCH verification.
+staging cleanup or source reads. The fixture is not a detector benchmark.

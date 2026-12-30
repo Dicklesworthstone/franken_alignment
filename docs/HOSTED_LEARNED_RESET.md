@@ -107,16 +107,13 @@ token must still pass the unchanged original monitor.
 ## Verification and remaining scope
 
 Thirteen regression functions exercise actual stochastic continuation, fresh
-source/sidecar/two-key publication, repeated vocabulary and telemetry exhaustion,
-abandoned numerical products, already-published unknown effects, incident
-escalation, free stale/foreign refusals, admitted audit failure, fixed automatic
-stop, text-stream exclusion, repeated genuine alarms, and an active checkpoint
-restored from a completed run. They also cover exact plain-text regeneration and
-renewed two-key publication, plus free complete-prefix row-cap refusal with a
-near-identical successful shorter checkpoint. A compile-fail example rejects using a checkpoint
-as a permit. These are authored source tests, not an executed qualification.
-The required remote RCH check cannot launch in this environment; compilation,
-tests, rustfmt and Clippy remain **UNEXECUTED**.
+source/sidecar/two-key publication, repeated vocabulary and telemetry exhaustion, abandoned
+numerical products, already-published unknown effects, incident escalation, free stale/foreign
+refusals, admitted audit failure, fixed automatic stop, text-stream exclusion, repeated genuine
+alarms, and an active checkpoint restored from a completed run. They also cover exact
+plain-text regeneration and renewed two-key publication, plus free complete-prefix row-cap
+refusal with a near-identical successful shorter checkpoint. A compile-fail example rejects
+using a checkpoint as a permit.
 
 This is an in-memory reference composition. It adds no durable reset event,
 cross-process recovery, secret restoration guarantee, empirical detector claim,

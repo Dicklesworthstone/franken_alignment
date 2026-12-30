@@ -38,4 +38,4 @@ No CRDT authority ledger just because evidence is monotone. No opaque verdict â€
 
 ## What is actually in this revision
 
-The main plan is integrated with new normative subsections rather than relying on a separate wish list. The source audit records fixed refs and read scope. The roadmap has 102 packets and the invariant registry 30 obligations. The reference workspace is Rust-only, with a local gate driver and no external packages. Its 20 test functions are source-present and unexecuted here. All production functionality remains gated. See the exact preparation checks in [validation](../artifacts/VALIDATION_REPORT.md).
+The main plan is integrated with new normative subsections rather than relying on a separate wish list. The source audit records fixed refs and read scope. The roadmap has 102 packets and the invariant registry 30 obligations. The reference workspace is Rust-only, with a local gate driver and no external packages. All production functionality remains gated. See the exact preparation checks in [validation](../artifacts/VALIDATION_REPORT.md).

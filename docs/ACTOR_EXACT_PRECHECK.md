@@ -371,18 +371,16 @@ borrow contention, owner drop/reopen, and a source-backed stream refusal with an
 ordinary-publication positive control. Compile-fail cases protect the custodian,
 owner and effect-key boundaries.
 
-This is authored reference source, not a completed production FA-142 claim.
-Compilation, runtime tests and the full unchanged gate require execution on the
-configured remote builder. Missing launcher/toolchain is not qualification.
-No admission/dispatch semantics, dependency inventory, journal format, policy
-relaxation or production feature gate is changed by enabling these source APIs.
+This is a reference implementation, not the production FA-142. Compilation,
+runtime tests and the full unchanged gate require execution on the configured
+remote builder. No admission/dispatch semantics, dependency inventory, journal
+format, policy relaxation or production feature gate is changed by enabling
+these source APIs.
 
 The byte-interface regression source adds request/response round trips, actual
 source-backed pass/deny/stale/unknown/withheld exchanges, malformed/cross-protocol
 input, full-width identifiers, response correlation, strict review-required
-labeling, parser/evaluation budget separation and unchanged journal/request
-state. Targeted and full remote-check attempts exit 127 because `rch` is absent;
-these new tests and compilation have not executed.
+labeling, parser/evaluation budget separation and unchanged journal/request state.
 
 The process-transport increment adds fourteen runtime regression functions and
 three compile-fail examples. The authenticated client adds eleven runtime
@@ -390,5 +388,4 @@ functions and one compile-fail example, including deterministic partial-I/O
 faults and real source-backed owner/session exchanges. Tests cover one-byte
 drives, no request bytes before authentication, complete flush ordering, exact
 response limits, wrong query/epoch, extra/truncated replies, latched failures,
-unchanged durable state and work retained after a lost reply. These are authored
-regressions, not executed evidence; the required remote runner remains absent.
+unchanged durable state and work retained after a lost reply.

@@ -71,11 +71,6 @@ governed source replacement, duplicate bootstrap events and invalid replacement
 predecessors. The original numerical, authority, source and storage reducers and
 previous test bodies are unchanged.
 
-**UNEXECUTED:** the required fresh RCH gate attempt stopped before compilation
-because `rch` is unavailable (exit 127). Compilation, tests, rustfmt and Clippy
-have not run. Source/hash/whitespace checks are not execution evidence; no Bead
-is closed and no production qualification is claimed.
-
 ## Native service integration
 
 The [evaluated generated constructor](NATIVE_GENERATED_EVALUATION.md) extends the
@@ -116,11 +111,7 @@ The old private low-level selection create/open helpers are retained under
 `cfg(test)` for legacy-image fixtures; live service uses only the complete
 source-backed selection.
 
-The targeted `native_source_service_` tests and full RCH gate were freshly
-attempted and both stopped before compilation (`rch` missing, exit 127). These
-six tests and the nine library tests remain **UNEXECUTED**, as do Rust compilation,
-rustfmt and Clippy. No Beads closure or deployment qualification follows.
-
+No Beads closure or deployment qualification follows.
 
 ## Guarded native recovery coverage — 2026-11-21
 
@@ -141,6 +132,5 @@ barriers for both live and terminal finalizers. Test-only fault injection passes
 directly to the original Store; it exposes no production owner or role.
 
 Independent source review and installed-nightly syntax/format checks do not
-establish runtime behavior. Required RCH compilation, Clippy, targeted tests and
-the full repository gate remain pending because `rch` is absent. The scoped
-Bead and all parent acceptance remain open.
+establish runtime behavior. The scoped Bead and all parent acceptance remain
+open.

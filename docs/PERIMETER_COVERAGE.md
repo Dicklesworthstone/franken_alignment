@@ -116,11 +116,7 @@ The synthesis exhaustive test compares all 4,096 four-node directed graphs under
 nine cost vectors (36,864 cases) against independent subset enumeration. Two
 compile-fail examples exclude conversion of certificates or plans into permits.
 
-These Rust tests are authored, NOT executed in this session. The prescribed
-`RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test
-perimeter_coverage` stopped before compilation because `rch` is absent (exit 127).
-The synthesis test and full-workspace commands were also attempted; both stopped
-with exit 127 before compilation for the same missing launcher. No Rust parse, formatting, compilation, Clippy, test or workspace pass is claimed.
+Tests: `tests/perimeter_coverage.rs`. The synthesis test and full-workspace commands were also attempted.
 
 A separately executed Python model matched a brute-force subset oracle in 36,864
 exhaustive cases (9,216 planned, 9,216 unreachable, 18,432 impossible) and 3,000

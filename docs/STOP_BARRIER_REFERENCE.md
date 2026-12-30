@@ -111,10 +111,8 @@ The existing listener test's root-level FilePublicationLimits import is supporte
 by re-exporting the same existing type. No dependency manifests, lockfiles,
 production admission registries, licenses or historical execution logs changed.
 
-The Rust code and tests have not been compiled or executed in this editing
-environment, and no RCH qualification or production-gate claim is made. Existing
-execution receipts do not validate these increments. This remains a bounded
-reference controller with a local filesystem endpoint option; whole-process
-authority recovery, hostile-process or descendant containment, and reversing
-executed external effects are not provided. No br-managed task is closed by
-these increments.
+Existing execution receipts do not validate these increments. This remains a
+bounded reference controller with a local filesystem endpoint option;
+whole-process authority recovery, hostile-process or descendant containment, and
+reversing executed external effects are not provided. No br-managed task is
+closed by these increments.

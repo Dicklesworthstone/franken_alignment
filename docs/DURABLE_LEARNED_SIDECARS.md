@@ -156,8 +156,6 @@ fallback refusal and all five original commitment-write barriers. Separate
 finish regressions exercise original transcript reconstruction and acknowledged
 old-or-new refinement outcomes. These remain authored source scenarios.
 
-Compilation, Rust tests, rustfmt and Clippy are UNEXECUTED in this environment.
-The required `RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check`
-stops before compilation because `rch` is unavailable. Source review and exact
-GitHub file verification do not substitute for execution. No Bead, roadmap
-packet, restart qualification or release gate is closed by this addition.
+Source review and exact GitHub file verification do not substitute for execution. No
+Bead, roadmap packet, restart qualification or release gate is closed by this
+addition.

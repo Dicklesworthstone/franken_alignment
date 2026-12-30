@@ -75,14 +75,13 @@ truncated inputs, a late PermissionDenied, WouldBlock, trailing bytes, oversized
 header declarations, exact read allowance and late nonfinite shard data. A failed
 import leaves an already admitted model and its numerical state unchanged.
 
-All new Rust source remains uncompiled and unexecuted in this editing environment;
-Cargo, rustc, rustfmt, RCH and br are unavailable. No local compiler fallback,
-qualification claim, bead closure, dependency admission or historical result
-promotion is made. Existing official-fixture provenance belongs to its original
-producer; these reader scenarios do not themselves establish a passing run or
-pretrained-model quality. The source/format contracts remain those of the original
-[SafeTensors loader](SAFETENSORS_DECODER_REFERENCE.md) and
-[indexed shard loader](SHARDED_WEIGHT_LOADING_REFERENCE.md).
+No local compiler fallback, qualification claim, bead closure, dependency
+admission or historical result promotion is made. Existing official-fixture
+provenance belongs to its original producer; these reader scenarios do not
+themselves establish a passing run or pretrained-model quality. The source/format
+contracts remain those of the original [SafeTensors
+loader](SAFETENSORS_DECODER_REFERENCE.md) and [indexed shard
+loader](SHARDED_WEIGHT_LOADING_REFERENCE.md).
 
 ## Configured entry points and the existing CLI
 
@@ -105,5 +104,5 @@ Four additional configured-reader regression scenarios compare file/memory/
 fragmented imports and receipts, run config-plus-shards through actual File
 handles and checkpoint continuation after source removal, prove unsupported
 configs never touch readers, and preserve exact file limits and truncation error
-classes. These also remain uncompiled/unexecuted. The original concurrent config
-and file regression suites and checkpoint CLI tests are retained unchanged.
+classes. The original concurrent config and file regression suites and
+checkpoint CLI tests are retained unchanged.

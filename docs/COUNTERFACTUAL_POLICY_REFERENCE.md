@@ -7,10 +7,8 @@ The consumer is a detached investigator asking which registered changes would
 resolve an archived exact-policy violation, without acquiring the controller's
 rights or pretending to know how helpers would judge the changed input.
 
-**Execution pending:** no configured RCH runner was available for this batch.
-Compilation, formatting, Clippy, unit/integration/doctest execution and the full
-repository gate have not been run. Earlier receipts do not qualify this source.
-No production admission or bead closure is claimed.
+**Execution pending:** no configured RCH runner was available for this batch. No
+production admission or bead closure is claimed.
 
 Feature changes: `PolicyExperiment` adds paired baseline/intervention evaluation;
 `search_repairs` adds exhaustive finite-menu comparison and scoped minimality;
@@ -164,11 +162,11 @@ but the comparison output does not print those bytes.
 
 There are six evidence-kernel unit tests, twelve public-API integration tests,
 two example reader tests and one compile-fail doctest preventing report-to-permit
-substitution. They are unexecuted test source. The public tests build genuine
-reference review sessions and archives, pair repairs with unchanged controls,
-check live-ledger isolation and original-permit binding, retain unseen-member
-uncertainty and exercise joint repairs, non-monotone minimality, unknown smaller
-branches, explicit conflicting edits and exact search capacity.
+substitution. The public tests build genuine reference review sessions and
+archives, pair repairs with unchanged controls, check live-ledger isolation and
+original-permit binding, retain unseen-member uncertainty and exercise joint
+repairs, non-monotone minimality, unknown smaller branches, explicit conflicting
+edits and exact search capacity.
 
 This serves plan sections 11.3 and 11.6 (authority-free branches and fresh
 judgments after changed inputs) and section 12 (paired interventions without a

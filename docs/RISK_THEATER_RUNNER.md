@@ -271,8 +271,7 @@ incomplete, and validates known causal links across the full identity history.
 Only currently visible records contribute to the report's positive proofs.
 Regression definitions check exact restoration, older-observation fallback,
 replacement modes and identities, and unaffected incidents against this fold.
-These new cases received source and syntax review; required RCH runtime
-qualification remains pending.
+These new cases received source and syntax review.
 
 Roster verification retains original assessment identities across withdrawal and
 restoration, checks the independent evaluator and exact report carried by a
@@ -306,9 +305,6 @@ complete, or install any of the missing native Tower sources.
 The five new verifier modules added on 2026-12-06 contain 39 regression
 definitions, including valid histories, nearby permitted controls, exact
 withdrawal/restoration, and deliberately altered findings/proofs/completeness.
-They have independent source review and qualified `nightly-2026-09-08` Rust 2024
-formatting/syntax checks. Required RCH compilation, runtime tests, Clippy and the
-complete gate remain pending; these source checks do not establish execution.
 
 ## Bounds and embedding
 

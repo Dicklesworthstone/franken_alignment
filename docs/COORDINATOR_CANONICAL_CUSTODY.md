@@ -71,8 +71,6 @@ passive finish/cancel for pending and recorded visits, missing coordinator data
 before domain intake, healthy read-refusal/cancellation/refresh controls, and an
 unacknowledged first fleet member with an explicitly unvisited tail.
 
-Existing tests and assertions are unchanged. These Rust tests have not executed.
-This increment is prepared in a selected-file worktree, not a full repository
-checkout. Exact-revision remote RCH tests and the unchanged xtask gate remain
-required; source/hash/patch checks are not build, formatting, Clippy or runtime
-qualification. FA-014 and its full prerequisites remain open.
+Existing tests and assertions are unchanged. This increment is prepared in a
+selected-file worktree, not a full repository checkout. FA-014 and its full
+prerequisites remain open.

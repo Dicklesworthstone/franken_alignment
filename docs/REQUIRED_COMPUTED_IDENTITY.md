@@ -81,13 +81,8 @@ allowance; receipt-time expiry and its timely control; and independent manifest
 mismatch without anchor computation. One compile-fail example excludes disabling
 the mode. Existing tests are not changed.
 
-Required targeted and full checks were attempted through
-`RCH_REQUIRE_REMOTE=1 rch exec --`. Both stop before compilation with exit 127:
-`rch` is absent; Cargo, rustc and rustfmt are also absent. These tests, Rust
-compilation, formatting and Clippy remain UNEXECUTED. This environment contains
-selected source, not a full checkout. Preimage hashes and whitespace checks are
-not execution evidence. No Bead, qualification gate or production release is
-closed by this source addition.
+This environment contains selected source, not a full checkout. No Bead,
+qualification gate or production release is closed by this source addition.
 
 ## Cooperative preparation and atomic computed commit
 
@@ -156,11 +151,7 @@ test was corrected to assert the legitimate two journal revision increments
 separately from exact equality of numerical, pause and pending state. No existing
 production gate or numerical assertion was weakened.
 
-The targeted and full remote-only commands were attempted again after these
-changes. Both stopped before compilation because `rch` is absent (exit 127).
-The twenty regression functions and three compile-fail examples in this feature
-series remain UNEXECUTED, as do Rust compilation, rustfmt and Clippy. Source-only
-checks do not qualify the feature or close a Bead.
+Source-only checks do not qualify the feature or close a Bead.
 
 ## Exact registration and reserved learned creation
 

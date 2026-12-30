@@ -76,7 +76,5 @@ Its subprocess entry point is not a separate scenario.
 
 Combined with the broker increment this adds seventeen scenarios across eighteen
 Rust test functions and one compile-fail example. All weights/probes/verdicts are
-synthetic fixtures. Rust compilation, formatting, tests and RCH qualification
-have NOT run in this editing environment. The required RCH command could not
-start because rch is unavailable. Existing tests, manifests, dependency admission,
-production gates, historic execution evidence and br-managed tasks are unchanged.
+synthetic fixtures. Existing tests, manifests, dependency admission, production
+gates, historic execution evidence and br-managed tasks are unchanged.

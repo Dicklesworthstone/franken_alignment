@@ -46,12 +46,9 @@ retains dispatched/published charges, revoked old keys and the out-of-band
 incident count through reset and disk recovery. Two compile-fail doctests prohibit cloning and
 sampling. Fixture models establish causal controls, not detector calibration.
 
-All new Rust tests are authored but UNEXECUTED. The required remote-only RCH
-launcher is absent, as are cargo, rustc and rustfmt. Source hash and whitespace
-checks are not compilation, formatting, tests or qualification. A replay event,
-checkpoint construction, encoding or storage operation can be synchronous and
-expensive; the event quantum is not a hard time, memory or throughput bound.
-
+A replay event, checkpoint construction, encoding or storage operation can be
+synchronous and expensive; the event quantum is not a hard time, memory or
+throughput bound.
 
 ## Scope boundary
 
@@ -64,10 +61,8 @@ in `OversightBroker::capture_hosted_learned_checkpoint`. Making it work would
 require a separately defined stream-frontier checkpoint/restore contract; a
 flag or quieter history replay is not that implementation.
 
-The incompatible operator draft is not included. Rust execution remains pending;
-selected-file hash and whitespace checks are not a complete workspace check.
-No repository gate or bead is closed, and neither old tests nor authority
-boundaries were relaxed.
+The incompatible operator draft is not included. No repository gate or bead is
+closed, and neither old tests nor authority boundaries were relaxed.
 
 ## Cooperative pending-reset completion
 
@@ -106,17 +101,14 @@ revocation, acknowledged audit refusal, and foreign-cache failure without a
 hidden fallback. Two additional compile-fail doctests prohibit task cloning and
 owner extraction. Existing checkpoint, reset and recovery tests remain intact.
 
-These eight tests and doctests are authored but UNEXECUTED. Targeted and full
-remote-only RCH commands could not start because the launcher is absent; no Rust
-compiler or formatter is available here. The shared reset audit and every
-individual replay, encoding or filesystem operation remain synchronous. This
-is not a hard interruption-latency guarantee, stream-frontier reset support,
-production qualification or closure of FA-108.
+No Rust compiler or formatter is available here. The shared reset audit and
+every individual replay, encoding or filesystem operation remain synchronous.
+This is not a hard interruption-latency guarantee, stream-frontier reset
+support, production qualification or closure of FA-108.
 
 ## Learned-stream preparation
 
 The paired nonstream API above retains its original scope. The separately
 implemented stream-frontier contract now has [cooperative intent and completion
 preparation](COOPERATIVE_STREAM_RESET.md) using the same bounded event cursor
-and original stream reset finalizer. Its source and regression definitions are
-present; required compilation and execution remain pending.
+and original stream reset finalizer.

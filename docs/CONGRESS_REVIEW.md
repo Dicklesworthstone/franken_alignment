@@ -28,10 +28,8 @@ of 0 a single hold is enough to stop the action.
 The positive observable is a complete committed affirmative congress producing
 the actual capped reduction. Paired negatives cover missing/abstaining members,
 changed reveals, independent thresholds, same-cohort clipping, registration
-bounds and arithmetic overflow. Tests are authored in
-`crates/fa-reference/tests/congress_review.rs` but have NOT been executed in the
-editing environment: Rust, Cargo and RCH are unavailable. Existing historical
-qualification receipts do not validate this addition. No bead is closed.
+bounds and arithmetic overflow. Existing historical qualification receipts do
+not validate this addition.
 
 The enclosing round seals each vote with SHA-256, so a member cannot change its
 vote once the others are open. This code does not establish helper independence, calibration, provider authentication, durable authority, external
@@ -73,12 +71,6 @@ changes before and after authorization, expiry/revocation, permit isolation,
 budget contention, unknown reconciliation, a policy substitution, and exact
 challenge capacity with a one-over refusal. Three compile-fail cases document
 non-clonable authority/permits and refusal to wrap a raw permit externally.
-Together with the seven review tests, these are **19 authored runtime tests
-and 3 authored compile-fail cases, all UNEXECUTED**. The required command
-`RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check` was
-attempted and stopped before compilation because `rch` was absent (exit 127).
-No compiler, rustfmt, Clippy or runtime pass is claimed; no historical receipt
-qualifies these changes and no roadmap or bead is closed.
 
 Trusted bootstrap, clock readings, snapshot authenticity, actual helper input
 capture, exact-validator results and remote-outcome facts remain assumptions.

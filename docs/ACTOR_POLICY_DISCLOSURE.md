@@ -91,14 +91,12 @@ Ten new regression functions and one compile-fail example cover real source-back
 read-only behavior, ordinary submission review, owner/source revocation, shared
 budgets and cache binding, every predicate, full-width IDs, maximum policy sizes,
 closed grammars, invalid graph forms, private-field refusal and protocol separation.
-They are authored tests, not executed evidence. The editing environment lacks
-`rch`, `cargo` and a Rust toolchain; compilation, formatting, runtime tests and
-qualification remain pending. No bead or acceptance gate is closed.
+No bead or acceptance gate is closed.
 
 Seven additional real-owner/framing/authenticated-transport functions cover
 exact-versus-full access, mixed operations, parser charging, flush backpressure,
 lost output, ordinary review, owner changes, authentication and epoch binding.
 Three scripted shared-engine functions cover maximum literal responses, the
 exact byte ceiling, partial I/O without resend, malformed boundaries and
-unchanged legacy response limits. These ten additional functions are also
-unexecuted; no socket runtime or throughput result is claimed.
+unchanged legacy response limits. No socket runtime or throughput result is
+claimed.

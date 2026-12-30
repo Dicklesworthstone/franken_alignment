@@ -163,11 +163,9 @@ exhausted forecast jobs. Two live-service definitions use the actual authenticat
 Tower client with raw/owned prediction, explicit registration/retry/reconnect,
 separate human approve/reject outcomes and independent late evaluation.
 
-These new sources were independently reviewed, including compatibility with
-the concurrent topology-control integration. The execution workspace became
-unavailable before the new syntax/format pass could start. Compilation, runtime
-tests, Clippy and qualified RCH execution remain pending. The older execution
-results below do not qualify this new predictive composition.
+These new sources were independently reviewed, including compatibility with the
+concurrent topology-control integration. The older execution results below do
+not qualify this new predictive composition.
 
 ## Verification boundary
 
@@ -295,7 +293,7 @@ cut. Receipt-only and evaluation-only services retain their existing grant rules
 New regression definitions exercise a real Hold, an independent evaluator process,
 missing-window refusal, fresh paid repair and unchanged assessment retry. The
 permitted publication controls retain independent human approval and the final
-topology check. RCH compilation and runtime qualification remain pending.
+topology check.
 
 ## Inspect and explicitly submit the registered window
 

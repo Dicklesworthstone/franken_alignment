@@ -112,10 +112,7 @@ owners and recovery; and terminal stop alongside an already-published unknown
 effect. One compile-fail example checks that a worker pool cannot authorize.
 Existing worker tests and original authority/endpoint assertions are unchanged.
 
-The command below was attempted and failed before compilation with
-`rch: command not found` (exit 127). No local build fallback was used. All new Rust,
-socket scenarios, formatting, Clippy and revision-bound qualification remain
-UNEXECUTED. No Beads item or production gate is closed by this source construction.
+No Beads item or production gate is closed by this source construction.
 
 ```text
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test file_helper_transport

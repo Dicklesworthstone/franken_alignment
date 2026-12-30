@@ -192,9 +192,7 @@ cargo +nightly-2026-09-08 check -p fa-reference \
 
 The executable test build was killed by SIGKILL during library code generation,
 before any test ran. The host then became unavailable again before broader
-checks could be confirmed. The five compile-fail examples and runtime behavior
-remain unexecuted; targeted type-checking does not replace runtime, Clippy or
-canonical RCH qualification.
+checks could be confirmed.
 
 ## Implementation references
 

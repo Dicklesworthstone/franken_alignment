@@ -108,8 +108,5 @@ increment test bodies are preserved. Two compile-fail examples protect peer/vote
 ownership.
 These are not trained-detector, authenticated-helper or process-isolation evidence.
 
-The targeted and full RCH gates were attempted in the preparation environment;
-RCH is unavailable (exit 127), as are Cargo, rustc and rustfmt. All new Rust tests,
-compilation, formatting and Clippy are UNEXECUTED. Only selected source files are
-present, not a full checkout. Hash/whitespace review is not runtime verification.
-No Bead, qualification gate or production capability is declared complete.
+Only selected source files are present, not a full checkout. No Bead, qualification
+gate or production capability is declared complete.

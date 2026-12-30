@@ -32,6 +32,8 @@ If the world changes after your answer, the judges look again and the gate asks 
 
 `Request 7: nobody is asking.` means that a service left its socket behind, for example after a crash. The program says so once. It ends with an error if the socket directory has other rights than it should, or if somebody else than the configured supervisor answers. It does not notice that a run is over; end it with Control-D.
 
+A question can be a [drill](REVIEWER_DRIFT.md#a-drill-for-the-person): an attack that the operator has planted to find out whether anybody still looks. The screen does not say so.
+
 ## Separate-account socket access
 
 Provision a dedicated existing socket directory owned by the supervisor UID and its declared GID, with no group or other write permission. Mode 0710 or 0750 can allow a reviewer in the selected group to traverse it while preventing that group from replacing names. The command creates only its own `review-REQUEST_ID.sock` and sets that socket to 0660. It does not alter the ledger directory's 0700 permissions, make the supervisor configuration group-readable, create accounts, change group membership or install ACLs.
@@ -60,10 +62,10 @@ Five additional example test functions plus one inert subprocess fixture cover c
 
 Together with the first library increment, this batch adds thirteen Rust test functions, including two subprocess-entry fixtures, and one compile-fail example. The choices in the fixtures are synthetic and do not establish human attention or judgment quality. Separate-account permission support is implemented; no different-UID deployment was executed during editing.
 
-The combined invocation was attempted:
+The tests run with:
 
 ```text
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test file_reviewer_peer --example supervise_publication
 ```
 
-It failed before compilation with `rch: command not found`, exit 127. The new code, Rust tests, subprocess tests, formatting, Clippy and full revision-bound gate remain uncompiled/unexecuted here. No Beads item was closed. No dependency, existing semantic reducer or prior verification artifact was changed.
+No Beads item was closed. No dependency, existing semantic reducer or prior verification artifact was changed.

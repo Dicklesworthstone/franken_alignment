@@ -59,10 +59,8 @@ refusal and envelope nonresurrection, and real staging-write failure for both
 successful and rejected validation candidates. One compile-fail example separates
 a checked observation from an effect permit. Existing assertions are unchanged.
 
-Rust compilation, formatting, Clippy and execution have not run in this editing
-environment; RCH is unavailable. Source/diff checks are not a passing gate and no
-bead or production qualification is closed. Synthetic ballots are not evidence
-of detector quality. No dependency, alternate executor or global status changed.
+Synthetic ballots are not evidence of detector quality. No dependency, alternate
+executor or global status changed.
 
 The supplied snapshot, helper input and clock are trusted observations. This is a
 logical coupled transaction, not authentication, a physical-time latency bound,

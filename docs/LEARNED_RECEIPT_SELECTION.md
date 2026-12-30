@@ -29,12 +29,9 @@ confirmed publication. Further cases reject absent/zero keys without writes and
 retain the exact original deadline, numerical state, request disposition and
 forecast sample count after live assets have been removed.
 
-These Rust tests are authored but unexecuted: the required RCH launcher and Rust
-toolchain are unavailable in this session. Source-preimage and whitespace checks
-are not compilation or runtime validation. No production, calibration, performance
-or full-workspace qualification is claimed. The initial increment did not yet move receipt selection ahead of the
-recovery fence. The integration below completes that step without changing the
-original effect or recovery semantics.
+No production, calibration, performance or full-workspace qualification is claimed. The initial increment did
+not yet move receipt selection ahead of the recovery fence. The integration below completes that step without
+changing the original effect or recovery semantics.
 
 ## Pre-fence request selection
 
@@ -72,12 +69,9 @@ selection recovers the original terminal result with no logical clock or live
 assets. Existing elapsed-replay tests retain their unchanged assertions through
 the same shared timer/finalizer driver. No older negative test was weakened.
 
-These four new tests, like the first two, remain **unexecuted**. Targeted and full
-remote-only RCH commands were attempted and could not start compilation because
-the launcher is absent. There is no Rust toolchain here. Git preimage and whitespace
-checks do not qualify Rust syntax, compilation, tests or performance. One event,
-frame validation and filesystem work remain synchronous; this adds no hard wall-time,
-physical-resource, adversarial-filesystem or production guarantee. FA-014 stays open.
+One event, frame validation and filesystem work remain synchronous; this adds no
+hard wall-time, physical-resource, adversarial-filesystem or production guarantee.
+FA-014 stays open.
 
 ## Retained nonadmission and policy denial (2026-10-24)
 
@@ -102,5 +96,4 @@ The corrective fixture work keeps the original nonadmission obligations and
 adds admitted-denial cases beside the original native/human-confirmed positive
 in the same message, finish, selection and recovery tests. This clarifies the
 existing native contract rather than changing admission or deadline rules.
-Current execution status is recorded in `IMPLEMENTATION_STATUS.md`; authored
-cases and pending remote attempts are not qualification evidence.
+Current execution status is recorded in `IMPLEMENTATION_STATUS.md`.

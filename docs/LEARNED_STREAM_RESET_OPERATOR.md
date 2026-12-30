@@ -18,16 +18,14 @@ remain unavailable.
 
 ## Reset within the running service
 
-An explicitly selected ordinary nonpredictive learned service can now retain
-its original owner and execute [live Tower Next/Reset](LIVE_LEARNED_STREAM_RESET.md)
-at one configured quiet generation boundary. The independent operator grant
-queues immutable work; the host advances cooperative replay with Stop checks,
-then requires fresh source/helper/human approval before any later publication.
-Its `stream_reset` profile and live schemas are separate from the offline
-capture/initiation/recovery documents below. The existing guarded recovery
-path still owns any acknowledged intent left unresolved after interruption.
-Required remote compilation and execution of the new live regressions remain
-pending.
+An explicitly selected ordinary nonpredictive learned service can now retain its
+original owner and execute [live Tower Next/Reset](LIVE_LEARNED_STREAM_RESET.md) at
+one configured quiet generation boundary. The independent operator grant queues
+immutable work; the host advances cooperative replay with Stop checks, then requires
+fresh source/helper/human approval before any later publication. Its `stream_reset`
+profile and live schemas are separate from the offline capture/initiation/recovery
+documents below. The existing guarded recovery path still owns any acknowledged
+intent left unresolved after interruption.
 
 ## Capture and independent initiation
 
@@ -533,16 +531,13 @@ parsing. Topology cases cover absent live files, lost source export and exact
 retry without additional audit/incident/source work, acknowledged audit refusal,
 changed intent/frontier/budget, an incomplete retained prefix, unrelated successor
 work, paired-output admission, deadline cancellation through Ready, and an
-authenticated Stop arriving at Ready both before numerical completion and after
-an earlier completion whose exports were lost. These are
-authored source regressions. The terminal repair cases additionally cover
-missing or mismatched Stop refusal, original canonical-byte confirmation,
+authenticated Stop arriving at Ready both before numerical completion and after an
+earlier completion whose exports were lost. The terminal repair cases additionally
+cover missing or mismatched Stop refusal, original canonical-byte confirmation,
 incomplete and dropped replay, independent floors, zero-event retries from old,
 stopped and progressed custody pairs, actual native StopProgress event deltas,
 wrong Stop ordering and full-request binding, backward drain clocks rejected by
 original semantic replay, unrelated work after drainage, output races, deadlines,
 and the actual executable grammar. These empty-effect terminal fixtures do not
-establish settlement behavior for external unknown liabilities.
-Runtime execution and type checking remain pending
-under the required RCH runner.
-This increment does not close FA-108 or establish a production restart grade.
+establish settlement behavior for external unknown liabilities. This increment
+does not close FA-108 or establish a production restart grade.

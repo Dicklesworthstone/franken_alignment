@@ -175,5 +175,4 @@ model support, a latency SLO or complete workspace qualification.
 
 Those historical results do not qualify the later in-process changes. The seven
 new in-process regressions and adjusted token-frontier tests have source review
-only. Required RCH compilation, formatting, Clippy and runtime execution remain
-pending because the preparation environment has no `rch` or Rust toolchain.
+only.

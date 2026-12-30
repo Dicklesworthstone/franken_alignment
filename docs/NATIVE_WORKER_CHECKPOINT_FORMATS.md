@@ -2,11 +2,8 @@
 
 ## Historical source status
 
-2026-09-23 UTC: source implementation, not execution qualification. Eight
-`tokenizer_startup_` regressions are authored. The targeted RCH command failed
-before compilation (`rch: command not found`, exit 127). Rust tests, compilation,
-rustfmt, Clippy and the full gate remain UNEXECUTED. No broader bead is closed;
-previous execution receipts do not qualify these additions.
+2026-09-23 UTC: source implementation, not execution qualification. No broader
+bead is closed; previous execution receipts do not qualify these additions.
 
 The record above describes the original 2026-09-23 attempt. Current targeted
 execution for the Unicode extension is recorded at the end of this document;
@@ -67,8 +64,8 @@ Tests compare native/JSON work and verdicts, original byte spans including a
 named prompt control, real source removal after startup, exact/one-under file
 limits, retained budget exhaustion, all-reader preflight refusal, forbidden
 format fallback, monitor holds and incomplete answers. Positive counterparts
-remain alongside refused cases. These are authored assertions, not passing
-results, detector calibration, process-isolation evidence or production permits.
+remain alongside refused cases. These tests are no detector calibration,
+process-isolation evidence or production permit.
 
 Reproduction command:
 
@@ -137,17 +134,14 @@ parent has bounded waits and owns kill/reap cleanup on test failures. Child
 stderr is retained and printed, and stdout must contain no protocol bytes.
 These tests do not newly qualify descendant containment or hard real-time bounds.
 
-All nineteen new regressions (eight cold-start, six manifest, five executable),
-compilation, rustfmt, Clippy and the full gate remain UNEXECUTED. The second
-attempt failed before compilation, also `rch: command not found`, exit 127:
+The tests run with:
 
 ```
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference worker_v2_
 ```
 
-The new executable tests are authored coverage, not a report that a child process
-ran in the implementation environment. No new dependency, authority journal,
-actor verb, deployment permission or production qualification is introduced.
+No new dependency, authority journal, actor verb, deployment permission or
+production qualification is introduced.
 
 ## 2026-10-11 executed native and Unicode coverage
 

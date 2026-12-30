@@ -123,8 +123,4 @@ input-budget neighbors; offline domains versus unavailable or co-located custody
 and every elapsed checkpoint plus failed output after native settlement.
 Existing operator tests and assertions are unchanged.
 
-The new source is unqualified. RCH-only targeted example and full xtask commands
-were attempted but stopped before Cargo because `rch` is unavailable in the
-editing environment. Rust compilation, tests, formatting and Clippy have not
-executed. Selected-file source/hash/patch checks are not a full checkout or a
-passing build. FA-014 and its original prerequisites remain open.
+FA-014 and its original prerequisites remain open.

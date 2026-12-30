@@ -115,8 +115,4 @@ Tiny weights and reference ballots are synthetic test inputs, not detector or
 independent-human-quality evidence. Existing numerical, authority and journal
 test bodies are unchanged.
 
-All eleven tests are authored, not executed. Compilation, all Rust tests, rustfmt and Clippy remain UNEXECUTED here. The fresh
-targeted test and complete xtask commands were attempted through remote-only
-RCH; both stopped before compilation because `rch` is absent (exit 127). No local
-compilation fallback, gate relaxation, release qualification or Beads closure
-is claimed. Source/hash checks do not establish runtime correctness.
+It is not qualified for production.

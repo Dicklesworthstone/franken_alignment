@@ -63,6 +63,5 @@ intent; the creation profile does not itself approve any policy change.
 
 Five regression functions cover full command parsing and real native/human
 publication, guarded native policy refusal, plain/raw/owned first-image custody,
-exact anchored recovery, malformed profiles and incompatible modes. These are
-authored source with source/syntax review; RCH compilation and runtime execution
-remain pending. They provide no production calibration or packet closure.
+exact anchored recovery, malformed profiles and incompatible modes. They provide
+no production calibration or packet closure.

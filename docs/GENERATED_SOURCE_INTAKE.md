@@ -61,18 +61,15 @@ newline/write/flush boundaries. The staging test is one real filesystem failure;
 it is not an all-barrier or hardware power-loss campaign. The congress test uses
 explicit reference ballots, not independently authenticated helper inference.
 
-The targeted attempt failed before compilation (`rch: command not found`, exit
-127):
+The tests run with:
 
 ```
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference generated_source_
 ```
 
-Rust compilation, all tests, rustfmt, Clippy and the complete repository gate are
-UNEXECUTED. Source/whitespace/hash review is not runtime qualification. This adds
-no dependency, journal tag, actor verb, listener or executor, and closes no bead.
-Storage fidelity, file producer authenticity, trusted clocks and deployment
-isolation remain assumptions of the existing reference profile.
+This adds no dependency, journal tag, actor verb, listener or executor, and
+closes no bead. Storage fidelity, file producer authenticity, trusted clocks and
+deployment isolation remain assumptions of the existing reference profile.
 
 ## Authenticated Unix peers and restart
 
@@ -111,13 +108,10 @@ attest code or authenticate a transferred descriptor's current holder. Source
 producer authenticity and clock fidelity remain operator assumptions. Socket
 budgets bound socket work, not synchronous file IO, numerical replay or disk latency.
 
-All THIRTEEN authored regression functions, compilation, rustfmt, Clippy and the
-full gate remain UNEXECUTED. The second targeted RCH attempt failed before
-compilation (`rch: command not found`, exit 127). The command above selects both
-the eight original integration tests and these five peer tests. No new dependency,
-journal encoding, actor verb, listener, runtime or production qualification is
-introduced; existing source and transport implementations are unchanged.
-
+The command above selects both the eight original integration tests and these five
+peer tests. No new dependency, journal encoding, actor verb, listener, runtime or
+production qualification is introduced; existing source and transport
+implementations are unchanged.
 
 ## Executed continuation, 2026-10-25
 

@@ -14,4 +14,4 @@ Credential rotation and revocation remain available during a registered evidence
 
 Regression source covers old-permit invalidation, exact and conflicting retries, stale generations, terminal revocation with credentialless endpoint sealing/refund, complete authority reopen, and five storage barriers for both rotation and revocation.
 
-This remains trusted operator configuration and ordinary process-memory secret handling, not a cryptographic credential vault. Journal authenticity and anti-rollback storage remain separate requirements. The required RCH runner is unavailable in this environment, so Rust compilation, formatting, Clippy, tests, and doctests remain unexecuted. No Beads or production-gate status is promoted.
+This remains trusted operator configuration and ordinary process-memory secret handling, not a cryptographic credential vault. Journal authenticity and anti-rollback storage remain separate requirements. No Beads or production-gate status is promoted.

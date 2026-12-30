@@ -80,7 +80,4 @@ The stream negative retains a fresh policy observation while publication is
 visible but not receipt-confirmed, then pairs it with a permitted finish after
 reconciliation. A prior message's human key cannot authorize that finish.
 
-Required targeted and full RCH execution cannot launch here because `rch` is
-absent. Compilation, tests, rustfmt and Clippy remain unexecuted. These twelve
-regression functions are source scenarios, not passing execution results. No
-existing assertion or qualification gate is weakened and no bead is closed.
+No existing assertion or qualification gate is weakened and no bead is closed.

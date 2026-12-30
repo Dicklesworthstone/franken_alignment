@@ -3,11 +3,8 @@
 ## Capability and status
 
 2026-09-23: source implementation of `FileOversight::cancel_decoder_generation`.
-Eight `generation_cancel_` regression tests are authored, not executed. The RCH
-attempt failed before compilation (`rch: command not found`, exit 127). Rust
-compilation, tests, rustfmt, Clippy and the full repository gate remain unexecuted.
-Source hashes and whitespace checks are separate from execution qualification.
-No broader bead or production gate is closed.
+Source hashes and whitespace checks are separate from execution qualification. No
+broader bead or production gate is closed.
 
 The consumer is the existing supervisor of a durable monitored decoder. An
 unfinished generation previously blocked every new numerical request and reset
@@ -114,9 +111,7 @@ Time make three events, not four. The exact/one-under cancellation assertion is
 unchanged; the independently bounded profiles now reach the intended boundary.
 No production predicate or existing test outside this new feature was weakened.
 
-All SIXTEEN authored tests, Rust compilation, rustfmt, Clippy and the complete
-gate remain UNEXECUTED. The second targeted attempt also failed before
-compilation (`rch: command not found`, exit 127):
+The tests run with:
 
 ```
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference generation_cancel_

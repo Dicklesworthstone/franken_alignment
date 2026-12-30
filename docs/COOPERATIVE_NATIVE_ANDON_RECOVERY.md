@@ -60,12 +60,11 @@ history. Ready already binds the complete accounting and guard requirements;
 `finish` independently rechecks them and the canonical bytes before its one Fence.
 Dropping or cancelling after selection leaves the original history unchanged.
 
-Three public regression tests cover every incomplete event cut, exact held,
-allowed and refused requests, missing IDs, staging preservation, failed independent
+Three public regression tests cover every incomplete event cut, exact held, allowed
+and refused requests, missing IDs, staging preservation, failed independent
 evaluation floors, and delayed labels while an original Unknown remains charged.
-The added core and test sources passed scoped Rust 2024 parsing and formatting
-with the available November 24 nightly formatter and Git whitespace checks.
-Required RCH compilation and runtime qualification remain pending.
+The added core and test sources passed scoped Rust 2024 parsing and formatting with
+the available November 24 nightly formatter and Git whitespace checks.
 
 ## Limits and verification
 
@@ -88,6 +87,4 @@ and their existing assertions remain unchanged.
 All source preimages were compared by Git blob identity; independent patch
 reconstruction, postimage comparisons and Git whitespace checks passed. Targeted
 native-cursor tests, crate doctests and unchanged xtask were attempted through
-`RCH_REQUIRE_REMOTE=1 rch exec`. The launcher is absent (exit 127 before Cargo).
-Compilation, Rust test execution, rustfmt and Clippy remain unexecuted. Source
-inspection and patch checks are not execution evidence.
+`RCH_REQUIRE_REMOTE=1 rch exec`.

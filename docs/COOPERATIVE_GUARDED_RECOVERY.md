@@ -78,11 +78,8 @@ replacement barriers, post-application unwinds, reserve preservation and full
 unreserved journals. Three compile-fail examples protect owner/role withholding
 and one-use finalization. Existing test bodies and assertion semantics are intact.
 
-These Rust tests and examples are authored but UNEXECUTED. The preparation
-runtime has no `rch`, `cargo`, `rustc` or `rustfmt`. Required RCH launches stop
-before compilation. Hash/whitespace checks do not qualify Rust behavior, crash
-resilience or production readiness. No bead is closed and no prior receipt is
-used to qualify this source. Run the original integrated gate:
+Hash/whitespace checks do not qualify Rust behavior, crash resilience or
+production readiness. The tests run with:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference guarded
@@ -111,6 +108,5 @@ acknowledged cut after each completed scenario.
 
 The manual congress ballots are explicit synthetic controls, not native helper
 inference or evidence of detection quality. File I/O uses the existing original
-Store; injected errors are not power-cut experiments. These tests are authored
-but unexecuted under the same RCH limitation above. No production qualification
-or new authority semantics follows from their existence.
+Store; injected errors are not power-cut experiments. No production
+qualification or new authority semantics follows from their existence.

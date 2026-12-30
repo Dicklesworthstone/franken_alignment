@@ -42,8 +42,6 @@ storage, all five original I/O barriers for creation and recovery, and paired
 original two-key publication versus post-dispatch whole-input loss. The latter
 keeps the charge until actual endpoint sealing and receipt reconciliation.
 
-The required RCH xtask command was attempted and could not start (exit 127: rch
-unavailable). Rust compilation, formatting, Clippy and tests are UNEXECUTED. Source
-hash and lexical/whitespace checks do not substitute for the required verifier.
-No bead, production activation, statistical bound or authenticated evaluator claim
-is made. Supervisor command integration follows in the next implementation step.
+No bead, production activation, statistical bound or authenticated evaluator
+claim is made. Supervisor command integration follows in the next
+implementation step.

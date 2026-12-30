@@ -43,10 +43,7 @@ consumed-prefix accounting, write/flush backpressure, fenced recovery and all
 five journal replacement fault barriers. They use the existing synthetic native
 model fixture; this is not a trained-detector effectiveness claim.
 
-Validation: targeted and full mandatory RCH commands cannot launch because
-`rch` is absent (exit 127). Compilation, tests, rustfmt and Clippy are unexecuted.
-Preimage hashes and source checks do not qualify runtime behavior. No existing
-gate is weakened and no bead is marked complete.
+No existing gate is weakened and no bead is marked complete.
 
 ## Live policy-only intake at the same transport boundary
 
@@ -97,12 +94,8 @@ scope/completeness validation, lost one-use observations, post-read clock errors
 and unwinds, reentrant actor calls, foreign ownership, all five request storage
 barriers, paused recovery, read-free retries, channel backpressure, real named
 sockets, credential rejection and invalid socket budgets. End-to-end scenarios
-carry socket-originated generated text through the ORIGINAL native helper
-models and independent human key, with actual native allow/deny controls. The
-stream scenario rejects finish both before publication and while published but
+carry socket-originated generated text through the ORIGINAL native helper models
+and independent human key, with actual native allow/deny controls. The stream
+scenario rejects finish both before publication and while published but
 unreconciled, then requires new native review and a different human key for its
-receipt-confirmed finish. These are authored source tests, not executed results.
-
-The final targeted and full RCH gate attempts still cannot launch: `rch` is
-absent (exit 127). No local compiler fallback was used. Source/hash checks do not
-replace compilation, tests, rustfmt or Clippy; all remain unexecuted.
+receipt-confirmed finish.

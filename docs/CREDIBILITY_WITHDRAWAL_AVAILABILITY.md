@@ -22,9 +22,8 @@ reactivation and publication, historical retries, and receipt-only reconciliatio
 of unknown charges. They use the existing private interruption latch and original
 broker/publication fixtures, not a replacement reducer or endpoint.
 
-Validation status: the required RCH invocation exited 127 because rch is absent.
-Rust tests, compilation, Clippy and rustfmt are UNEXECUTED. This is a source
-implementation and regression corpus, not FA-105 closure or a production claim.
+This is a source implementation and regression corpus, not FA-105 closure or a
+production claim.
 
 ## Interrupted withdrawal recording
 
@@ -46,5 +45,3 @@ injected storage barriers. They check both possible disk histories, original
 unknown charges and settlement, exact historical retries, old-key rejection and
 successful two-key publication after explicit reactivation. The private seam
 changes the interruption point, not the broker, storage or authority rules.
-These additional Rust tests are authored but UNEXECUTED under the same missing
-RCH limitation above.

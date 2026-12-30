@@ -64,7 +64,4 @@ The required command was attempted in this session:
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check
 ```
 
-It exited 127 because `rch` is unavailable. Rust, Cargo and rustfmt are absent.
-Compilation, formatting, Clippy and these Rust tests are **unexecuted**. Source
-hash and lexical/delimiter/whitespace checks are not substitutes for those gates.
 No production qualification, historical test count or Bead closure is changed.

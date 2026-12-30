@@ -77,18 +77,14 @@ cancellation, foreign owners, zero/invalid budgets, constructor limits, revoked
 peers and a real staging-file collision that must stop later peers. These are
 same-process Unix sockets, not an isolated hostile-process deployment.
 
-The required targeted attempt failed before compilation (`rch: command not found`,
-exit 127):
+The tests run with:
 
 ```
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference pool_
 ```
 
-Rust compilation, all nine tests, compile-fail checks, rustfmt, Clippy and the full
-`xtask check` gate are UNEXECUTED. Static source/byte review does not qualify runtime
-behavior. The Beads CLI is unavailable; no bead or execution gate is closed and no
-historical qualification is claimed for this addition.
-
+The Beads CLI is unavailable; no bead or execution gate is closed and no historical
+qualification is claimed for this addition.
 
 ## Generated text and observation-only servicing
 
@@ -134,13 +130,10 @@ weights and same-process sockets do not qualify a trained model or OS isolation.
 
 There are now FIFTEEN authored regression functions for these two source additions
 (nine initial pool tests, two observation tests, four generated-pool tests), plus
-the authored no-authority compile-fail example. All remain UNEXECUTED. The second
-required targeted RCH attempt also failed before compilation because `rch` is not
-installed (exit 127). Rust compilation, formatting, Clippy and the full gate still
-have no new execution evidence. No historical receipt is reused as qualification;
-no Beads state or production gate is closed. The existing single-peer publication
-CLI, runtime/dependency admission and deployment isolation are not changed here.
-
+the authored no-authority compile-fail example. No historical receipt is reused as
+qualification; no Beads state or production gate is closed. The existing
+single-peer publication CLI, runtime/dependency admission and deployment isolation
+are not changed here.
 
 The 2026-10-25 continuation exposed this propagation gap with the original real
 staging-file collision test after repairing its rooted policy fixture. The

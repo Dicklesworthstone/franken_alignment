@@ -2,7 +2,7 @@
 
 ## Implementation status
 
-This extends the original `FileOversight`, hosted residual-monitor owner, stochastic sampler and bounded generation driver. It adds no alternative decoder, authority ledger, tokenizer, provider adapter or external publication path. The separate learned-KV generator is unchanged. This is development source: the new Rust, tests, doctests, formatting and Clippy have not been compiled or executed in this implementation environment, where RCH is unavailable. No Beads acceptance item or deployment gate is closed.
+This extends the original `FileOversight`, hosted residual-monitor owner, stochastic sampler and bounded generation driver. It adds no alternative decoder, authority ledger, tokenizer, provider adapter or external publication path. The separate learned-KV generator is unchanged. No Beads acceptance item or deployment gate is closed.
 
 ## Entry points
 

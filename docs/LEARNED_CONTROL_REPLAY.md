@@ -59,11 +59,8 @@ detector effectiveness. Two existing private cache-position assertions now
 require advancement by the exact two committed control records, with additional
 one-event-tail assertions; their numerical, policy and liability checks remain.
 
-Targeted RCH tests and the full mandatory gate were attempted but could not
-launch because rch is absent (exit 127). The full workspace is not available in
-this environment. Compilation, tests, rustfmt and Clippy are unexecuted; no local
-compiler fallback or qualification is claimed. This is a structural reduction
-in historical reconstruction, not an executed latency/throughput benchmark.
+This is a structural reduction in historical reconstruction, not an executed
+latency/throughput benchmark.
 
 Individual events, full-journal encoding and storage replacement remain
 synchronous. Specialized transaction paths not explicitly using this helper can

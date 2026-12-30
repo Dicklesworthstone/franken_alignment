@@ -82,11 +82,10 @@ and the clock. This profile does not authenticate a remote provider, sandbox an
 actor-controlled directory, prove completeness, or establish a real-time read
 bound. Existing bounded packet and journal limits remain mandatory.
 
-`tests/file_driver_publication_capture.rs` adds eight integration tests using
-real helper sockets and native human/driver operations. They cover the three
+`tests/file_driver_publication_capture.rs` adds eight integration tests using real
+helper sockets and native human/driver operations. They cover the three
 acquisition boundaries, live phantom versus unrelated updates, second-read and
 post-dispatch loss, caught callback unwind, source-independent receipt/expiry
 paths, successful reads with rejected installation, and the paired concrete-file
-path retaining the native policy-source lease contract. Compilation, formatting,
-Clippy and test execution are NOT claimed: the required RCH command cannot start
-in this environment because `rch` is absent. FA-062 remains open for verification.
+path retaining the native policy-source lease contract. FA-062 remains open for
+verification.

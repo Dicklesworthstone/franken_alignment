@@ -31,10 +31,7 @@ required minimum, corrupt tails, explicit selection, zero work, cancellation,
 lifetime limits, wrong profiles, interrupted reads and unwinding.
 
 This advances the recovery/evidence path of FA-014 and plan sections 8, 16 and 18;
-it does not change their semantics or close that packet. The targeted remote-only
-RCH test command was attempted and exited 127 before compilation because `rch`
-is unavailable in the editing environment. Tests are authored, not executed;
-Rust compilation, formatting, Clippy and complete qualification remain pending.
+it does not change their semantics or close that packet.
 
 ## Locked file integration (2026-10-15)
 
@@ -69,6 +66,4 @@ and poisoned capture. Four private regressions exercise the original persistence
 hooks: errors/unwinds before and after both recovery barriers, healthy-owner
 no-extra-sync behavior, extent changes during sync, and an actual complete record
 whose original commit failed before acknowledgment. Together with the replay
-increment there are 17 authored regression functions. Required targeted and full
-RCH launches remain blocked before compilation by the missing launcher; no
-executed Rust result, packet closure or runtime qualification is claimed.
+increment there are 17 authored regression functions.

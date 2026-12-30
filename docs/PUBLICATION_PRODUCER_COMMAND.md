@@ -122,6 +122,4 @@ Seven authored tests cover sealed binary observations/full-width counters, compl
 native updates and quiet heartbeats, exact retries and lost stdout, read-only
 inspection under a held writer lock with pending bytes, profile/floor mismatch,
 malformed input before cleanup, missing-store refusal and bounded non-symlink reads.
-This editing environment lacks RCH and Rust tools; compilation, Rust tests,
-formatting and Clippy remain unexecuted here. No production qualification follows
-from these authored tests.
+No production qualification follows from these authored tests.

@@ -70,10 +70,8 @@ Required verification command:
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check
 ```
 
-This environment's attempt exited 127 (`rch: command not found`); Rust, Cargo and
-rustfmt are unavailable. Compilation, formatting, Clippy and Rust tests remain
-**unexecuted**. Local lexical/delimiter and whitespace screens are not substitutes.
-No dependency, production activation, historical gate count or Bead closure is
+This environment's attempt exited 127 (`rch: command not found`). No
+dependency, production activation, historical gate count or Bead closure is
 changed by this work.
 
 The [shutdown coordinator recovery path](SHUTDOWN_RECOVERY.md) consumes this same

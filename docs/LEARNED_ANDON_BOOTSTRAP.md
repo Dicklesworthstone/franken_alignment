@@ -73,10 +73,9 @@ Six regression definitions in
 `tests/learned_text_stream_durable/continuation/forecast_reserve/predictive_andon.rs`
 cover raw and owned predictors, marginal and joint evaluation, actual numerical
 output, independent censored/benign labels and original false-stop costs, exact
-anchored recovery, stale roles and tickets, contract/floor refusals, preserved
-work and exhausted-capacity terminal Stop. The source was reviewed; compilation
-and execution remain pending because the required RCH runner is unavailable.
-These synthetic forecast and review fixtures do not establish detector quality.
+anchored recovery, stale roles and tickets, contract/floor refusals, preserved work
+and exhausted-capacity terminal Stop. These synthetic forecast and review fixtures do
+not establish detector quality.
 
 Required forecasts can also retain topology enforcement through the
 [complete predictive mediated constructor](MEDIATED_LEARNED_ANDON.md#retain-required-prediction-with-topology-and-accounting).
@@ -140,10 +139,7 @@ Two further regressions in `andon/recovery_profile.rs` exercise that fail-closed
 recovery boundary and paired ordinary evaluated-only recovery. After the
 workspace connection recovered, qualified `nightly-2026-09-08` parsing and
 formatting checks passed for the scoped sources, as did whitespace checks and
-independent source review. The required RCH command could not start because the
-runner was unavailable (exit 127); compilation, Clippy and runtime execution
-remain unexecuted. Roadmap FA-105 remains in progress.
-
+independent source review. Roadmap FA-105 remains in progress.
 
 ## Joint bootstrap verification boundary
 
@@ -158,7 +154,5 @@ original joint reducer instead of stopping at an unchanged-weight refusal.
 Independent source review checked those native contracts and test API bindings.
 The execution workspace disconnected, then recovered long enough for the final
 sources to pass Rust parsing and scoped formatting checks. The joint test module
-passed complete formatting with rustfmt 1.10.0-nightly (2026-08-30). The required
-RCH gate still exits before Cargo because its runner is absent. Compilation,
-runtime tests and Clippy remain pending. These source cases neither establish
-detector quality nor close the FA-105 execution gate.
+passed complete formatting with rustfmt 1.10.0-nightly (2026-08-30). These source
+cases neither establish detector quality nor close the FA-105 execution gate.

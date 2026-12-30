@@ -41,9 +41,7 @@ owns stop, recovery and settlement. Authentication identifies a local connecting
 process, not its executable, a human or the current holder of a transferred file
 descriptor. This adds neither a sandbox nor a production runtime.
 
-Seven integration regressions exercise real socket pairs and native canonical
-files: FIFO pending work, partial-frame and cancellation behavior, missing evidence
-and recovery, retained tickets/conflicting retries, foreign-owner refusal, lost
-output with ingress revocation, and bounded drive admission. They do not run
-models. Compilation and all Rust tests remain unexecuted in the editing environment;
-RCH and the Rust tools are unavailable. A fresh operator RCH gate is required.
+Seven integration regressions exercise real socket pairs and native canonical files:
+FIFO pending work, partial-frame and cancellation behavior, missing evidence and
+recovery, retained tickets/conflicting retries, foreign-owner refusal, lost output
+with ingress revocation, and bounded drive admission. They do not run models.

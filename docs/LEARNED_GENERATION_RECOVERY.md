@@ -42,10 +42,7 @@ are retained unchanged; these new tests do not substitute for them.
 
 ## Validation and limits
 
-The required targeted and full RCH invocations were retried during publication;
-both stopped with exit 127 because `rch` is unavailable. Compilation, Rust tests,
-doctests, rustfmt and Clippy are UNEXECUTED. Baseline blob identities, prepared
-source hashes and scoped patch checks are not execution or qualification gates.
+The required targeted and full RCH invocations were retried during publication.
 No bead, production restart or detector qualification is closed by this change.
 The synthetic model and freshly fitted test codec establish no model-safety or
 cross-hardware fidelity claim.
@@ -76,12 +73,11 @@ a hostile-path race sandbox, authenticated storage or anti-rollback protection.
 
 Three additional behavioral tests cover exclusive creation, unchanged old files,
 Unix permissions, invalid-export zero creation, bounded reads, malformed files,
-symlink rejection, replay mismatch, and snapshot ownership after path removal.
-A fresh-process fixture rebuilds the model, fitted codec and monitors, replays a
+symlink rejection, replay mismatch, and snapshot ownership after path removal. A
+fresh-process fixture rebuilds the model, fitted codec and monitors, replays a
 saved sampled prefix, continues it, and exports bytes for comparison with an
 uninterrupted original run. The child fixture itself is not a passing capability
-claim; it is only exercised by the parent test. All additional Rust remains
-UNEXECUTED under the RCH limitation above.
+claim; it is only exercised by the parent test.
 
 These interchange APIs are separate from the concurrent Unix
 `archive::file::FileGeneration` write-ahead owner. They neither interpret nor

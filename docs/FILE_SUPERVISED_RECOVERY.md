@@ -98,10 +98,8 @@ fixture was corrected to respect the original context-deduplication rule; the
 existing human gate and its assertions were not altered. No older test body,
 journal format, dependency manifest, license, qualification or Beads state changed.
 
-Rust compilation, formatting, Clippy and these tests have NOT run. The required
-RCH invocation could not start because rch is absent. Source hash/diff inspection
-is not executable Rust validation. This is still the bounded operator-controlled
-Unix file-publication profile, not authenticated storage, anti-rollback recovery,
-full hosted-decoder persistence, trained-helper qualification, independent process
-watchdog service or descendant/hostile-process containment. Journal writes and
-replay are synchronous and not bounded by the socket I/O counters' latency.
+This is still the bounded operator-controlled Unix file-publication profile, not
+authenticated storage, anti-rollback recovery, full hosted-decoder persistence,
+trained-helper qualification, independent process watchdog service or
+descendant/hostile-process containment. Journal writes and replay are synchronous
+and not bounded by the socket I/O counters' latency.

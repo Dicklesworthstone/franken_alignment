@@ -2,7 +2,7 @@
 
 FA-111 / plan 10.15, 12.7 and 13.2. This integrates the existing numerical
 forecaster into `OversightBroker`; it does not replace the effect path or create
-another likelihood process. Source and tests are authored, not execution-qualified.
+another likelihood process.
 
 ## One owner and one lifetime
 
@@ -81,7 +81,3 @@ Required commands:
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference oversight::broker::consistency
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check
 ```
-
-Both attempts stop before compilation because `rch` is absent (exit 127).
-Compilation, tests, rustfmt and Clippy are unexecuted. Source/hash/patch checks
-are not substitutes for that gate. No bead is closed or runtime claim qualified.

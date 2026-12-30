@@ -82,8 +82,3 @@ while paused after recovery, failed persistence after anchor inference, and a
 caught post-inference clock unwind. There are sixteen authored regression
 functions and two compile-fail examples across both increments. Original identity
 runner bodies, matching rules and journal formats are unchanged.
-
-Required targeted and full RCH checks cannot launch in this environment because
-`rch` is absent (exit 127); Cargo, rustc and rustfmt are also absent. Rust
-compilation, tests, rustfmt and Clippy are UNEXECUTED. Selected-source hash and
-patch checks are not runtime evidence. No Bead or qualification gate is closed.

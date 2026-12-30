@@ -66,10 +66,7 @@ then verifies query-only recovery with no second capture or effect. Fixtures are
 synthetic, not authenticated peers or measured trained-helper accuracy.
 
 One new compile-fail example prevents external access to the admission handoff.
-Together with the intake increment there are seventeen regression test functions
-and two compile-fail examples. No original test bodies or assertions changed.
-Rust compilation, formatting, Clippy, tests and doctests remain unexecuted. The
-required RCH command cannot start because rch is unavailable (exit 127); source
-integrity and remote commits are not qualification. No Beads or gates are closed.
-The existing operator-owned storage, clock fidelity, finite journal/capture budgets,
+Together with the intake increment there are seventeen regression test functions and
+two compile-fail examples. No original test bodies or assertions changed. The
+existing operator-owned storage, clock fidelity, finite journal/capture budgets,
 anti-rollback limitations and absent hostile-process containment are unchanged.

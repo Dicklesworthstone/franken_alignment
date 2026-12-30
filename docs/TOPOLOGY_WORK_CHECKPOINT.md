@@ -237,9 +237,6 @@ Five related internal tests remain authored; building the complete library test
 harness was killed by SIGKILL on the shared host. Current execution evidence and
 qualification limits are recorded in IMPLEMENTATION_STATUS.md.
 
-The original tests were authored, not executed results. Fresh targeted and full-gate remote-only
-RCH commands stopped before compilation with exit 127 because the launcher is
-absent. Rust compilation, tests, rustfmt, Clippy and qualification remain pending.
 The editing checkout is partial. No Beads, roadmap or production gate is closed.
 
 ```sh

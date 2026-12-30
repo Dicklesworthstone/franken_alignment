@@ -137,12 +137,9 @@ handle the ability to issue a grant.
 Eight additional live-profile/service functions cover explicit limits and closed
 schemas, default/cached response parity, cumulative work across reconnects,
 fresh-source Submit after a warm cache, lease/clock/wall/stop retirement, invalid
-programmatic settings, kernel-peer refusal and retention-too-small fallback.
-The 26 functions are authored, not executed. Targeted native and operator tests
-and the canonical check could not start because `rch` is absent (exit 127); formatting
-could not start because `cargo` is absent (exit 127). Git whitespace checks and
-original-blob preservation checks passed. A separately constructed maximum-width
-cached-discovery JSON fixture is 714 bytes under the 1,024-byte ceiling; that is
-not execution of the Rust codec. No performance, compilation, runtime pass,
-production qualification, signed E27 profile or complete FA-142 acceptance is
-claimed. Beads remain unchanged because `br` is unavailable.
+programmatic settings, kernel-peer refusal and retention-too-small fallback. Git
+whitespace checks and original-blob preservation checks passed. A separately
+constructed maximum-width cached-discovery JSON fixture is 714 bytes under the
+1,024-byte ceiling; that is not execution of the Rust codec. No performance,
+compilation, runtime pass, production qualification, signed E27 profile or complete
+FA-142 acceptance is claimed.

@@ -114,7 +114,5 @@ unit test corrupts four expected-state fields after a valid control and requires
 the original verifier to reject each without releasing a pair. Four compile-fail
 examples prohibit executable/mutable arm access and incomplete-preparation escape.
 
-Compilation, rustfmt, Clippy, all new Rust tests and the required RCH gate are
-UNEXECUTED in this preparation environment. `rch`, `cargo` and `rustc` are
-unavailable. Static review is not a substitute for the required gate, and
-historical execution receipts do not qualify this source.
+Static review is not a substitute for the required gate, and historical
+execution receipts do not qualify this source.

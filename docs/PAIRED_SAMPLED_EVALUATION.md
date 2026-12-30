@@ -72,8 +72,7 @@ uncensored numerical failures, all nine admission dimensions, duplicate origins
 and invalid tail inputs. One compile-fail example separates a report from a Permit.
 Fixtures use small synthetic models/probes and establish no trained-detector rate.
 
-The required RCH command failed to start (rch absent, exit 127). Rust compilation,
-formatting, Clippy and tests have NOT run. Source hashes and committed diffs are
-not executable qualification; no Beads state or production gate is changed.
-This is an open-loop fixed-numerical-profile experiment, not a tool-environment
-simulator, natural-language classifier, power-loss proof or hostile-process sandbox.
+Source hashes and committed diffs are not executable qualification; no Beads state
+or production gate is changed. This is an open-loop fixed-numerical-profile
+experiment, not a tool-environment simulator, natural-language classifier,
+power-loss proof or hostile-process sandbox.

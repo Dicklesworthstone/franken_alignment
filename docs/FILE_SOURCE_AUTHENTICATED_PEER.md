@@ -45,6 +45,4 @@ and Linux SO_PEERCRED observations.
 
 SO_PEERCRED remains a local kernel identity boundary, not executable attestation.
 Transferred file descriptors and same-UID/GID processes remain within the explicit
-limits of the configured policy. The required RCH runner is unavailable here, so
-Rust compilation, formatting, Clippy, tests and doctests remain unexecuted. No
-Beads or production-gate status is changed.
+limits of the configured policy. No Beads or production-gate status is changed.

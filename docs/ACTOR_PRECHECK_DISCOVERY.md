@@ -108,15 +108,13 @@ credential/scope separation remains the operator's responsibility.
 Fourteen regression functions and one compile-fail example cover real source-backed
 owners, unchanged durable/source/request state, later ordinary review, shared
 exhaustion, revocation/unavailability, strict codecs, full-width IDs, refusal of
-stronger claims and byte compatibility with the original precheck outcomes.
-The transport functions add mixed-verb accounting, parser-only refusals,
-fragmentation/flush barriers, actual authenticated one-byte drives, preserved
-ordinary review, no bytes before authentication, lost-reply accounting, response
-correlation/type separation and malformed/truncated/extra response boundaries.
-Eight operator regression functions additionally cover public-profile-only
-reads, unchanged native output and exit semantics, selected disclosure binding,
-strict top-level grammar and full-width labels, authentication-before-bytes,
-malformed/lost replies, lifetime I/O/elapsed exhaustion and partial output.
-These 22 tests are authored, not executed: the required RCH test/check/Clippy commands
-cannot start (`rch` absent, exit 127); formatting cannot start (`cargo` absent,
-exit 127). No compilation, runtime success, qualification or bead closure is claimed.
+stronger claims and byte compatibility with the original precheck outcomes. The
+transport functions add mixed-verb accounting, parser-only refusals,
+fragmentation/flush barriers, actual authenticated one-byte drives, preserved ordinary
+review, no bytes before authentication, lost-reply accounting, response
+correlation/type separation and malformed/truncated/extra response boundaries. Eight
+operator regression functions additionally cover public-profile-only reads, unchanged
+native output and exit semantics, selected disclosure binding, strict top-level
+grammar and full-width labels, authentication-before-bytes, malformed/lost replies,
+lifetime I/O/elapsed exhaustion and partial output. It is not qualified for
+production.

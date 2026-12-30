@@ -114,7 +114,3 @@ quiet controls, acknowledged telemetry-budget failure across recovery, and
 refusal parity with original Begin under pending, paused and stale states. The
 existing tests and original numerical/witness/codec bodies are retained. A third
 compile-fail example rejects intent-to-completion conversion.
-
-Mandatory targeted RCH tests and the full xtask gate were attempted but did not
-launch: `rch` is absent (exit 127). Compilation, tests, rustfmt and Clippy are
-unexecuted; no local compiler fallback, qualification or bead closure is claimed.

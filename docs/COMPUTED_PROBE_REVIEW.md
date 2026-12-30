@@ -84,8 +84,6 @@ probes, and cancellation after judgment before commitment. Existing synchronous
 setups are adapted to multiple polls; the original refinement-to-publication
 control and numerical/authority algorithms are preserved.
 
-Targeted and full RCH commands stopped before compilation in this environment:
-`rch` is absent (exit 127), as are Cargo, rustc and rustfmt. All new Rust tests,
-compilation, rustfmt and Clippy are UNEXECUTED. Source checks and GitHub commits
-do not establish runtime correctness, detector quality or production readiness.
-No Bead, roadmap qualification or release gate is closed.
+Source checks and GitHub commits do not establish runtime correctness, detector
+quality or production readiness. No Bead, roadmap qualification or release gate
+is closed.

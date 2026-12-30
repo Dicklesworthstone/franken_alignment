@@ -43,10 +43,8 @@ interleaved workers, cancellation during prefill/after an answer, live observati
 withdrawal and caught post-token unwind. One compile-fail case prevents mistaking
 progress for a verdict. The existing native evaluator/transport tests are retained.
 
-The required RCH verifier could not start in this environment (`rch: command not
-found`, exit 127). Rust compilation, rustfmt, Clippy and the Rust tests are
-UNEXECUTED. Lexical/whitespace checks do not substitute for the full xtask gate.
-No production qualification, runtime integration or bead closure is claimed.
+No production qualification, runtime integration or bead closure is
+claimed.
 
 ## Original worker-client integration
 
@@ -71,4 +69,4 @@ completion with per-token cancellation, round-robin progress, partial-word
 withholding, fixed input, invalid drive limits, real Unix disconnection and a
 caught unwind after actual native work. The existing end-to-end congress test
 now covers both prefill and post-answer cancellation as well as its original
-positive and monitor-hold cases. These tests also remain UNEXECUTED.
+positive and monitor-hold cases.

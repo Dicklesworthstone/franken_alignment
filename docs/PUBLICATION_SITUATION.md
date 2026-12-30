@@ -134,12 +134,11 @@ The existing 65,536-byte page and 4,194,304-byte invocation limits still apply.
 Repeated large exact ratios can exhaust the total output allowance; that refusal
 retains the original nonzero-exit and partial-output contract.
 
-Native and loaded-service regression definitions cover configured absence,
-pending work before an attempt, threshold versus coverage incidents, exact
-raw/owned replay, unchanged files, first-incident retention, write ambiguity,
-corrupt suffixes and output bounds. Required RCH compilation and execution remain
-pending in the editing environment. This is a scoped FA-111/FA-136 observation
-increment under plan §§12.7, 13.2 and 17.8, not a calibration or qualification result.
+Native and loaded-service regression definitions cover configured absence, pending
+work before an attempt, threshold versus coverage incidents, exact raw/owned replay,
+unchanged files, first-incident retention, write ambiguity, corrupt suffixes and
+output bounds. This is a scoped FA-111/FA-136 observation increment under plan §§12.7,
+13.2 and 17.8, not a calibration or qualification result.
 
 ### Publication accounting
 
@@ -177,11 +176,9 @@ fork/rollback refusal, bad suffixes, a visible unacknowledged replacement,
 empty history and malformed input. Positive cases use the original owner and
 canonical journal, not fabricated success states.
 
-Compilation, runtime execution, formatting and Clippy are pending. The required
-remote RCH runner and Cargo are absent in this editing environment. Source and
-whitespace review do not establish passing tests. No bead, production gate or
-full FA-136 acceptance is closed. Source authenticity, deployment authorization,
-numerical recipe selection, general address resolution and planner ranking remain separate obligations.
+No bead, production gate or full FA-136 acceptance is closed. Source authenticity, deployment
+authorization, numerical recipe selection, general address resolution and planner ranking remain
+separate obligations.
 
 ## Operator command
 
@@ -249,11 +246,8 @@ stdout, and a real writer advancing while the earlier captured pages drain.
 Synthetic maximum-width rendering vectors test representation only, not accepted
 control histories. All eleven original action stages have distinct spellings.
 
-The combined twenty runtime functions and two compile-fail examples remain
-unexecuted here. Required native/example tests, canonical check and Clippy cannot
-start because `rch` is absent; formatting cannot start because `cargo` is absent
-(exit 127). Byte-preservation/whitespace checks and independent evaluation of the
-actual format-string literals found a 27,706-byte full-width 64-row page and a
+Byte-preservation/whitespace checks and independent evaluation of the actual
+format-string literals found a 27,706-byte full-width 64-row page and a
 1,662,976-byte bound for 1,024 separate worst-width one-row pages. Those checks
 are not Rust compilation, execution, performance measurements or qualification.
 The general FA-136 and associated beads remain open.

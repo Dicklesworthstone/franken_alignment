@@ -73,9 +73,8 @@ barriers and visible-cut retry; and stale intent/time plus canonical replacement
 before/inside the clock callback. Existing live recovery tests are unchanged.
 
 Required commands are the targeted guarded tests and the unchanged xtask gate,
-through `RCH_REQUIRE_REMOTE=1 rch exec`. This environment has no `rch` or Rust
-toolchain; compilation, Rust tests, formatting qualification and Clippy have not
-executed. No bead or full packet is closed. This implements a scoped capability
-under FA-014, plan 16.4/16.5/16.9/25.4 and FI-A02; the broader admission and
-production qualification requirements remain open. No dependency, runtime,
-journal format, agent verb or live policy has changed.
+through `RCH_REQUIRE_REMOTE=1 rch exec`. No bead or full packet is closed. This
+implements a scoped capability under FA-014, plan 16.4/16.5/16.9/25.4 and
+FI-A02; the broader admission and production qualification requirements remain
+open. No dependency, runtime, journal format, agent verb or live policy has
+changed.

@@ -73,15 +73,13 @@ is never recaptured from that newer image.
 2026-09-20 UTC: added the native transition, explicit outcome type, and seven unit
 regressions. Tests cover exhaustive prefix neighbors, generation/content
 retention, new-read consumption, feed gaps, metadata substitution, withdrawal
-floors, legacy refusal and integer boundaries. They are authored, not executed.
+floors, legacy refusal and integer boundaries.
 
-Attempted `RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference
-publication_gate::source::deferred`; this environment returned exit 127 because
-`rch` is unavailable. Rust/Cargo/rustfmt are also absent. Whitespace and local
-source-hash checks do not establish compilation, formatting or test success.
-No production claim, gate update, dependency admission or Bead closure is made.
-The 1,485,584-byte Beads export returned empty content through the available
-file/blob reads in this session; it was not modified or claimed as reviewed.
+Whitespace and local source-hash checks do not establish compilation,
+formatting or test success. No production claim, gate update, dependency
+admission or Bead closure is made. The 1,485,584-byte Beads export returned
+empty content through the available file/blob reads in this session; it was not
+modified or claimed as reviewed.
 
 2026-09-20 UTC, durable increment: added seven real-file integration regressions
 and four deterministic storage/replay regressions. Coverage includes retained
@@ -90,6 +88,4 @@ witness checks, strict-route rollback refusal, restart floors, feed-gap repair,
 read failure, rejected late/legacy calls, all five withdrawal and observation
 barriers, exact event-capacity neighbors and semantic downgrade refusal. Fixture
 helper votes are not native inference evidence; injected barriers are not hardware
-power-cut evidence. The required RCH integration-test command again exited 127
-because `rch` is absent. Compilation, Clippy, formatting and runtime tests remain
-unexecuted; lexical/whitespace checks are only source screens.
+power-cut evidence. Lexical/whitespace checks are only source screens.

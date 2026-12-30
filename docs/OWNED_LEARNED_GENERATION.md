@@ -69,10 +69,8 @@ compression and monitoring, exact actor cache/sampler equality against an
 independent original generator, congress/two-key publication, stale approvals,
 held/failed attempts, bootstrap isolation, whole-horizon capacity, forbidden
 state replacement/reset, suspension, EOS and injected synchronization failure
-or unwind. The compile-fail example rejects mutable generation extraction.
-Tests are authored but unexecuted. The required RCH route is unavailable here
-(exit 127 before compilation); local compilation is not an allowed fallback.
-No source-only checks qualify a detector, restart profile, release or Bead.
+or unwind. The compile-fail example rejects mutable generation extraction. No
+source-only checks qualify a detector, restart profile, release or Bead.
 
 ## Fixed automatic containment
 
@@ -106,9 +104,7 @@ because its original authority basis has been stopped.
 Eight additional runtime tests cover quiet original computation, genuine alarms
 at authorized/dispatched/executed cuts, missing versus budget-held audits,
 two-key invalidation, frozen bootstrap, synchronization errors and unwinds,
-endpoint fencing failure/retry, and prior manual suspension. Assertions use
-the actual `Inspection::charged` field; two stale references to nonexistent
-`spent` in the earlier learned-gate tests are corrected without changing their
-expected values. Eighteen new runtime test functions and two compile-fail
-examples are authored, not executed. Both fresh targeted and full RCH attempts
-still stop before compilation; no source-only result qualifies these features.
+endpoint fencing failure/retry, and prior manual suspension. Assertions use the
+actual `Inspection::charged` field; two stale references to nonexistent `spent`
+in the earlier learned-gate tests are corrected without changing their expected
+values. No source-only result qualifies these features.

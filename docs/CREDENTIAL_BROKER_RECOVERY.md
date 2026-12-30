@@ -33,6 +33,4 @@ the controller-side broker owner survives.
 Four regression scenarios cover executed lost-ack recovery, missing-effect sealing,
 exact post-reopen re-delivery, and mismatched endpoint/recovery-key refusal. They
 use the original congress, action authority, file endpoint, and receipt reconciler.
-These are source scenarios only: Rust compilation, tests, formatting, Clippy and
-doctests remain unexecuted because RCH is unavailable in this environment. No
-Beads status or production gate is changed.
+No Beads status or production gate is changed.

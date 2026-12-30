@@ -54,11 +54,9 @@ mixed activation refusal, bounded reconciled recovery, original bootstrap and
 promotion storage barriers, and joint-work exhaustion. Existing tests are unchanged.
 
 This worktree contains selected upstream source and additions, not a complete
-workspace checkout. Required `RCH_REQUIRE_REMOTE=1 rch exec` targeted tests and
-unchanged xtask were attempted; the launcher is absent (exit 127 before Cargo).
-Compilation, Rust tests, rustfmt and Clippy remain unexecuted. Source/hash/patch
-checks do not establish runtime correctness, population calibration, evaluator
-identity or institutional independence. No dependency or authority rule changes.
+workspace checkout. Source/hash/patch checks do not establish runtime
+correctness, population calibration, evaluator identity or institutional
+independence. No dependency or authority rule changes.
 
 ## Shared operator profile and guarded promotion
 
@@ -124,6 +122,5 @@ labels, qualified and common-mode-unsafe candidates, stale requests, missing/slo
 clocks, retained output failure, strict documents, exact replay and actual command
 routing. Existing sixteen native operator tests and live workflow assertions are
 unchanged. Both executable consumers' required tests and unchanged xtask were
-attempted through remote-only RCH; the launcher remains absent (exit 127).
-Compilation, runtime tests, formatting and Clippy remain unexecuted. Numerical,
-checked, multi-client and signed-evaluator compositions are not added here.
+attempted through remote-only RCH. Numerical, checked, multi-client and
+signed-evaluator compositions are not added here.

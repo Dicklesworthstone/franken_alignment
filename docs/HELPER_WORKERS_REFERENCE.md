@@ -18,4 +18,4 @@ The worker bridge imports a raw digest into the existing session/member brand, t
 
 The public tests pair successful two-helper congress-to-publication with phase violations, missing workers, invalid reveals, precise deadline receipt, disconnection, coordinator loss, scoped input visibility, capacity bounds, non-pristine session refusal, stale input revisions, and exact-disqualifier dominance. The effect still crosses the original one-shot permit and endpoint receipt path. Two compile-fail examples forbid cloning a worker port or converting it into a broker.
 
-September 11, 2026: Rust source and test source added. Cargo, rustc, rustfmt, RCH and br are unavailable in this editing environment; none of these tests has been compiled or run here. Historical execution receipts do not qualify this increment. The br-managed beads are not hand-edited or closed. No dependency, runtime, cryptographic or release admission is changed.
+September 11, 2026: The br-managed beads are not hand-edited or closed. No dependency, runtime, cryptographic or release admission is changed.

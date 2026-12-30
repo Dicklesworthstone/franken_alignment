@@ -50,9 +50,8 @@ failed clocks with positive retries, every replay cancellation cut, canonical
 changes before/during acquisition, legacy/v3 framing and anchor continuity, all
 five barriers in both stores, and caught clock unwinds. Original two-key effects
 are used for the charge tests. Fixtures are not authenticated time or hardware
-fault evidence. Rust compilation, tests, formatting and Clippy remain unexecuted
-in the editing environment; exact-revision RCH verification is required. FA-014
-and its prerequisites remain open. No dependency or runtime is introduced.
+fault evidence. FA-014 and its prerequisites remain open. No dependency or runtime
+is introduced.
 
 ## Full-roster clocked passes
 

@@ -12,7 +12,7 @@ Eight public integration tests cover review-to-two-key-publication linkage, unch
 
 Work is bounded by the existing journal, snapshot, transcript and whole-input caps. File inspection uses a full semantic replay and selected-prefix reconstruction, not a constant-time indexed query. No allocation or latency measurement is claimed. This serves plan §§7.3, 9.2, 11.1 and 16.4 / the G2 decision-replay path. Portable authenticated receipt interchange and production qualification remain separate obligations.
 
-Rust compilation, rustfmt, Clippy, unit/integration tests and doctests remain unexecuted because RCH is unavailable in the editing environment. No Beads, qualified test counts, shared integration-owned status documents or production gate states were promoted.
+No Beads, qualified test counts, shared integration-owned status documents or production gate states were promoted.
 
 ## Native learned-sidecar review records
 

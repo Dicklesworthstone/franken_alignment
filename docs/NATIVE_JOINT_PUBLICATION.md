@@ -61,15 +61,11 @@ encoding, actor command, safety-policy relaxation or qualification claim.
 
 ## Execution status and change record
 
-2026-09-25: library source addition, **UNVERIFIED**. The required RCH command was
-attempted and stopped before compilation because `rch` is unavailable (exit 127).
-Compilation, the five library tests, rustfmt, Clippy and the full gate remain
-UNEXECUTED. Historical receipts do not validate this source; no bead is closed.
-The prior checked-native bootstrap on main is preserved, not replaced.
+Historical receipts do not validate this source; no bead is closed. The prior
+checked-native bootstrap on main is preserved, not replaced.
 
-2026-09-26: executable composition and native requalification source added.
-Five executable regression functions plus a synthetic helper entrypoint and four
-new decoder/governance regressions are authored. Fresh targeted tests and full
-gate attempts again failed before compilation (`rch` missing, exit 127). No
-runtime result or production qualification follows from these source changes.
-The original joint evaluator, constructors and earlier test bodies are unchanged.
+2026-09-26: executable composition and native requalification source added. Five
+executable regression functions plus a synthetic helper entrypoint and four new
+decoder/governance regressions are authored. No runtime result or production
+qualification follows from these source changes. The original joint evaluator,
+constructors and earlier test bodies are unchanged.

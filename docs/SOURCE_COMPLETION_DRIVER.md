@@ -53,5 +53,4 @@ tests: normal three-acquisition completion, unrelated versus dependency changes,
 retained-permit retry after read loss, final read loss, caught callback unwind,
 foreign human keys and a changed final policy snapshot despite identical witness
 files. They check the canonical sink and the original actor request/rights state,
-not a separate wrapper ledger. These new tests remain UNEXECUTED pending the
-repository's required RCH verifier on the exact integrated revision.
+not a separate wrapper ledger.

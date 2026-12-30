@@ -131,8 +131,6 @@ reproduction; exact retries and unknown-effect accounting; no-write contract
 refusals; equal-counter forks and truncation; bypass rejection with a permitted
 control; unsupported prediction pins; and a real policy-file source refresh.
 Two compile-fail examples cover premature role access and recovery unwrapping.
-Execution results belong in `IMPLEMENTATION_STATUS.md`; authored tests alone
-are not execution evidence.
 
 This implements the composition in plan §§11.10, 15.2, 15.6 and 16.4. The graph
 remains an operator-declared model, not a claim of operating-system containment.

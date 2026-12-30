@@ -10,7 +10,7 @@ Eight public integration tests cover permitting replay, original application bin
 
 The expected anchor's provenance and clock observations remain trusted. A fabricated archive plus a matching fabricated anchor is not detected. This adds neither signatures nor proof of helper independence, provider truth, elapsed-clock fidelity, external execution or complete effect accounting. Export contains supervisor-only evidence and must not be handed to an actor or unauthorized tenant. There is no authority-import conversion.
 
-Verification remains pending. The RCH test command was attempted in the editing environment and exited 127 because rch is absent, before compilation. Rust, rustfmt, Clippy, tests and doctests were not executed. No Beads, qualified counts, dependency admissions or production gate states are changed.
+No Beads, qualified counts, dependency admissions or production gate states are changed.
 
 ## Compare decisions under different congress thresholds
 

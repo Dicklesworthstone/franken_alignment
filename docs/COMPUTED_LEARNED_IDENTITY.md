@@ -93,8 +93,4 @@ pre-entry expiry without token work. Read-only verification is exercised on both
 histories. One compile-fail example rejects conversion of observations to permits.
 Original test bodies and numerical/matching algorithms remain unchanged.
 
-These are authored test cases, not executed qualification. Required remote-only
-RCH targeted and full checks stop before compilation because `rch` is absent
-(exit 127); cargo, rustc and rustfmt are also absent. Selected-source integrity
-checks do not establish Rust compilation or runtime behavior. No Bead or gate is
-closed and no production qualification is claimed.
+No Bead or gate is closed and no production qualification is claimed.

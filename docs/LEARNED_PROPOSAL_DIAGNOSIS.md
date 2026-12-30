@@ -147,10 +147,10 @@ The initial metadata/link attempts failed on a formatter filename banner
 accidentally prepended to the new module. Restoring the saved source and using
 normal file formatting resolved that integration error. A subsequent full
 Cranelift library build was SIGKILLed by shared-host OOM pressure after 31.69
-seconds, before a usable linked library existed. The eight new functions remain
-unexecuted at this checkpoint. No original source body, assertion or libtest
-registration was removed; prior receipt passes are historical evidence for
-their earlier source. Canonical workspace/RCH qualification and Beads remain open.
+seconds, before a usable linked library existed. No original source body,
+assertion or libtest registration was removed; prior receipt passes are historical
+evidence for their earlier source. Canonical workspace/RCH qualification and Beads
+remain open.
 
 ## Learned operator command
 
@@ -230,19 +230,17 @@ all elapsed boundaries, real message/finish selection, output failures,
 malformed suffixes and exact v2 source/history custody. The existing fixture
 bodies, assertions and test registrations are retained.
 
-The final real-source metadata checks pass for the full native library
-(15.04 seconds), complete 26-function native integration target, production
-publication executable (2.21 seconds), and complete unchanged publication test
-target (10.22 seconds). Both forbidden owner/permit snippets produce their
-expected E0599/E0308. These results establish parsing, type and borrow checking;
-they do not execute tests. The operator target check also includes the earlier
-receipt-service tests whose preceding full-target checks were interrupted.
+The final real-source metadata checks pass for the full native library (15.04
+seconds), complete 26-function native integration target, production publication
+executable (2.21 seconds), and complete unchanged publication test target (10.22
+seconds). Both forbidden owner/permit snippets produce their expected
+E0599/E0308. The operator target check also includes the earlier receipt-service
+tests whose preceding full-target checks were interrupted.
 
-A single lower-peak alternative full library build with 256 code-generation
-units was stopped after 47.18 seconds by another shared-cgroup OOM event. Along
-with the earlier 16-unit attempt, it produced no usable linked library. All
-sixteen new native/operator test functions therefore remain unexecuted.
-The available compiler is nightly-2026-08-31 with its matching official Cranelift
-backend for attempted linking; this is not canonical workspace/RCH qualification.
-No failed attempt is reclassified, no original test is removed, and no roadmap
-packet or Bead is closed.
+A single lower-peak alternative full library build with 256 code-generation units
+was stopped after 47.18 seconds by another shared-cgroup OOM event. Along with
+the earlier 16-unit attempt, it produced no usable linked library. The available
+compiler is nightly-2026-08-31 with its matching official Cranelift backend for
+attempted linking; this is not canonical workspace/RCH qualification. No failed
+attempt is reclassified, no original test is removed, and no roadmap packet or
+Bead is closed.

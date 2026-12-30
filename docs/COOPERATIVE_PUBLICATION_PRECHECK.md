@@ -12,11 +12,6 @@ opaque helper's entire actual input across bounded polls. Its existing live
 validate method consumes the same opaque comparator. The independent eager
 OpaqueJudgment::valid_at remains a differential oracle, not a replacement input.
 
-Source and tests are authored, not qualified. The required remote RCH launcher
-and Rust toolchain are absent in this editing environment. Rust compilation,
-tests, rustfmt and Clippy remain UNEXECUTED. No Bead is closed and historical
-receipts do not qualify this change.
-
 ## Frozen evidence, not permission
 
 PublicationJudgment::begin_refinement borrows its own immutable reviewed action
@@ -112,6 +107,6 @@ preserves both unspent keys; a retained precheck cannot refresh an already-used
 source capture. A second compile-fail example prevents mutable owner updates
 while the precheck borrows its cut.
 
-These integration tests are authored but UNEXECUTED. This increment does not add
-a durable precheck command or journal a successful precheck as authorization.
-The original final gates still recompute; no cached permission is introduced.
+This increment does not add a durable precheck command or journal a successful
+precheck as authorization. The original final gates still recompute; no cached
+permission is introduced.

@@ -215,7 +215,5 @@ settlement without broadening live operator grants.
 Regression definitions cover plain and accounted native endpoint outcomes,
 atomic expiry seals, retention loss, retained charges and numerical work,
 full guard and current-policy selection, paired export and exact repair,
-canonical substitution, and uncertain replacement barriers. These
-are source definitions, not execution evidence. Required RCH formatting,
-compilation, runtime tests, Clippy and complete qualification remain pending
-because the required runner is unavailable. FA-014 and FA-073 remain open.
+canonical substitution, and uncertain replacement barriers. FA-014 and
+FA-073 remain open.

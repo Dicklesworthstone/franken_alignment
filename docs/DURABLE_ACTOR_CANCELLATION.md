@@ -77,7 +77,5 @@ covered by the original durable command tests. A previously added fixture used a
 20-byte payload with a 16-unit ingress ceiling; it now uses an 11-byte payload,
 retaining every expected charge and assertion instead of weakening the guard.
 
-These are authored tests, not passing results. Required remote-only RCH targeted
-and unchanged xtask commands are attempted; rch is unavailable, so Rust compilation,
-tests, rustfmt and Clippy remain unexecuted. No native library rule, dependency,
-wire command, journal encoding, Beads status or qualification gate changes.
+No native library rule, dependency, wire command, journal encoding, Beads status or
+qualification gate changes.

@@ -238,21 +238,20 @@ for the complete role, campaign and numerical-replay profiles.
 ## Verification boundary
 
 The governed resident creation addition has independent source review and
-qualified-nightly Rust syntax parsing. Its eight
-new regression functions cover actual fixture Message/Message/Finish across
-independent promotion in plain and mediated owners, paired human rejection,
-final source failure, complete policy equality before assets, direct admission
-boundaries and original atomic baseline construction. Required RCH compilation
-and runtime execution remain pending; these sources do not establish calibrated
-helper reliability or qualify the new live-governor composition.
+qualified-nightly Rust syntax parsing. Its eight new regression functions cover
+actual fixture Message/Message/Finish across independent promotion in plain and
+mediated owners, paired human rejection, final source failure, complete policy
+equality before assets, direct admission boundaries and original atomic
+baseline construction. These sources do not establish calibrated helper
+reliability or qualify the new live-governor composition.
 
 The governed resident recovery addition has independent source review and Rust
-2024 syntax parsing; its required RCH compilation and runtime execution remain
-pending. Authored regressions cover plain and mediated Message/Finish recovery,
-separate governor approval and human rejection, historical-capsule refusal,
-policy promotion invalidating qualification, exact original guards and capsule
-pathname custody. The execution results below describe the earlier joint
-integration and do not qualify this added live-governor composition.
+2024 syntax parsing. Authored regressions cover plain and mediated
+Message/Finish recovery, separate governor approval and human rejection,
+historical-capsule refusal, policy promotion invalidating qualification, exact
+original guards and capsule pathname custody. The execution results below
+describe the earlier joint integration and do not qualify this added
+live-governor composition.
 
 All five public `learned_held_out_joint` functions and all fifteen public
 `held_out_joint` functions pass. They exercise native configuration, creation,

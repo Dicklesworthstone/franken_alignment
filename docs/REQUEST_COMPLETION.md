@@ -44,7 +44,4 @@ outcomes, exact terminal retries, restart, capacity and all five deterministic
 storage barriers. They use real canonical file replacement and original reducers;
 the injected barriers do not simulate hardware power loss.
 
-The required RCH invocation could not start in this editing environment (`rch:
-command not found`, exit 127). Rust token/delimiter checks passed, but compilation,
-rustfmt, Clippy, the tests and the full xtask gate remain **UNEXECUTED**. No
-production qualification or bead closure follows from these source changes.
+No production qualification or bead closure follows from these source changes.

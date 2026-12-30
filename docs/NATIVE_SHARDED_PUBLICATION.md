@@ -89,10 +89,6 @@ receipt retrieval after removing live evidence/producer files and helpers, and
 held/limited nonpublication. Existing native, checked, tied and recovery test
 bodies are unchanged; no synthetic result is presented as detector accuracy.
 
-**UNEXECUTED:** fresh targeted `native_sharded_` tests and the full `xtask` gate
-were attempted through `RCH_REQUIRE_REMOTE=1 rch exec`. Both stopped before
-compilation because `rch` is absent (exit 127). The five service tests and six
-library tests are authored but unexecuted, as are Rust compilation, rustfmt and
-Clippy. Hash/whitespace inspection does not supply runtime qualification. No
-Beads closure, new dependency, production activation or historical-test credit
-is claimed.
+Hash/whitespace inspection does not supply runtime qualification. No Beads
+closure, new dependency, production activation or historical-test credit is
+claimed.

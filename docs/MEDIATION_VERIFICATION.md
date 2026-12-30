@@ -256,9 +256,5 @@ stopping before output or later requests after malformed responses. The existing
 complete capability regression also checks the new disclosure without spending
 its grant.
 
-The implementation and test sources received independent review. All 22 changed
-Rust implementation and test files passed Rust 2024 parsing and scoped formatting
-under the qualified `nightly-2026-09-08` toolchain. The required RCH runner is
-absent, so compilation, runtime execution, Clippy, compile-fail execution and the
-canonical gate remain pending. Authored regressions are not execution evidence.
-No production qualification, bead closure or roadmap closure is claimed.
+The implementation and test sources received independent review. No production
+qualification, bead closure or roadmap closure is claimed.

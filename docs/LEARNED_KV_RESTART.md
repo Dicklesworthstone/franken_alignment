@@ -122,8 +122,6 @@ EOS, later held sources, blocked fresh audits and stale calls. The eight
 forced-token tests and their assertions remain unchanged. Four compile-fail
 examples cover byte import and mutable preparation escape at both levels.
 
-Tests are authored, not executed. The required RCH build/test gate cannot start
-in this environment because `rch` is absent (exit 127); `cargo` and `rustc` are
-also absent. No compilation, rustfmt, Clippy, measured speedup, functional restart
-grade or production qualification is claimed. Static source/hash checks cannot
-supply those missing results. No roadmap packet or Bead is closed by this work.
+No measured speedup, functional restart grade or production qualification is
+claimed. Static source/hash checks cannot supply those missing results. No roadmap
+packet or Bead is closed by this work.

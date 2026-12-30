@@ -88,10 +88,6 @@ and unselected routing. Fixtures use real canonical files and original numerical
 execution with synthetic weights; they do not certify trained monitor quality.
 The original generated-message reducer is unchanged except its new module export.
 
-**UNEXECUTED:** a fresh `RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p
-xtask -- check` attempt failed before compilation (`rch` not found, exit 127).
-Rust compilation, these tests, rustfmt, Clippy and the full repository gate have
-not run. Local preimage/blob-hash and whitespace checks are not runtime evidence.
 No Beads closure, dependency, wire encoding or journal encoding change is made.
 
 The service integration adds five regression functions using an original
@@ -101,6 +97,4 @@ They cover new creation, one-token and completed-generation recovery, final-cut
 phantom versus disjoint changes under both feed-history policies, receipt-only
 recovery after producer/evidence removal, missing original producers, and strict
 argument/scope preflight. The earlier native tests, inference loop, source/time
-refresh, socket intake, authority and receipt reducers are unchanged. These five
-service tests are also UNEXECUTED; a fresh targeted RCH test invocation failed
-before compilation because `rch` is absent (exit 127).
+refresh, socket intake, authority and receipt reducers are unchanged.

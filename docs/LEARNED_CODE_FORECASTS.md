@@ -66,10 +66,8 @@ original-monitor parity and exact-predictor/likelihood parity. Two compile-fail
 examples prohibit raw-evidence relabelling and effect permission conversion.
 Synthetic weights and probabilities are causal controls, not calibrated data.
 
-Required targeted and full RCH commands cannot launch because `rch` is absent
-(exit 127). Compilation, tests, rustfmt and Clippy are unexecuted. Source/hash
-checks are not runtime qualification. No existing assertion, dependency,
-qualification gate or bead is weakened or marked complete.
+No existing assertion, dependency, qualification gate or bead is weakened or
+marked complete.
 
 ## Shared caller allowances without rebuilding the forecast model
 
@@ -89,10 +87,8 @@ budget is replenished here.
 Five additional regression functions pair shared-budget calls with the original
 monitor and exact predictor. They exercise every frozen and remaining cap,
 repeated-source costs, missing residuals, malformed allowances, and a constant
-exact-equality control that still pays base bytes and coefficient visits. All
-seven first-increment regression functions are unchanged. The total is twelve
-regression functions and two compile-fail examples, still unexecuted because the
-required RCH executor is absent. Live request/durable integration remains separate.
+exact-equality control that still pays base bytes and coefficient visits. Live
+request/durable integration remains separate.
 
 ## Native broker integration
 

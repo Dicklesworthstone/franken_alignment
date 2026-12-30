@@ -69,11 +69,6 @@ submission, all-document and aggregate-byte preflight, and connected-server
 credential rejection without protocol disclosure. Synthetic helper responses
 are not evidence of detector accuracy. Existing assertions remain intact.
 
-The required RCH example-test and xtask commands were attempted and could not
-start because `rch` is unavailable (exit 127). Compilation, formatting, Clippy
-and Rust tests remain UNEXECUTED. Source/hash/lexical checks do not substitute
-for these gates, and no bead or production qualification is closed.
-
 ## Later execution (2026-10-24)
 
 All seven original client entries passed as part of the complete 25-entry

@@ -72,7 +72,4 @@ write. Together with the first increment: nineteen Rust test functions and two
 compile-fail examples. No existing test body, server command, reducer, journal,
 source format, budget ceiling, dependency or historical execution record changed.
 
-The targeted RCH invocation failed with command-not-found (127), before compilation.
-Rust compilation, formatting, Clippy, tests and doctests remain unexecuted. These
-source scenarios are not execution qualification; no Beads or production gates
-are closed. See ACTOR_CLIENT.md for the common bounded response/transport contract.
+See ACTOR_CLIENT.md for the common bounded response/transport contract.

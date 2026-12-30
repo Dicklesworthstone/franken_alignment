@@ -101,14 +101,11 @@ One acknowledged Fence issues fresh roles while preserving original cases,
 censored assessments, numerical spending, campaign use and effect charges.
 Old roles and tickets do not become valid on the recovered owner.
 
-Authored regressions cover compatible plain/checked and marginal/joint modes,
-exact complete-image event/byte limits, all five original storage barriers,
-invalid/duplicate selections, and actual native publication followed by policy
-promotion, delayed independent labels, anchored recovery and fresh publication.
-They remain uncompiled and unexecuted because the required RCH launcher is
-unavailable. This API composition does not qualify detector accuracy or install
-the six full native risk-theater feeds. Live-service support has its own explicit selection in the workflow contracts
-linked below.
+Authored regressions cover compatible plain/checked and marginal/joint modes, exact complete-image event/byte limits,
+all five original storage barriers, invalid/duplicate selections, and actual native publication followed by policy
+promotion, delayed independent labels, anchored recovery and fresh publication. This API composition does not qualify
+detector accuracy or install the six full native risk-theater feeds. Live-service support has its own explicit
+selection in the workflow contracts linked below.
 
 ## Bounded producer catch-up in the live service
 
@@ -121,11 +118,9 @@ final topology checks. The shared selection serves single-request and resident
 native workflows; historical evaluation still performs no publication.
 
 [The live workflow](LIVE_ANDON_EVALUATION.md#keep-independent-evaluation-live-during-producer-catch-up)
-describes the profile and recovery boundary. New regression definitions exercise
-actual separate evaluator and human peers, catch-up, changed evidence, exhausted
-retries, Stop and anchored pending-generation recovery. They remain uncompiled
-and unexecuted pending RCH. Held-out joint publication qualification remains an
-exclusive native lane.
+describes the profile and recovery boundary. New regression definitions exercise actual separate
+evaluator and human peers, catch-up, changed evidence, exhausted retries, Stop and anchored
+pending-generation recovery. Held-out joint publication qualification remains an exclusive native lane.
 
 ## Verification and scope
 
@@ -142,12 +137,9 @@ changed canonical state, all five original Store failure barriers and exact
 terminal Stop retries. Synthetic model/helper choices test native plumbing and
 contracts; they are not evidence of learned detector accuracy.
 
-Independent source review completed. The earlier constructor increment passed
-its scoped rustfmt check; that evidence does not qualify the new campaign
-composition. The required RCH launcher is unavailable in this development
-environment, so formatting, compilation, Clippy and runtime execution of the
-new changes remain unverified. The Bead remains in progress. Neither this composition nor the
-existing score kernel completes FA-125's six native risk-theater predicates.
+The earlier constructor increment passed its scoped rustfmt check; that evidence does not
+qualify the new campaign composition. The Bead remains in progress. Neither this composition
+nor the existing score kernel completes FA-125's six native risk-theater predicates.
 
 The native API supports separately guarded recovery. Resident generation can
 select both original live roles through the

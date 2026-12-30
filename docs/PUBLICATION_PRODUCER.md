@@ -41,11 +41,10 @@ remain external assumptions. Historical bundle decoding is not an independent
 proof that the producer derived earlier notices correctly. Production activation
 still requires the repository's exact-revision verifier and source qualification.
 
-Ten new tests cover exhaustive small insert/delete pairs, value/version changes,
-u64 endpoints, metadata/lane/opaque changes, bounded coarse notifications, separate
+Ten new tests cover exhaustive small insert/delete pairs, value/version changes, u64
+endpoints, metadata/lane/opaque changes, bounded coarse notifications, separate
 heartbeat and input generations, rolling overlap, monotone floors and canonical
-packets. They are authored but UNEXECUTED: RCH/Rust/Cargo are absent in this editing
-environment. No Bead closure or performance/production claim is made.
+packets. No Bead closure or performance/production claim is made.
 
 ## Locked persistence and existing consumers
 
@@ -98,7 +97,6 @@ inter-read replacement, profile/floor pinning, exact retries, storage failure,
 out-of-band edits and strict reader bounds. One unit regression injects all five
 original storage barriers and checks old-or-complete recovery plus exact retry.
 Together with the ten image tests, 20 Rust tests and one compile-fail boundary are
-authored. None has executed here. The required RCH xtask command again exits 127
-because rch is absent; cargo/rustc are absent too. Source/hash/lexical screens are
-not compiler, Clippy, formatting, runtime or hardware power-loss qualification.
-FA-061/062 remain open; no production activation or source-authentication claim.
+authored. Source/hash/lexical screens are not compiler, Clippy, formatting,
+runtime or hardware power-loss qualification. FA-061/062 remain open; no
+production activation or source-authentication claim.

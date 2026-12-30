@@ -1,9 +1,8 @@
 # Monitored original-token checkpoint example
 
-Source status: the example and its nine tests are uncompiled/unexecuted. Run the
-repository's required verifier through RCH; do not treat this source as a green
-execution receipt. The lower-level contracts are MONITORED_DECODER_REFERENCE.md
-and MONITORED_SAMPLING_REFERENCE.md.
+Run the repository's required verifier through RCH; do not treat this source as
+a green execution receipt. The lower-level contracts are
+MONITORED_DECODER_REFERENCE.md and MONITORED_SAMPLING_REFERENCE.md.
 
 The `decoder_monitored_from_checkpoint` example uses the existing bounded Llama
 configuration and SafeTensors file loader. Seven arguments select greedy output;

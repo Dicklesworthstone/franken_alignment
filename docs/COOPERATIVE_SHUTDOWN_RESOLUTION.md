@@ -64,11 +64,9 @@ writer progress; all five coordinator storage barriers; stopped/unstopped/wrong
 operations; and independent prefix/head-space refusal. Existing tests and their
 assertions are preserved. Synthetic fixtures are not production fault evidence.
 
-Source-only status: the editing environment has no RCH or Rust toolchain.
-Required targeted and full `RCH_REQUIRE_REMOTE=1 rch exec -- ...` verification
-must execute on the exact integrated revision. Compilation, tests, formatting
-qualification and Clippy are not claimed; FA-014 and its prerequisites remain
-open. No dependency, runtime, authority or journal-format change is introduced.
+Compilation, tests, formatting qualification and Clippy are not claimed; FA-014
+and its prerequisites remain open. No dependency, runtime, authority or
+journal-format change is introduced.
 
 ## Checkpointed fleet resume
 
@@ -103,4 +101,4 @@ clock, quantum and spent-attempt admission; and original two-key reserved/sent/
 executed/expired receipt accounting. Existing batch/resume tests and admission
 are unchanged. The combined increment adds 15 authored Rust tests; none has run
 in this environment. Required target and full RCH attempts still stop before
-Cargo at the absent launcher. Source/lexical/hash checks are not qualification.
+Cargo at the absent launcher.

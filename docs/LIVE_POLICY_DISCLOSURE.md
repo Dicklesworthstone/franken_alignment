@@ -112,11 +112,7 @@ Four actor-command functions cover closed top-level grammar and full-width label
 unchanged refusal output, disclosure binding before output and cumulative I/O or
 elapsed exhaustion with exactly one transmitted request.
 
-These twelve functions are authored, not executed. Required native/example and
-canonical RCH checks could not start because `rch` is absent (exit 127); formatting
-could not start because `cargo` is absent (exit 127). Whitespace, original-source
-hash checks and independent JSON fixture checks are not compilation or runtime
-evidence. No bead, production qualification or complete FA-142 acceptance is
-closed. Signed profiles, deployment qualification and the general assurance
-profile's explicit `none` representation remain outside this increment; omitting
-the sidecar option still grants no disclosure.
+No bead, production qualification or complete FA-142 acceptance is closed. Signed
+profiles, deployment qualification and the general assurance profile's explicit
+`none` representation remain outside this increment; omitting the sidecar option
+still grants no disclosure.

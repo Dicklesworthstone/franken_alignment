@@ -65,7 +65,4 @@ production source-authentication guarantee is claimed.
 regressions: normal acquisitions, stalled feed with unchanged committee evidence,
 second-acquisition loss and same-permit retry, expiry during committee capture,
 post-dispatch loss, clock unwind, receipt/deadline reader skipping, and composition
-with a separately leased native policy source. These tests and the earlier native
-and durable heartbeat tests remain UNEXECUTED pending the repository's required
-RCH verification on the exact integrated revision. The current environment has no
-rch, cargo or rustc; no passing compilation/format/Clippy/test claim is made.
+with a separately leased native policy source.

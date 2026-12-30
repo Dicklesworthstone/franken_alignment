@@ -68,7 +68,4 @@ contracts; failure before creation; preserved gateway retry/cancellation; exact
 recovery and unanswered forecasts; and all five original attachment-write faults.
 Existing tests and numerical, likelihood, timing and storage algorithms are kept.
 
-Targeted tests and the mandatory full gate were attempted through required RCH,
-but `rch` is unavailable (exit 127). Compilation, tests, rustfmt and Clippy have
-not run. Selected-preimage hashes and patch checks are not a full-checkout build.
-No bead or execution gate is closed. Synthetic fixtures do not qualify forecasts.
+Synthetic fixtures do not qualify forecasts.

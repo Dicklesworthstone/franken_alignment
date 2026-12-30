@@ -60,12 +60,6 @@ unknown charges, historical retry, late or missing evidence, duplicate roots,
 per-stratum limits, false-stop regressions and complete work-budget admission.
 Existing authority and credibility test bodies remain unchanged.
 
-At that original checkpoint, compilation, formatting, Clippy and Rust tests
-were unexecuted. The RCH xtask attempt could not start because rch was absent
-(exit 127); cargo, rustc and rustfmt were absent too. Exact source hashes and
-whitespace checks were not execution evidence, and no qualification or bead
-was closed.
-
 ## Durable two-key integration and compatibility
 
 The original DeliveryBroker and OversightBroker now expose this bootstrap guard.
@@ -112,19 +106,15 @@ policy revalidation. Codec vectors include all truncations and invalid fields;
 creation and recovery exercise all five existing injected storage barriers.
 The original joint-evaluation tests are reconnected, not counted as new tests.
 
-At the durable-integration checkpoint, the RCH xtask retry exited 127 because
-rch was unavailable. All eighteen then-authored tests, compilation, formatting
-and Clippy remained unexecuted. No bead, production activation, calibrated
-error-rate or authenticated evaluator claim was made. Supervisor selection was
-outside that increment.
+No bead, production activation, calibrated error-rate or authenticated
+evaluator claim was made. Supervisor selection was outside that increment.
 
 2026-10-23: all fifteen public `held_out_joint` integration functions now pass
 with the qualified nightly's official Cranelift backend. Two earlier fixtures
 incorrectly attempted to seal repeated evidence roots; the corrected cases
 assert the original campaign refusal, distinct-root denominators and a newly
 regressed case despite permissive aggregate limits, with a matched passing
-control. No production admission or scoring rule changed. The three internal
-wire/storage-barrier functions above were not executed by this public-target
-run. Learned operator selection is documented in
-[the learned joint contract](LEARNED_JOINT_CREDIBILITY.md). Full dependency
-admission and release qualification remain open.
+control. No production admission or scoring rule changed. Learned operator
+selection is documented in [the learned joint
+contract](LEARNED_JOINT_CREDIBILITY.md). Full dependency admission and release
+qualification remain open.

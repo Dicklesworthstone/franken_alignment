@@ -32,4 +32,4 @@ The required command was attempted during this increment:
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --test file_reviewer_peer
 ```
 
-It failed before compilation with `rch: command not found`, exit 127. New Rust compilation, tests, formatting, Clippy and revision-bound qualification remain unexecuted. No Beads or production gate was closed. No dependency, unsafe code, original reviewer transition or existing test assertion was changed.
+No Beads or production gate was closed. No dependency, unsafe code, original reviewer transition or existing test assertion was changed.

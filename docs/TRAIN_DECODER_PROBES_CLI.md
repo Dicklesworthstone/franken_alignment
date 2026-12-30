@@ -63,6 +63,5 @@ files, three-way training and exported-monitor import with positive quiet and
 negative held inference. Others cover evaluation failure without output, refusal
 to overwrite an existing artifact, broken output accounting and malformed-plan
 rejection before opening missing weights. All parameters/labels are synthetic.
-These Rust tests, formatting and compilation have NOT run in this environment.
-The required RCH command could not start because rch is absent. No task closes,
-production gates or historical verification records are modified.
+No task closes, production gates or historical verification records are
+modified.

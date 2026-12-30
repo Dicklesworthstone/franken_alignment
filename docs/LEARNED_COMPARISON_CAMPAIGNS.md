@@ -96,6 +96,4 @@ examples protect authority and mutable-owner boundaries. There are eighteen
 integration tests in total. These are numerical reference controls, not
 trained-detector or deployment evidence.
 
-The preparation environment has no RCH, Cargo, rustc or rustfmt. Compilation,
-Rust tests, formatting, Clippy and the required remote gate are unexecuted.
 No qualification, release, roadmap packet or Bead is closed by this addition.

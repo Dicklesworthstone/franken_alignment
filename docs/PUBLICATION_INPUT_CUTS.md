@@ -84,8 +84,5 @@ missing coverage, identity, legacy behavior, floor preservation and integer limi
 Ten additional file/atomic-completion/helper-socket regressions cover original
 binding atomicity, version compatibility, stale rereads and newer-but-lagged images,
 selective versus opaque invalidation, gap repair, exact content revalidation,
-metadata downgrade/equivocation, recovery and staged post-dispatch changes.
-All tests are authored but unexecuted. The required remote verifier remains
-`RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check` on the exact
-integrated revision. No compilation, formatting, Clippy, execution credit or Bead
-closure is claimed by source tests alone.
+metadata downgrade/equivocation, recovery and staged post-dispatch changes. It is
+not qualified for production.

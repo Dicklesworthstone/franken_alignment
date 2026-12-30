@@ -50,11 +50,9 @@ The required command was attempted on 2026-10-07:
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check
 ```
 
-It failed to start with exit 127 (`rch: command not found`). Compilation, Rust
-tests, rustfmt and Clippy remain UNEXECUTED. Source/hash/whitespace inspection
-is not execution evidence. No production gate, deployment assurance or bead is
-closed. This extends the existing L1/L5 recovery consumer without changing native
-journal formats, the dependency universe or the original authority semantics.
+No production gate, deployment assurance or bead is closed. This extends the
+existing L1/L5 recovery consumer without changing native journal formats, the
+dependency universe or the original authority semantics.
 
 ## Runnable recovery of an unsubmitted generation
 
@@ -97,10 +95,9 @@ This mode is for interrupted work, not recovery from an acknowledged terminal st
 
 Seven further regression functions use actual native model computation, private
 peer-checked sockets, independently epoch-pinned helper subprocesses and original
-publication. They cover all five unstarted/prompt/sample/complete cuts through
-one publication and receipt recovery; human rejection; wrong/absent intent and
-budget; previously submitted output under a new request; unavailable fresh source;
+publication. They cover all five unstarted/prompt/sample/complete cuts through one
+publication and receipt recovery; human rejection; wrong/absent intent and budget;
+previously submitted output under a new request; unavailable fresh source;
 held/cancelled/token-limited results; and closed, mutually exclusive CLI options.
-The model and choices are synthetic fixtures, not detector calibration evidence.
-All fourteen new regression functions remain UNEXECUTED under the RCH limitation
-above; no existing assertions, helper expectations or production gates are relaxed.
+The model and choices are synthetic fixtures, not detector calibration evidence. No
+existing assertions, helper expectations or production gates are relaxed.

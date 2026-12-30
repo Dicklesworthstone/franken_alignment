@@ -3,8 +3,7 @@
 Consumer: OversightBroker, including ActorSupervisor and SupervisedDriver. This
 joins FA-011/025 numerical monitoring with the existing FA-012/013 control/effect
 path. It adds no executor, dependency, ledger, actor command, alternate congress,
-or authority-bearing decoder output. Source and tests are uncompiled/unexecuted;
-RCH qualification remains pending and no production task is closed.
+or authority-bearing decoder output.
 
 ## Admission and exact binding
 

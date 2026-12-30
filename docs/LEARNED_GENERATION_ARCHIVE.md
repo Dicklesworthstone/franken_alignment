@@ -61,6 +61,4 @@ recipe substitutions, same-ID weight changes, corrupt expectations, spent budget
 alarms and stops. Two compile-fail examples separate imported expectations from
 trusted checkpoints and mutable owners. Existing replay tests are unchanged.
 
-Validation: the targeted RCH test and required xtask invocations both exited 127
-because rch is unavailable. Rust compilation, tests, formatting and Clippy are
-UNEXECUTED. No packet is closed and no production qualification is claimed.
+No packet is closed and no production qualification is claimed.

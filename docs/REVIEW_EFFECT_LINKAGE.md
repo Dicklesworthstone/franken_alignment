@@ -60,10 +60,6 @@ schedules are compared against the unchanged original review and live snapshots.
 The compile-fail example rejects conversion of the audit into a permit. Ballots
 are synthetic controls, not measured helper quality.
 
-Rust compilation and tests are unexecuted: the required remote-only `rch`
-launcher is absent in this preparation environment. Hash, patch and whitespace
-checks are not typechecking or runtime qualification. No bead or gate is closed.
-
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference action::consequence::delivery::persistent::observed::replay
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check

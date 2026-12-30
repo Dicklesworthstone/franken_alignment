@@ -25,9 +25,8 @@ does not create a policy campaign or permit live promotion.
 
 Candidate reads absent from the retained witnesses remain `RequiresShadow`, including reads in otherwise satisfied Boolean arms. Missing/corrupt journals, mismatched bootstrap profiles and exhausted case/byte limits return errors, not a selective prefix report. Reports compare exact policy predicates; newly reviewable does not mean newly authorized or harmless. Earlier policy generations remain in the journal but are not silently combined with the current-policy corpus.
 
-The original public integration tests cover denied and approved proposals, applied reviews, unchanged live keys/accounting and file bytes, read-only inspection beside a live owner, reopen/fencing, shadow-only new observations, resource exhaustion and corrupt/profile-mismatched journals. This is reference-profile functionality serving plan §22.7 / FA-130. The existing operator filesystem/authentication assumptions remain. Compilation, formatting, Clippy and Rust tests have not executed: RCH was attempted and exited 127 because `rch` is absent. No Beads or production qualifications are changed.
+The original public integration tests cover denied and approved proposals, applied reviews, unchanged live keys/accounting and file bytes, read-only inspection beside a live owner, reopen/fencing, shadow-only new observations, resource exhaustion and corrupt/profile-mismatched journals. This is reference-profile functionality serving plan §22.7 / FA-130. The existing operator filesystem/authentication assumptions remain. No Beads or production qualifications are changed.
 
 Additional native and operator regression source covers guarded learned replay,
-complete current-policy corpora and the no-mutation boundary. Required RCH test
-and canonical-check attempts still exit 127 because the dispatcher is absent;
-these new tests have not executed. No packet, Bead or production gate is closed.
+complete current-policy corpora and the no-mutation boundary. No packet, Bead or
+production gate is closed.

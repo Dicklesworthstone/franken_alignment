@@ -27,10 +27,8 @@ inspection or an exact historical retry.
 
 Eight authored native tests exercise permitted two-key publication, old-key and
 missing-fence rejection, exact-contract mismatch, unknown outcomes, historical
-retries, input substitution, mutually exclusive promotion lanes and expiry.
-The required RCH xtask invocation exited 127 (rch unavailable). cargo, rustc and
-rustfmt are absent; compilation, formatting, Clippy and Rust tests are UNEXECUTED.
-This is source implementation, not FA-105 closure or production qualification.
+retries, input substitution, mutually exclusive promotion lanes and expiry. This
+is source implementation, not FA-105 closure or production qualification.
 
 ## Durable full-input activation and recovery
 
@@ -67,10 +65,9 @@ separate bare FileDelivery recovery contract are unchanged.
 Ten additional authored tests exercise actual temporary-file publication and
 reopening, all five injected storage barriers, executed versus unresolved charges,
 new approvals surviving historical retries, strict contract/predecessor checks,
-reserved recovery capacity, unchanged two-key/Core boundaries, post-dispatch
-input drift, legacy behavior, wire subtags, and independently assembled one-over
-archive input. These are deterministic scenarios, not hardware crash testing.
-RCH verification was attempted again and exited 127 because rch is unavailable;
-compilation, formatting, Clippy and Rust tests remain UNEXECUTED. No production,
-authenticated-evaluator, statistical calibration or FA-105 completion is claimed.
-Supervisor command-line activation is not implemented by this increment.
+reserved recovery capacity, unchanged two-key/Core boundaries, post-dispatch input
+drift, legacy behavior, wire subtags, and independently assembled one-over archive
+input. These are deterministic scenarios, not hardware crash testing. No
+production, authenticated-evaluator, statistical calibration or FA-105 completion
+is claimed. Supervisor command-line activation is not implemented by this
+increment.

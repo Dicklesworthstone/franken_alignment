@@ -254,8 +254,8 @@ report/intent/canonical bytes, explicit current-policy recovery, deadline cuts,
 and failed report transport with successful anchor retention.
 
 This is source implementation under FA-130 and plan §§22.2, 22.4 and 22.7
-(FI-A14/FI-A18). It is not executed qualification, a policy-quality result,
-independent operator authentication, population safety evidence, or completion
-of the broader campaign/shadow deployment work. The repository's RCH-only
-verification gate must run against the resulting revision before those tests
-receive execution credit.
+(FI-A14/FI-A18). It is not a policy-quality result, independent operator
+authentication, population safety evidence, or completion of the broader
+campaign/shadow deployment work. The repository's RCH-only verification gate
+must run against the resulting revision before those tests receive execution
+credit.

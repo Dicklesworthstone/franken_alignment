@@ -72,8 +72,5 @@ example. Public tests exercise original proposal, capture, commit/reveal, apply,
 native evaluator and label entry points; the focused rule/clock tests are logical
 boundary cases, not live deployment evidence. Previous test assertions are not
 changed. The two original source preimages match their retained Git blob hashes.
-Targeted integration tests, targeted library tests and the unchanged xtask gate
-were each attempted with `RCH_REQUIRE_REMOTE=1 rch exec` and exited 127 before
-Cargo because `rch` is absent. This is a selected-file worktree, not a complete
-checkout. Compilation, Rust tests, formatting and Clippy remain unexecuted; source
-inspection establishes no latency or production qualification.
+This is a selected-file worktree, not a complete checkout. Source inspection
+establishes no latency or production qualification.

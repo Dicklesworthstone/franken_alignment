@@ -45,6 +45,5 @@ budgets, malformed source/vocabulary/context inputs, original fit refusal and
 an actual arithmetic-overflow control. One compile-fail example denies escape
 of a partially constructed executable decoder.
 
-Compilation, tests, formatting and Clippy remain unexecuted here: required
-remote-only RCH is absent. Small deterministic fixtures establish no detector
-quality or production readiness. No Bead or qualification gate is closed.
+Small deterministic fixtures establish no detector quality or production
+readiness.

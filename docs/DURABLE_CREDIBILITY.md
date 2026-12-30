@@ -44,10 +44,7 @@ boundary tests. They cover real file publication and reopening, before/after
 publication withdrawal, unknown charges, exact retries and conflicts, refresh,
 expiry through real reviews, all five replacement barriers, recovery reservation,
 duplicate imported frames, missing/censored data, forged label fields, all
-truncated activation prefixes and exact/one-over product and string limits.
-Compilation, Rust tests, formatting and Clippy remain UNEXECUTED: the required
-`RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check` cannot
-start because `rch`, `cargo`, `rustc` and `rustfmt` are absent. Source identity and
-lexical checks are not substitutes. FA-105 remains open. FileOversight integration
-and supervisor command exposure are separate increments; no production activation
-or evaluator-authentication claim follows.
+truncated activation prefixes and exact/one-over product and string limits. FA-105
+remains open. FileOversight integration and supervisor command exposure are
+separate increments; no production activation or evaluator-authentication claim
+follows.

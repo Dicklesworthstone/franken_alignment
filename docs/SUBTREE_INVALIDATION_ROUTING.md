@@ -48,11 +48,10 @@ registration, u64 boundary cases, eager-validator invalidations, and opaque
 requirements. Existing tests and assertions are unchanged. The legacy index is
 a differential control, not the only correctness oracle.
 
-Rust compilation, formatting, Clippy and tests are unexecuted in this editing
-environment; RCH and the Rust toolchain are unavailable. This adds a reference
-routing strategy, not authenticated notifications, proof of capture completeness,
-production activation or FA-061/062 closure. Full exact witness validation and
-all original effect authority requirements remain independent.
+This adds a reference routing strategy, not authenticated notifications, proof of
+capture completeness, production activation or FA-061/062 closure. Full exact
+witness validation and all original effect authority requirements remain
+independent.
 
 ## Original publication consumer and durable selection
 
@@ -94,15 +93,14 @@ change versus an unrelated control, mandatory exact validation despite an index
 nonhit, both historical strategy replays, incomplete-feed/zero-budget behavior,
 configuration pins before cleanup, immutable bootstrap and failed-write
 quarantine. One additional wire test fixes the new tag and unchanged big-endian
-legacy fields. Together with eight index tests, 17 Rust tests are authored but
-UNEXECUTED; neither a passing build nor a runtime/production qualification is
-claimed. Existing tests and assertions are unchanged.
+legacy fields. Together with eight index tests there are 17 Rust tests.
+Existing tests and assertions are unchanged.
 
 An independent Python interval model matched 9450 generated cases against an
 unsorted exhaustive scan and the legacy traversal. For the modeled 1024-range
 broad-plus-disjoint case, logical cost was 1068 steps / 68816 bytes for PrefixV1
 versus 65 / 3824 for SubtreeV2. For 8192 overlapping intervals across 128 owners,
-it was 8590 / 546696 versus 770 / 35936. These are modeled logical counters,
-NOT executed Rust results, throughput measurements, or end-to-end speedups.
-The new Rust tests separately assert finite-budget boundaries and eager-validator
-coverage; their exact-revision RCH verification remains outstanding.
+it was 8590 / 546696 versus 770 / 35936. These are modeled logical counters, not
+throughput measurements or end-to-end speedups. The new Rust tests separately
+assert finite-budget boundaries and eager-validator coverage; their
+exact-revision RCH verification remains outstanding.

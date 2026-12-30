@@ -46,9 +46,8 @@ FI-A02/FI-A06); it does not claim deployment or production qualification.
 Eight actual-journal regression functions and two compile-fail examples are
 authored for bounded replay, exact binding, cancellation, old-role rejection,
 anchored forks and invalid suffixes, interruption, canonical replacement races,
-and all five native storage barriers. Rust compilation, tests, formatting and
-Clippy have not run: the required remote-only `rch` launcher is absent in the
-editing environment. No bead is closed on authored tests alone.
+and all five native storage barriers. No bead is closed on authored tests
+alone.
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference action::consequence::delivery::persistent::observed::guarded::recovery::mediated
@@ -77,9 +76,7 @@ and unanchored replay and three event quanta against original Machine transition
 encoded bytes and per-attempt outcomes. Additional controls cover consumed old
 approvals, incomplete/mismatching/capacity preflight, stale and unwinding clocks,
 canonical changes during the final clock, and all five storage barriers with
-post-failure recovery. Fourteen regression functions and two compile-fail examples
-are now authored in total, NOT executed. The second targeted and full RCH launches
-also stop before compilation with exit 127 because `rch` is absent.
+post-failure recovery.
 
 For independently retained topology-source work, use
 `finish_reconciled_with_checkpoint(&saved, clock)`. The same complete cursor

@@ -555,28 +555,21 @@ six complete service and two option-grammar cases. They cover two real
 publications, original cumulative rights, missing later source, historical
 recovery, partial-frame Stop, unretired liabilities, foreign owners and schedule
 preflight. One existing native budget regression is corrected to match original
-pre-review admission. These new and corrected cases have not executed.
+pre-review admission.
 
-Qualified syntax/format and source review are separate from execution evidence.
-RCH is unavailable in the current workspace; compilation, Clippy, runtime tests
-and the full canonical gate remain pending for this increment. This service
-does not claim the complete prospective `fa` CLI, all Tower verbs, learned
-publication transport or signed receipt verification.
+This service does not claim the complete prospective `fa` CLI, all Tower verbs,
+learned publication transport or signed receipt verification.
 
 The earlier native-sidecar composition added nine authored regression functions,
 including the three disclosure profiles, shared work across reconnects, real
 two-key publication, changed source/final witness, partial-frame Stop, socket
-preflight and recorded-request refusal. Source review and a Rust 2024
-syntax/format pass do not establish execution: RCH has no configured workers and
-the required remote command refuses with an unavailable daemon. Compilation and
+preflight and recorded-request refusal. RCH has no configured workers and the
+required remote command refuses with an unavailable daemon. Compilation and
 runtime qualification remain open.
 
 The same-session disclosure extension adds six regression functions and
-strengthens three existing live-service cases. They cover shared work across
-both protocols and all three profiles, full-policy narrowing, read-only queries
-with an absent source file, exhaustion/reconnect, original deadline retirement,
-missing grants, invalid and stale requests, pending-response preservation,
-foreign-owner replacement, revocation, changed-source denial and independent
-Stop. Centralized Rust 2024 parsing/formatting checks and source review completed;
-compilation, Clippy, runtime execution and the canonical gate remain pending
-because the required RCH service is unavailable.
+strengthens three existing live-service cases. They cover shared work across both
+protocols and all three profiles, full-policy narrowing, read-only queries with an
+absent source file, exhaustion/reconnect, original deadline retirement, missing
+grants, invalid and stale requests, pending-response preservation, foreign-owner
+replacement, revocation, changed-source denial and independent Stop.

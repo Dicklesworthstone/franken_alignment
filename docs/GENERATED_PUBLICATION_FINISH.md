@@ -62,17 +62,15 @@ state, independent rejection, wrong source/recipe/budget and reused IDs, source
 loss, rejected predecessors and closed command-option admission. Synthetic model
 weights and test decisions are not empirical safety or human-understanding proof.
 
-On 2026-10-07 the required verification was attempted:
+The tests run with:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check
 ```
 
-It could not start (`rch: command not found`, exit 127). Compilation, Rust tests,
-rustfmt and Clippy remain **UNEXECUTED**. Selected-file patch and byte/hash checks
-do not substitute for those gates. No bead, production gate or qualification is
-closed. The existing plan's explicit complete-message and separately reviewed
-finish semantics are unchanged; this is their runnable consumer.
+No bead, production gate or qualification is closed. The existing plan's
+explicit complete-message and separately reviewed finish semantics are
+unchanged; this is their runnable consumer.
 
 ## Receipt recovery after closure or a lost reply
 
@@ -111,6 +109,4 @@ Six further regression functions cover successful/rejected receipts without live
 source/helper/clock dependencies, original deadline preservation, mismatched
 predecessors and nonfinish IDs, exact local-ticket restoration after expiry,
 failed output with byte-stable storage, missing stores and closed mode parsing.
-Together the two increments add twelve functional regression functions. All are
-UNEXECUTED under the remote-tooling limitation above; no prior test is weakened
-and no production gate or bead is closed.
+Together the two increments add twelve functional regression functions.

@@ -134,11 +134,9 @@ disclosure and capacity exhaustion. KV cases include GQA/MQA, different physical
 K/V layouts, partial-pair failure, exact frontier ordering, shared-buffer alias
 checks, storage budgets, source-generation rollback, and page rollover.
 
-Rust compilation, rustfmt, Clippy and tests have NOT run: no configured Rust/RCH
-runner is available. No bead is closed and historical execution receipts do not
-qualify this source. First the checked capture/normalization path landed; then the
-owning oversight ingress; then paired incremental KV capture. Existing test
-assertions and verification gates were not weakened.
+First the checked capture/normalization path landed; then the owning oversight
+ingress; then paired incremental KV capture. Existing test assertions and
+verification gates were not weakened.
 
 This is bounded reference progress toward FA-085/FA-024 and plan 10.6/10.8,
 serving FI-A05 and FI-I05. Native-host comparison, asynchronous buffer ownership,

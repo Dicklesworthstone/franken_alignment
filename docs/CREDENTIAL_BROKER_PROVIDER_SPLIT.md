@@ -38,6 +38,4 @@ each route to a specific named credential; that is a separate schema boundary.
 New source coverage includes bootstrap mismatch, successful independently supplied
 agreement, mismatch-safe rotation, idempotent matching rotation, file publication,
 endpoint recovery, actor-supervisor execution and redacted/bounded capabilities.
-The required RCH runner is unavailable in this environment, so Rust compilation,
-formatting, Clippy, tests and doctests remain unexecuted. No Beads or production
-gate status is changed by this source work.
+No Beads or production gate status is changed by this source work.

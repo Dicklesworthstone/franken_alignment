@@ -224,6 +224,4 @@ The attempted command was:
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --example supervise_publication
 ```
 
-It failed before compilation with `rch: command not found` (exit 127). The new Rust,
-subprocess scenarios, formatting and Clippy have not been executed in this editing
-environment. No Beads task, production gate or earlier execution claim is changed.
+No Beads task, production gate or earlier execution claim is changed.

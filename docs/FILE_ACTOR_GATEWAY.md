@@ -71,13 +71,12 @@ in source, not an executed crash qualification or simulated power-failure result
 
 ## Verification and retained limitations
 
-Seven wire/port/channel scenarios plus one four-stage subprocess scenario and
-its subprocess entry point accompany the nine durable-request core scenarios:
+Seven wire/port/channel scenarios plus one four-stage subprocess scenario and its
+subprocess entry point accompany the nine durable-request core scenarios:
 seventeen scenarios, eighteen Rust test functions and one compile-fail example.
-Rust compilation, formatting, Clippy and execution have NOT run in this editing
-environment; the required RCH runner is absent. Original tests and bootstrap/event
-bytes (other than the new request tag) are preserved. No bead or production gate
-is closed, and no historical execution evidence is promoted.
+Original tests and bootstrap/event bytes (other than the new request tag) are
+preserved. No bead or production gate is closed, and no historical execution
+evidence is promoted.
 
 This is the existing narrow operator-controlled Unix file-publication profile.
 Reference ballots are trusted observations, not authenticated helper processes.

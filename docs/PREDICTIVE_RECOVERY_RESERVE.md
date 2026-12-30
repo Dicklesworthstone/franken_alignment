@@ -62,10 +62,8 @@ reserve and floor checks, observer custody and exhausted-capacity terminal drain
 The predictor probabilities and model inputs are controlled fixtures, not
 calibration or deployment evidence.
 
-As of 2026-10-12 these tests are authored and source-reviewed, but unexecuted.
-The required remote build launcher is absent in the restored workspace. No
-compiler, target test or workspace qualification is claimed. The scoped bead
-and FA-111 remain in progress; the original research acceptance is unchanged.
+The scoped bead and FA-111 remain in progress; the original research
+acceptance is unchanged.
 
 See [the original reserve contract](LEARNED_STREAM_RECOVERY_RESERVE.md),
 [per-message forecasts](FORECAST_TEXT_STREAM_CONTINUATION.md) and

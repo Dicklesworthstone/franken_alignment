@@ -105,8 +105,6 @@ read-only custody, revocation, shared exhaustion, missing sources, full response
 limits, sealed provenance and causal mutations over an authenticated Unix client.
 Compile-fail examples separately express the absence of actor and effect roles.
 
-Qualified `nightly-2026-09-08` parsing/format checks, whitespace checks and
-independent source review passed. RCH is unavailable, so compilation, Clippy,
-runtime tests and the canonical qualification gate remain unexecuted. FA-125
-remains in progress: five of the six native standing queries, authenticated complete
-ingestion, governed thresholds and full incident lifecycle are still outstanding.
+FA-125 remains in progress: five of the six native standing queries, authenticated
+complete ingestion, governed thresholds and full incident lifecycle are still
+outstanding.

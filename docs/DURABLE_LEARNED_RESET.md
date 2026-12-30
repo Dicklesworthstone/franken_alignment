@@ -42,10 +42,8 @@ five canonical storage barriers. The existing numerical tests and fixtures are r
 without changing their assertions. These synthetic controls do not qualify a
 trained detector or registered restart grade.
 
-Compilation, Rust tests, rustfmt and Clippy are UNEXECUTED: the required remote
-RCH launcher is unavailable in this preparation environment. Source comparisons
-are not a substitute for a successful remote build. The capture increment is
-followed by the write-ahead reset path below; neither has runtime qualification.
+The capture increment is followed by the write-ahead reset path below; neither
+has runtime qualification.
 
 ## Write-ahead original reset
 
@@ -129,17 +127,14 @@ resumed source, and a fresh quiet token still needs congress and both configured
 publication keys.
 
 Fourteen additional regression functions cover exact stochastic continuation and
-reconstruction, operation retry and foreign handles, post-reset two-key
-publication, old-key invalidation, executed/unknown liabilities, repeated
-sampling and telemetry exhaustion across reopen, incident escalation,
-interrupted-intent blocking with continued settlement, all five intent and
-completion storage faults, original failed audits, recovered holds versus fixed automatic
-stops, capacity/stale preflight, and corrupt witnesses/changed intent/missing
-write-ahead records. A real-socket control also checks that an already-started
-source-bound learned helper refuses before first disclosure when reset is pending.
-The original seven capture test bodies remain unchanged.
-All twenty-one functions are authored source tests, not an executed test count.
-RCH compilation, tests, rustfmt and Clippy remain UNEXECUTED in this environment.
+reconstruction, operation retry and foreign handles, post-reset two-key publication,
+old-key invalidation, executed/unknown liabilities, repeated sampling and telemetry
+exhaustion across reopen, incident escalation, interrupted-intent blocking with continued
+settlement, all five intent and completion storage faults, original failed audits,
+recovered holds versus fixed automatic stops, capacity/stale preflight, and corrupt
+witnesses/changed intent/missing write-ahead records. A real-socket control also checks
+that an already-started source-bound learned helper refuses before first disclosure when
+reset is pending. The original seven capture test bodies remain unchanged.
 
 This extends the in-process and durable reference composition, not empirical
 restart-grade attestation, incident-frontier authentication, cross-machine

@@ -119,23 +119,21 @@ control, content-stop refusal, existing-store preservation, independent stop and
 stdout failure after a committed effect. Recipe tests use actual local files and
 exercise exact model/tokenizer binding plus strict syntax and unsupported sharing.
 
-The required RCH attempt failed BEFORE compilation (`rch: command not found`,
-exit 127). Compilation, all eleven tests, rustfmt, Clippy and the complete gate are
-UNEXECUTED. No historical execution receipt qualifies these changes. Same-process
-peer tests and synthetic helper choices do not establish trained detector quality,
-OS isolation, model authenticity or an independent human evaluation. Native replay
-and synchronous file I/O retain their existing cost; this is not a throughput,
-Asupersync admission or hard-real-time result. No Beads or production gate is closed.
+Same-process peer tests and synthetic helper choices do not establish trained
+detector quality, OS isolation, model authenticity or an independent human
+evaluation. Native replay and synchronous file I/O retain their existing cost; this
+is not a throughput, Asupersync admission or hard-real-time result. No Beads or
+production gate is closed.
 
 ### 2026-10-24 execution and source-lease repair
 
-The initial unexecuted attempt above remains historical. A later qualified standard
-RCH run exposed a real missing connection: post-read time was acknowledged without
-calling the existing `capture_file_policy_state` gate before numerical work. The
-command now calls that gate after each refresh. The causal regression delays
-adjacent clock samples only after the first intent is durable, allowing nine ticks
-and refusing ten under a ten-tick source lease. The expired case previously advanced
-all four numerical positions; after the repair it advances none and publishes nothing.
+A later qualified standard RCH run exposed a real missing connection: post-read time
+was acknowledged without calling the existing `capture_file_policy_state` gate before
+numerical work. The command now calls that gate after each refresh. The causal
+regression delays adjacent clock samples only after the first intent is durable,
+allowing nine ticks and refusing ten under a ten-tick source lease. The expired case
+previously advanced all four numerical positions; after the repair it advances none
+and publishes nothing.
 
 The combined native/generated inventory passed **114 entries, zero failed/ignored,
 617 filtered**, on `vmi1149989` (`j-30078706395382079`), base `7228d44a` plus the

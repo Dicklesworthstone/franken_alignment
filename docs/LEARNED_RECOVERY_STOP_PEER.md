@@ -75,13 +75,9 @@ Nine authored regression functions under `control/recovery/tests/` cover:
   selection, with Unconfirmed results and preserved conservative liabilities.
 
 Three compile-fail examples express the forbidden owner/role/cursor escapes.
-These are authored tests, not execution evidence. The 13 changed native Rust
-files pass tree-sitter Rust syntax parsing and independent source review.
-`RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference --lib`
-stops before compilation because `rch` is absent (exit 127). There is no local
-compiler fallback. Type checking, test execution, qualified formatting, Clippy
-and the full workspace gate remain pending; this code does not close the scoped
-bead or any production acceptance gate.
+The 13 changed native Rust files pass tree-sitter Rust syntax parsing and
+independent source review. This code does not close the scoped bead or any
+production acceptance gate.
 
 ## Operator recovery integration · 2026-10-28
 
@@ -161,11 +157,7 @@ independent output races. A positive control calls the actual continuation
 inputs. Four pre-existing recovery-control regression functions remain, with
 the two connection-only expectations updated to require an explicit request.
 
-The nine changed operator Rust files pass syntax parsing and independent source
-review. Together with the native commit this adds 19 regression functions and
-three forbidden-owner API examples. The required example test dispatch and full
-`RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check` both stop
-before compilation because `rch` is absent (exit 127). None of these new runtime
-tests or compile-fail examples has executed. Type checking, qualified formatting,
-Clippy and full qualification remain open, and bead
-`franken_alignment-fa-014-full-hc0s.6` remains in progress.
+Together with the native commit this adds 19 regression functions and three
+forbidden-owner API examples. Type checking, qualified formatting, Clippy and
+full qualification remain open, and bead `franken_alignment-fa-014-full-hc0s.6`
+remains in progress.

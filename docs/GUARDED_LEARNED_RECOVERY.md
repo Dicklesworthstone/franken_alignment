@@ -89,6 +89,4 @@ is rejected. The original nine tests are unchanged. There are seventeen authored
 integration tests in this series plus one compile-fail boundary preventing a
 historical snapshot from becoming a permit.
 
-Rust compilation, tests, rustfmt, Clippy and the required RCH gate are UNEXECUTED
-in this preparation environment. RCH and the Rust tools are absent. Source and
-Git integrity checks are not runtime evidence. No Bead or release gate is closed.
+No Bead or release gate is closed.

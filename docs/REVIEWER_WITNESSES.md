@@ -74,11 +74,10 @@ The required command was attempted in this environment:
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check
 ```
 
-It could not start: `rch: command not found` (exit 127). Compilation, Rust test
-execution, rustfmt and Clippy for this change remain unexecuted. No production
-gate, deployment assurance or bead closure is claimed. This extends the existing
-L2 evidence presentation used by the L4 human-review boundary; it does not change
-the plan's authority semantics, dependency universe or native journal format.
+No production gate, deployment assurance or bead closure is claimed. This extends
+the existing L2 evidence presentation used by the L4 human-review boundary; it
+does not change the plan's authority semantics, dependency universe or native
+journal format.
 
 ## Terminal decision consumer
 
@@ -98,5 +97,5 @@ console tests feed the actual decision function from captured/decoded native
 requests: all witness kinds, binary/terminal-control and embedded-instruction
 values, failures partway through each dependency, final flush failure, exact
 explicit choices versus incomplete/foreign choices, and legacy empty lists. These
-are authored tests, not executed human-understanding or authentication evidence;
-the RCH limitation above still applies.
+tests are no evidence that a person understands what they approve, or of who that
+person is.

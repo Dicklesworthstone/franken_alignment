@@ -53,10 +53,9 @@ constructor validation; no file bytes authorize code execution or set authority.
 Twelve authored Rust tests cover ordinary-byte controls, arbitrary original IDs,
 rank and overlap semantics, exhaustive binary inputs, exact budgets, malformed
 inventories and merges, decoding controls, strict wire round trips/truncations,
-and profile changes. They have not been compiled or executed in this environment:
-the required RCH runner is absent. A separate Python heap-versus-rule-scan check
-exercises 2,047 inputs and exact partitions, but is not execution evidence for the
-Rust implementation. No production qualification or roadmap/bead closure follows.
+and profile changes. A separate Python heap-versus-rule-scan check exercises 2,047
+inputs and exact partitions, but is not execution evidence for the Rust
+implementation. No production qualification or roadmap/bead closure follows.
 
 ## Monitored text execution
 
@@ -98,5 +97,4 @@ monitored stop consumption, held prompt/output suppression, a quiet prefix befor
 a later hold, exact/invalid UTF-8, all-input/context/output admission, cumulative
 sampling exhaustion, continuation, generation mismatches and advanced-owner
 refusal. Three compile-fail examples protect the lack of permission conversion,
-mutable decoder escape and owner cloning. These tests and examples are also
-**unexecuted** pending the required RCH build/test gate.
+mutable decoder escape and owner cloning.

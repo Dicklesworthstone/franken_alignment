@@ -6,4 +6,4 @@ Successful unchanged refreshes do not unnecessarily invalidate reviewed inputs. 
 
 Five regression functions exercise caught read unwind with a positive proposal/recapture control, unchanged-input preservation, ordinary failed reads, read-free stale preflight and all five journal replacement fault barriers. The callback seam is private; the public EvidenceFile remains sealed. No journal encoding, permit, refund or endpoint outcome law changes.
 
-Plan §§7.2, 7.6–7.8, 8.8, 16.4; FA-062/FA-INV-004 and FA-INV-014. Rust/RCH are absent in the editing environment: compilation, formatting, Clippy and these Rust tests are unexecuted. This source change does not close a bead or qualify a deployment.
+Plan §§7.2, 7.6–7.8, 8.8, 16.4; FA-062/FA-INV-004 and FA-INV-014. This source change does not close a bead or qualify a deployment.

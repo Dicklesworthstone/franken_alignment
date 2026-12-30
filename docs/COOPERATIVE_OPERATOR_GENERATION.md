@@ -55,9 +55,5 @@ refusal to adopt another numerical step; and pending-prompt recovery followed
 by the original output. Existing authenticated-stop tests remain registered.
 Fixture weights and probabilities are deterministic controls, not calibration.
 
-These tests are authored and source-reviewed but UNEXECUTED. The prescribed
-remote-only RCH test launch stops before compilation because `rch` is absent;
-`cargo`, `rustc` and `rustfmt` are absent as well. Selected-source whitespace and
-Git preimage checks are not Rust validation. No compilation, formatting, Clippy,
-workspace, performance, calibration or production qualification is claimed.
+No performance, calibration or production qualification is claimed.
 FA-111/FA-014 and their unmet acceptance conditions remain open.

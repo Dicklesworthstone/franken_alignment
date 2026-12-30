@@ -189,7 +189,6 @@ source-derived Message intake, original two-key publication and reconciliation
 through Reviewing, Authorized and Confirmed, including revocation and owner loss.
 
 These changes received independent source review. The execution environment
-became unavailable before implementation. No Rust compilation, runtime test,
-doctest, formatter, Clippy or RCH gate pass is claimed for this increment.
-Source hashes identify the submitted code only. No Bead, full packet,
-production activation or complete eligibility contract is closed.
+became unavailable before implementation. It is not qualified for
+production. Source hashes identify the submitted code only. No Bead, full
+packet, production activation or complete eligibility contract is closed.

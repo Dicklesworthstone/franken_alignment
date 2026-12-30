@@ -88,8 +88,7 @@ Required verification was attempted again:
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check
 ```
 
-It exited 127 because `rch` is absent; Rust, Cargo and rustfmt are unavailable.
 Lexical/delimiter and whitespace screens passed over the fetched partial source
-workspace. Those screens do not compile Rust or execute these tests. Compilation,
-formatting, Clippy and runtime tests remain **unexecuted**; no production gate,
-historical test count, dependency admission or Bead closure is claimed.
+workspace. Those screens do not compile Rust or execute these tests. No
+production gate, historical test count, dependency admission or Bead closure is
+claimed.

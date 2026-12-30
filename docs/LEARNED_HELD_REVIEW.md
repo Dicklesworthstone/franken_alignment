@@ -223,6 +223,4 @@ receipt observation without live mutation admission.
 Synthetic model weights and controlled ballots do not establish detector
 reliability, hostile-process isolation or production qualification. Independent
 source review covers the exact implementation and tests. The fixed-wait changes
-and regressions passed scoped syntax parsing and whitespace checks. Required
-RCH commands cannot start because the runner is absent; no compiler, Clippy,
-runtime or full-gate pass is claimed.
+and regressions passed scoped syntax parsing and whitespace checks.

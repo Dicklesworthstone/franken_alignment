@@ -84,8 +84,7 @@ stale/panicking clocks; same-counter forks and canonical changes around the
 clock; emergency-reserve preservation; all five native storage barriers for
 sent/executed histories; retained expired-unknown liabilities; and separate identity/governance roles without restored eligibility; and existing-request admission before recovery writes.
 
-These tests are authored but not compiled or executed. Required remote-only RCH
-verification is unavailable in the preparation environment. No runtime,
-formatting, Clippy, release qualification, or FA-014 closure is claimed. This is
-scoped implementation under plan 16.4/16.5/16.9, serving FI-A02; no dependency,
-executor, journal format or effect authority rule changes.
+No runtime, formatting, Clippy, release qualification, or FA-014 closure is
+claimed. This is scoped implementation under plan 16.4/16.5/16.9, serving
+FI-A02; no dependency, executor, journal format or effect authority rule
+changes.

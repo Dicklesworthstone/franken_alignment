@@ -82,7 +82,7 @@ Six additional regression functions cover the current-input publication path,
 source loss before dispatch and after dispatch, snapshot failure after automatic
 reservation, and independently configured recovery of both executed and unknown
 effects without numerical resumption, plus exact request/foreign-owner admission
-with a working numerical control. They remain unexecuted source scenarios.
+with a working numerical control.
 
 ## Regression sources and verification
 
@@ -95,10 +95,7 @@ commitment-write failure barriers and fenced reopening; report-preserving handof
 and dispatched cancellation without repeated scoring, publication or refund.
 The fixture's parameters are synthetic controls, not trained-detector evidence.
 
-The targeted command `RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p
-fa-reference driver::learned` cannot launch because `rch` is absent (exit 127).
-Rust compilation, tests, rustfmt and Clippy are UNEXECUTED. Source hash comparisons
-and whitespace checks are not runtime qualification. The full required RCH gate
-must execute against the final revision before qualification. No existing gate,
-assertion, dependency admission or license is weakened. The Beads CLI is absent;
-no bead is edited or closed by this source addition.
+The full required RCH gate must execute against the final revision before
+qualification. No existing gate, assertion, dependency admission or license is
+weakened. The Beads CLI is absent; no bead is edited or closed by this source
+addition.

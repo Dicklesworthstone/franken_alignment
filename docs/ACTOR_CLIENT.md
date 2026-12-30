@@ -45,9 +45,8 @@ malformed/injected fields, cross-request provenance, partial reads/writes, block
 flushes, interruption exhaustion, EOF, trailing frames and exact/one-over budgets.
 A compile-fail example excludes effect-permit access through the exchange.
 
-Rust compilation, formatting, Clippy, tests and doctests have not run. RCH is
-unavailable in this editing environment; source review and publication do not
-qualify executable behavior. No historical results, Beads states or production
-gates are promoted. Existing authority, journal and actor transport code retains
-its original behavior. Authentication, independent watchdogs and hostile-process
-containment remain outside this reference client.
+Source review and publication do not qualify executable behavior. No historical
+results, Beads states or production gates are promoted. Existing authority,
+journal and actor transport code retains its original behavior. Authentication,
+independent watchdogs and hostile-process containment remain outside this
+reference client.

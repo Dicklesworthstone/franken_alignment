@@ -20,4 +20,4 @@ Eight public integration regressions cover original congress/two-key execution, 
 
 This implements the filesystem reference-profile integration for plan section 7.10 / FA-118 and FA-INV-035, not the complete production passport or audit-floor campaign. It supplies no signatures, authenticated observer, actual model inference, hidden randomized stimuli, model-substitution error-rate calibration, anti-rollback root, hardware power-loss evidence or protection against a host fabricating both computation and capture. Operators must retain/protect the independent profile, passport, source and clock trust roots. Dropping an observer is not a hardware disconnect observation; explicit unavailability or the finite validity interval removes eligibility.
 
-Rust compilation, rustfmt, Clippy, tests and doctests remain unexecuted. The required RCH invocation exited 127 because rch is absent, before compilation. No original assertion, Beads state, qualified test count, shared integration-owned status or production gate was changed.
+No original assertion, Beads state, qualified test count, shared integration-owned status or production gate was changed.

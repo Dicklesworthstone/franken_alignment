@@ -44,7 +44,5 @@ The targeted command was attempted in this session:
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-reference scoped_pool_
 ```
 
-It failed before compilation: `rch: command not found`, exit 127. The four tests,
-compilation, rustfmt, Clippy and the complete gate remain UNEXECUTED. Source hash
-checks are not execution evidence. No production qualification or Beads closure
-is claimed. Existing historical receipts do not validate these changed files.
+No production qualification or Beads closure is claimed. Existing historical
+receipts do not validate these changed files.

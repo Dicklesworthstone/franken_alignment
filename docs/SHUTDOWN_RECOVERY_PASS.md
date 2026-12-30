@@ -84,8 +84,7 @@ not silently replaying the old intent or treating a saved timestamp as current.
 Six additional authored regression tests cover mixed completed/pending/unvisited
 members at the visit ceiling, no-write confirmation, unstopped and missing evidence,
 all five completion barriers followed by reopening, whole-roster/clock/attempt
-admission, and selection of the latest visit rather than an older success. These
-Rust tests are unexecuted under the same RCH limitation stated below.
+admission, and selection of the latest visit rather than an older success.
 
 ## Implementation and verification status
 
@@ -101,9 +100,6 @@ bindings; all five intent-storage barriers; a completed native shutdown followed
 by a coordinator byte-limit failure; stale per-domain clocks; fresh confirmation
 at the visit ceiling after restart; and refusal to reuse an earlier pass's success.
 
-The required RCH gate cannot start here (`rch: command not found`, exit 127), and
-Rust/Cargo/rustfmt are absent. These Rust tests, the compile-fail example,
-compilation, formatting and Clippy remain **unexecuted**. Source hashes and local
-lexical/delimiter/whitespace/patch-application checks do not qualify runtime behavior.
-No dependency, domain/coordinator wire format, production gate or Bead closure is
-changed by this work.
+Source hashes and local lexical/delimiter/whitespace/patch-application checks do not
+qualify runtime behavior. No dependency, domain/coordinator wire format, production
+gate or Bead closure is changed by this work.

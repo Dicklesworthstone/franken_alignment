@@ -79,11 +79,8 @@ every byte cut of an interrupted continuation, exact reserved capacity, and
 same-length corruption. Successful continuations are compared to the original
 single-record encoder and reducer; injected I/O failures are not power-cut tests.
 
-The new tests have NOT executed. The preparation environment lacks the required
-remote-only `rch` launcher; compilation, Rust tests, rustfmt and Clippy remain
-unverified. Source hash and whitespace checks do not qualify Rust behavior.
-No packet or bead is closed, and no old execution receipt qualifies this source.
-The independent integrated verification remains:
+No packet or bead is closed, and no old execution receipt qualifies this
+source. The tests run with:
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-journal batch_recovery
@@ -101,9 +98,8 @@ cancel inside each record, add a legal but conflicting record AFTER successful
 inspection, and finish a cancelled reserved tail at both exact lifetime limits.
 A former inspection result is not a reusable authorization to skip verification.
 
-These four functions are also authored but unexecuted under the same RCH
-limitation. The full set comprises twelve new regression functions, with no
-changes to existing test assertions or wire-format expectations.
+The full set comprises twelve new regression functions, with no changes to
+existing test assertions or wire-format expectations.
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-journal --test file_batch_resume
@@ -168,10 +164,8 @@ an already acknowledged group. One compile-fail example checks one-use handoff.
 Together with the eight synchronous and four previously prepared public tests,
 22 new regression functions are authored across these two source increments.
 
-These tests remain UNEXECUTED. The targeted public suite, private resumption
-suite and full gate again stopped before compilation because `rch` is absent
-(exit 127). No compiler, formatter, Clippy, performance or deployment pass is
-claimed. Existing tests and the independent single-record encoder are unchanged.
+No performance or deployment qualification is claimed. Existing tests and
+the independent single-record encoder are unchanged.
 
 ```sh
 RCH_REQUIRE_REMOTE=1 rch exec -- cargo test --locked -p fa-journal --test file_batch_resume

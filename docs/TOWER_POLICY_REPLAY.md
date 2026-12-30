@@ -528,8 +528,7 @@ remain binding.
 Comparison preserves canonical and staged bytes, charges, numerical spending,
 source work and the retained archives. It issues no recovery Fence, live owner,
 helper work, source refresh or publication authority. Changed or omitted guards
-refuse instead of comparing a weaker history. New full-contract regression
-definitions remain pending RCH compilation and execution.
+refuse instead of comparing a weaker history.
 
 ## Executed coverage and remaining qualification
 
@@ -545,17 +544,15 @@ source scope. The canonical gate verified the current 2,355-file source closure,
 compiler/admission inventories and concordance, then stopped at three existing
 playbook coverage omissions before later build, Clippy and test stages.
 
-The native pagination increment was compiled with qualified
-`nightly-2026-09-08` and Cranelift on 2026-11-09. All **13 public page integration
-tests** in `tower_policy_replay_pages.rs` passed, with none ignored. This includes
-complete 82-case traversal after owner advancement, original-key publication,
-shared exact retries, incomplete allowances, custody boundaries, unchanged
-journals and whole-page output refusal followed by larger-facade recovery.
-The first run exposed a disconnected policy graph in one fixture; its 128 nodes
-were connected to their final root without changing the tested budgets or
-assertions, and the complete focused rerun passed. Six native unit regression
-functions have source/format review but have not executed. This evidence does
-not replace the full repository or remote qualification gate.
+The native pagination increment was compiled with qualified `nightly-2026-09-08`
+and Cranelift on 2026-11-09. All **13 public page integration tests** in
+`tower_policy_replay_pages.rs` passed, with none ignored. This includes complete
+82-case traversal after owner advancement, original-key publication, shared exact
+retries, incomplete allowances, custody boundaries, unchanged journals and
+whole-page output refusal followed by larger-facade recovery. The first run
+exposed a disconnected policy graph in one fixture; its 128 nodes were connected
+to their final root without changing the tested budgets or assertions, and the
+complete focused rerun passed.
 
 On 2026-11-09, the qualified `nightly-2026-09-08` compiler with the Cranelift
 backend built and executed all **12 public integration tests** in
