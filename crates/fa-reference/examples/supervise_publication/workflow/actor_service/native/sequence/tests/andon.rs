@@ -589,19 +589,23 @@ fn resident_native_evaluation_keeps_original_cases_and_candidate_limits_across_f
 
 #[test]
 fn a_label_can_come_after_the_time_of_the_first_request_is_over() {
-    const FIRST_MS: u64 = 8_000;
+    const FIRST_MS: u64 = 14_000;
     let root = Root::new();
-    let (config, mut entries, mut reviewer) = selected(&root, true);
-    assert!(config.timing.runtime_ms > FIRST_MS);
-    entries[0].actor.runtime_ms = FIRST_MS;
+    let (mut config, mut entries, mut reviewer) = selected(&root, true);
+    // A request must last longer than its review may take, and the clock is real.
+    assert!(FIRST_MS > config.timing.reveal_ms + 3_000);
+    config.timing.runtime_ms = 60_000;
     for entry in &mut entries {
+        entry.actor.runtime_ms = config.timing.runtime_ms;
         entry.actor.reply_ms = 500;
     }
+    entries[0].actor.runtime_ms = FIRST_MS;
     reviewer.runtime_ms = config.timing.runtime_ms;
     let reader = Reader::new(&config, &entries[0]);
     // One look at the case and one label. Then the evaluator has finished.
     let mut peer = EvaluatorProcess::start(&root, &entries[0].actor, 2);
-    let evaluator = peer.selected.clone();
+    let mut evaluator = peer.selected.clone();
+    evaluator.runtime_ms = config.timing.runtime_ms;
     let (history, anchor) = history(&root, &config, &entries, &reviewer, None);
     let (offered, offers) = mpsc::channel();
     let (release, decisions) = mpsc::channel();

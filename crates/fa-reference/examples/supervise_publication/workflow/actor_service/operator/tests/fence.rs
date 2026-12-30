@@ -488,6 +488,7 @@ fn a_service_whose_stop_could_be_out_of_reach_does_not_start() {
     assert_eq!(short.files(), before);
     // An operator who only looks may leave early.
     short.settings.fence = None;
+    short.settings.inspection_queries = 1;
     check(&short).unwrap();
     drop(short.start());
 

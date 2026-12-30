@@ -440,17 +440,21 @@ fn resident_native_operator_fault_is_not_fence_and_later_fence_preserves_the_pre
 
 #[test]
 fn a_later_request_can_be_stopped_after_the_time_of_the_first_is_over() {
-    const FIRST_MS: u64 = 8_000;
+    const FIRST_MS: u64 = 11_000;
     let root = Root::new();
-    let (config, mut entries, mut reviewer) = selected(&root, false);
-    assert!(config.timing.runtime_ms > FIRST_MS);
-    entries[0].actor.runtime_ms = FIRST_MS;
+    let (mut config, mut entries, mut reviewer) = selected(&root, false);
+    // A request must last longer than its review may take.
+    assert!(FIRST_MS > config.timing.reveal_ms);
+    config.timing.runtime_ms = 60_000;
     for entry in &mut entries {
+        entry.actor.runtime_ms = config.timing.runtime_ms;
         entry.actor.reply_ms = 500;
     }
+    entries[0].actor.runtime_ms = FIRST_MS;
     reviewer.runtime_ms = config.timing.runtime_ms;
     let reader = Reader::new(&config, &entries[0]);
-    let chosen = selection(&root, &entries[0].actor, 1, true);
+    let mut chosen = selection(&root, &entries[0].actor, 1, true);
+    chosen.settings.runtime_ms = config.timing.runtime_ms;
     let settings = chosen.settings.clone();
     let actor = entries[0].actor.clone();
     let (offered, offers) = mpsc::channel();

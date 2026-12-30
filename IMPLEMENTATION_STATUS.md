@@ -2,7 +2,7 @@
 
 ## 2026-12-29 · One hung member no longer keeps the stop from the fleet
 
-**Lint is clean, the tests have not run yet.** `stop-fleet` connected to every member, one after the other, and sent the
+**The tests pass on Linux.** `stop-fleet` connected to every member, one after the other, and sent the
 first stop only after the last connection (`franken_alignment-control-proof-4i1u.28`,
 [contract](docs/LIVE_FLEET_STOP.md)). The kernel holds a connection back while the queue of the socket is full, and nothing
 can interrupt that. A supervisor that hangs is enough, together with somebody who keeps knocking at its stop socket, and an
@@ -16,7 +16,7 @@ The operator's own files are still read one after the other. Keep them on a disk
 
 ## 2026-12-29 · One stop for a whole series
 
-**Lint is clean, the tests have not run yet.** An ordinary service for several requests (`--requests 7,8,9`) closed its
+**Tested on Linux, except for the shared allowance.** An ordinary service for several requests (`--requests 7,8,9`) closed its
 stop socket after every request and opened it again under the next number
 (`franken_alignment-control-proof-4i1u.27`, [contract](docs/LIVE_STOP_CONTROL.md)). A stop that arrived in between was
 lost. The operator had to name the request that had its turn, and the AI decides how fast the turns change: a request that
@@ -26,7 +26,8 @@ request. The learned and the native series never had this fault.
 Now the first number stops the run at any time. Every later number works too, from the turn of its request on, and no
 socket is closed before the service ends. All of them share one allowance for strangers. A new test lets an AI send
 requests that are refused at once, as fast as the service takes them. At most two more may be recorded after a stop has
-connected. The test also prints how long each stop took.
+connected. In the first run it was one each time. From the connection to the finished receipt the three stops took 3.3,
+3.3 and 4.5 ms. That is one run on one test machine, not a bound.
 
 A blocked file operation can still delay a stop. There is no hard time limit.
 
@@ -61,10 +62,14 @@ The sockets of the governor (new rules) and of the evaluator (labels) had the th
 every look at an empty socket as a call, so at a poll interval of 5 ms they closed after about five and a half quiet
 minutes (`franken_alignment-control-proof-4i1u.26`). And in a native series they ended with the first request. Now all
 three services wait for their process in the same function, `BoundSocket::next_from`, waiting costs nothing, and all three
-stay for the whole series. The tests of this part have not run yet.
+stay for the whole series. Of the tests of this part only the governor's stay for the series has run, and it passed.
 
-The tests of the verb passed for the first change, except three whose expectations or whose code had to be corrected; the
-corrected ones and the tests of the other three changes have not run yet. The older tests that try an older point do so
+The tests of the verb passed for the first change, except three whose expectations or whose code had to be corrected.
+Of these and of the tests of the other three changes only some have run since. A stop that was prepared before the AI
+asked again still stops the run, and a series that would outlive its remote stop does not start. Two tests failed
+because their setups were wrong. One gave the first request less time than its review may take, so the service refused
+the review. The other left the operator without any work, which is refused too. Both are corrected and wait for their
+next run. The older tests that try an older point do so
 on a run that is stopped already, and that is still `stale_predecessor`.
 
 Limits: how long a busy service takes to read the operator's next message isn't measured. A flood of connections can make
