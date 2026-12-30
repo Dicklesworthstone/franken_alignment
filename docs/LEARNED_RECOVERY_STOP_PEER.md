@@ -100,7 +100,13 @@ is required. The client may wait for complete guarded replay before receiving
 its challenge. It receives the native acknowledgment and pending/drained state,
 not proof that replay was preempted or an unknown remote effect was undone.
 
-The original workflow logical and elapsed limits remain in force. The peer
+The start's own logical and elapsed limits end it only while no verified Stop
+peer waits. Once one waits, the replay goes on to its end and only that peer's
+allowance counts (`runtime_ms` of its profile). Until 2026-12-30 a start that ran
+out of time during replay dropped the waiting Stop: the person was told
+`unconfirmed`, and the next start knew nothing of it. Being late lets nothing run,
+because after that point only a recorded Stop, or a failed start that writes
+nothing, can follow. The peer
 session's finite elapsed budget begins when kernel admission succeeds and is
 not restarted at Ready. The same candidate quota survives every checkpoint.
 Malformed, truncated, silent or expired exchanges terminate startup before live
@@ -156,6 +162,30 @@ inputs. Four pre-existing recovery-control regression functions remain, with
 the two connection-only expectations updated to require an explicit request.
 
 Together with the native commit this adds 19 regression functions and three
-forbidden-owner API examples. Type checking, qualified formatting, Clippy and
-full qualification remain open, and bead `franken_alignment-fa-014-full-hc0s.6`
-remains in progress.
+forbidden-owner API examples. They pass in the official check at `48e318b0`.
+
+## After the Fence, before the live source · 2026-12-30
+
+A start with a new topology file has one more step. The recovered owner has
+written its Fence, and then it reads the files it will watch. Until those are
+bound there is no live driver, and the sealed target from above is already gone.
+
+A Stop that arrived there used to end that one start without being recorded. The
+person got no answer, and **the next start would have gone live**.
+
+Now the recovered owner records it itself. The protocol, the peer, its admission
+quota and what is left of its session budget are the same; the stop uses the
+reserve kept for it (`StopControlConnection::step_owner`). No live source is
+bound and nothing is sent. Every later start finds the run stopped. The start
+ends with `native Stop acknowledged at revision ...; startup terminated before
+live source binding`, and the archives chosen for this start are written up to
+and including the Stop. This holds for learned runs, for learned runs with an
+evaluator, and for native generated runs.
+
+A peer that connects in this step and then hangs up or sends something else ends
+the start as well. Nothing is recorded then, and the message says so: `no Stop is
+confirmed as recorded`. Whoever wanted to stop the run has to ask again.
+
+One case stays as it was. While a run is being created for the first time there
+is no history yet in which a Stop could be written, so a peer that arrives then
+only ends the creation.

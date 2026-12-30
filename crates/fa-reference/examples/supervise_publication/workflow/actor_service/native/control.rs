@@ -4,7 +4,10 @@
 
 use super::super::evaluator;
 use super::super::operator::Service;
-use super::{Config, Deadline, ElapsedTick, FileHumanReviewer, FileSupervisedDriver, PeerProfile};
+use super::{
+    Config, Deadline, ElapsedTick, FileHumanReviewer, FileOversight, FileSupervisedDriver,
+    PeerProfile,
+};
 use crate::workflow::control::Control as StopControl;
 use fa_reference::action::consequence::delivery::persistent::observed::{
     decoder::checkpoint::stream::FileDecoderStreamCheckpoint, guarded::anchored::FileHistoryAnchor,
@@ -321,12 +324,37 @@ impl Control {
         self.stop.native_stop(driver, time)
     }
 
+    /// Record a Stop that arrived after the recovery Fence and before the live source is
+    /// bound. The start ends either way; the text says whether the Stop is recorded.
+    pub(super) fn stop_before_live<F>(
+        &mut self,
+        host: &mut FileOversight,
+        reviewer: &FileHumanReviewer,
+        deadline: &Deadline,
+        time: &mut F,
+    ) -> String
+    where
+        F: FnMut() -> ElapsedTick,
+    {
+        if let Some(evaluator) = &mut self.evaluator {
+            evaluator.retire();
+        }
+        self.stop.stop_before_live(host, reviewer, deadline, time)
+    }
+
     pub(super) fn native_cleanup_started(&self) -> bool {
         self.stop.native_cleanup_started()
     }
 
-    pub(super) fn recovery_pending_peer(&mut self) -> Result<bool, String> {
-        self.stop.recovery_pending_peer()
+    pub(super) fn recovery_boundary<F>(
+        &mut self,
+        deadline: &Deadline,
+        time: &mut F,
+    ) -> Result<bool, String>
+    where
+        F: FnMut() -> ElapsedTick,
+    {
+        self.stop.recovery_boundary(deadline, time)
     }
 
     pub(super) fn recovery_operation(&self) -> Result<u64, String> {

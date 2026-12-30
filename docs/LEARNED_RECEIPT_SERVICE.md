@@ -231,6 +231,8 @@ or initiate another reconciliation.
 
 The SAME existing bounded `serve_session` peer loop services the port. It retains
 one service window, candidate quota and original peer session across reconnects.
+The quota counts the actor's own connections. Another process that connects is turned
+away unread and uses up only time of that window.
 There is no second wire parser, outcome reducer, policy read, helper, human
 channel, authority or effect executor in this path. Transport counts printed to
 stderr do not certify effect success, receipt currency or resolved liabilities.

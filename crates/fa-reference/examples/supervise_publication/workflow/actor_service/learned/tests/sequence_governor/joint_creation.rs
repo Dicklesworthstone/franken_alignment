@@ -2,7 +2,9 @@
 //! governance. A joint guard never fabricates held-out qualification or an
 //! effect key; the existing numerical, source and human gates remain live.
 use super::*;
-use crate::workflow::actor_service::learned::campaigns;
+use crate::workflow::actor_service::learned::{campaigns, tests::checked_publication as witnesses};
+use fa_reference::action::Scope;
+use fa_reference::action::consequence::delivery::persistent::observed::publication::witnesses::producer::FilePublicationProducer;
 
 const JOINT: &str = r#"{"id":71,"generation":1,"minimum_safe_roots":1,"minimum_violation_roots":1,"maximum_escape_ppm":0,"maximum_false_stop_ppm":0,"max_cases":4,"max_member_outcomes":16}"#;
 
@@ -17,6 +19,50 @@ pub(super) fn install(config: &Config, paths: &[PathBuf], entries: &mut [residen
         fs::write(path, envelope(&original, JOINT)).unwrap();
         entry.loaded = recipe::load(path, config, true).unwrap();
         assert!(entry.loaded.generation.required_held_out_joint().is_some());
+    }
+}
+
+/// Every release of these recipes reads the evidence of a separate producer once more at
+/// the very end. The producer has spoken once.
+pub(super) fn require_witnesses(
+    root: &Root,
+    config: &Config,
+    paths: &[PathBuf],
+    entries: &mut [resident::Entry],
+) -> FilePublicationProducer {
+    let later = paths[1..]
+        .iter()
+        .map(|path| fs::read_to_string(path).unwrap())
+        .collect::<Vec<_>>();
+    let producer = witnesses::provision(root, config, &paths[0], true, false);
+    for (path, recipe) in paths[1..].iter().zip(&later) {
+        fs::write(path, witnesses::envelope(root, recipe)).unwrap();
+    }
+    for (path, entry) in paths.iter().zip(entries) {
+        entry.loaded = recipe::load(path, config, true).unwrap();
+        let generation = &entry.loaded.generation;
+        assert!(generation.required_publication_validation().is_some());
+        assert!(generation.required_held_out_joint().is_some());
+    }
+    producer
+}
+
+/// Key 99 is nobody's business. The releases rest on key 1 not being there.
+pub(super) fn speak_again(producer: &mut FilePublicationProducer, scope: Scope, changed: bool) {
+    let keys: &[u64] = if changed {
+        &[0, 1, 2, 4]
+    } else {
+        &[0, 2, 4, 99]
+    };
+    producer
+        .publish(1, witnesses::structured(scope, 2, keys), ElapsedTick(1001))
+        .unwrap();
+}
+
+#[test]
+fn governed_joint_baseline_reads_the_final_evidence_again_after_the_person_has_approved() {
+    for changed in [false, true] {
+        governed_publication_checked(ReviewDecision::Approve, true, None, Some(changed));
     }
 }
 

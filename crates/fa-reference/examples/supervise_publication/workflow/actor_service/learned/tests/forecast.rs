@@ -70,8 +70,12 @@ pub(super) fn install(
                 1,
             )
     } else {
-        assert!(original.contains("fa.learned-publication/4"));
-        original.replacen("fa.learned-publication/4", "fa.learned-publication/5", 1)
+        // Recipes of these versions already name their priorities and rounds.
+        let schema = ["fa.learned-publication/2", "fa.learned-publication/4"]
+            .into_iter()
+            .find(|schema| original.contains(schema))
+            .expect("a recipe that can take a forecast");
+        original.replacen(schema, "fa.learned-publication/5", 1)
     };
     fs::write(
         recipe,

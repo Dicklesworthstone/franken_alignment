@@ -22,7 +22,7 @@ pub(in super::super) fn open<F>(
 where
     F: FnMut() -> ElapsedTick,
 {
-    deadline.check(time())?;
+    let mut pending = control.recovery_boundary(deadline, time)?;
     let mut recovery =
         FileOversight::begin_open_guarded_generated_text_stream_from_source_anchored(
             &config.store,
@@ -35,7 +35,6 @@ where
         )
         .map_err(debug)?;
     let total = recovery.progress().total_events;
-    let mut pending = false;
     loop {
         let progress = recovery.progress();
         if progress.total_events != total
@@ -56,8 +55,7 @@ where
         }
         // Ready has its own checkpoint. A Stop accepted after the final event
         // still wins before staging cleanup, the sole Fence and live role return.
-        deadline.check(time())?;
-        pending |= control.recovery_pending_peer()?;
+        pending |= control.recovery_boundary(deadline, time)?;
         if progress.status == FileGeneratedSourceRecoveryStatus::Ready {
             if pending {
                 let target = recovery

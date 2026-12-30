@@ -50,6 +50,8 @@ pub(super) enum Behavior {
     Reconnect,
     Cancel,
     InvalidThenValid,
+    /// Another process has knocked more often than this actor may connect.
+    AfterStrangers,
 }
 
 pub(super) fn actor_profile(root: &Root, config: &Config, request: u64) -> Profile {
@@ -227,6 +229,9 @@ pub(super) fn actor(
     behavior: Behavior,
 ) -> thread::JoinHandle<WireResponse> {
     thread::spawn(move || {
+        if matches!(behavior, Behavior::AfterStrangers) {
+            crate::test_sockets::strangers(&profile.socket, profile.candidates + 1);
+        }
         let started = Instant::now();
         let mut client = client(&profile);
         let proposal =
@@ -425,6 +430,31 @@ fn actual_peer_publication_uses_all_three_original_predictor_modes_and_the_accep
             ElapsedTick(50_000)
         );
     }
+}
+
+#[test]
+fn strangers_do_not_use_up_the_learned_actors_connections() {
+    let root = Root::new();
+    let (_, path, _) = setup(&root, Model::Plain);
+    let (result, peer, _) = run_peer(
+        &root,
+        &path,
+        Behavior::AfterStrangers,
+        Some(ReviewDecision::Approve),
+        ElapsedTick(50_000),
+        None,
+    );
+    assert!(result.failure.is_none(), "{:?}", result.failure);
+    assert!(matches!(
+        peer.result,
+        Ok(Knowledge::Known {
+            value: ActorOutcome::Executed,
+            ..
+        })
+    ));
+    let state = inspect(&root, &path);
+    assert_eq!((state.executions, state.payload.as_slice()), (1, &b"A"[..]));
+    assert!(state.stop.is_none());
 }
 
 #[test]
@@ -902,12 +932,15 @@ fn rejected_kernel_credentials_cannot_admit_or_observe_a_learned_publication() {
                     assert_eq!(socket.read(&mut [0; 1]).unwrap(), 0);
                 }));
             }
-            ElapsedTick(1000)
+            // It uses up nothing, so the run waits for its actor until time is up.
+            let turned_away = peer.as_ref().is_some_and(thread::JoinHandle::is_finished);
+            ElapsedTick(if turned_away { 1_000_000 } else { 1000 })
         },
     )
     .unwrap();
     peer.unwrap().join().unwrap();
-    assert!(result.failure.is_some());
+    let failure = result.failure.unwrap();
+    assert!(failure.contains("deadline reached"), "{failure}");
     assert_eq!(result.cleanup_pending, 0);
     let state = inspect(&root, &path);
     assert_eq!(state.executions, 0);

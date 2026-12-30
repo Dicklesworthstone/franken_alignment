@@ -337,6 +337,15 @@ disclosure custodian for that exact owner revision. This operator bootstrap can
 append ordinary source/time events. It is not a precheck request, and no actor
 frame can ask for another bootstrap.
 
+The check is only advice, so what concerns only the check costs only the check. If the
+evidence file cannot be read or is not valid evidence at that moment, if the evidence is
+too old once it is read, or if the check's own `runtime_ms` is over before its endpoint is
+ready, there is no check for this request. The service prints why, a Tower `check` is
+answered with `CapabilityUnsupported`, and the request can still be submitted and reviewed
+with a fresh reading of the evidence. A later request in a schedule gets its own check.
+A policy epoch other than the profile's, a clock that goes back, a journal that cannot be
+written and the end of the run's own time still end the run.
+
 Every sidecar scheduling turn checks the original revision, half-open source
 lease, monotonic scheduler-clock floor and elapsed allowance before any accept
 or drive. Its lifetime is bounded by the source lease, profile runtime and
@@ -345,9 +354,10 @@ permanently retires the sidecar; a later clock or connection cannot revive it.
 Results still describe their captured `observed_at`, not an assertion about a
 future submission or an unobserved producer change.
 
-At most one candidate is accepted per turn, and the native drive enters at most
-one frame with bounded socket work. Kernel UID/GID and optional PID checks happen
-before request bytes are read. Candidate attempts, admitted connections, entered frames
+At most one connection of the actor is accepted per turn, and the native drive enters
+at most one frame with bounded socket work. Kernel UID/GID and optional PID checks happen
+before request bytes are read. Another process is turned away and uses up nothing, up to
+32 of them per turn. The actor's candidate attempts, admitted connections, entered frames
 and native queries retain their original separate lifetime allowances across
 reconnects. Complete malformed requests spend parser work, not a new source read;
 lost replies never refund a completed evaluation.

@@ -229,8 +229,7 @@ where
             let custody = custody.expect("recovery custody admitted");
             let mut pending = false;
             let history = selection.history(&config, &mut || {
-                deadline.check(time())?;
-                pending |= control.recovery_pending_peer()?;
+                pending |= control.recovery_boundary(&deadline, &mut time)?;
                 Ok(())
             })?;
             let mut base = profile.requirements(&config);
@@ -252,8 +251,7 @@ where
             .map_err(guarded::unconfirmed)?;
             history.check_extent(recovery.progress().total_events)?;
             loop {
-                deadline.check(time())?;
-                pending |= control.recovery_pending_peer()?;
+                pending |= control.recovery_boundary(&deadline, &mut time)?;
                 let progress = recovery.progress();
                 if progress.status == FileGuardedRecoveryStatus::Ready {
                     break;

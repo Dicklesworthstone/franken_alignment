@@ -807,6 +807,82 @@ fn original_recovery_stop_retains_both_archives_even_after_its_acknowledgment_de
 }
 
 #[test]
+fn a_stop_after_the_fence_is_recorded_before_any_live_source_and_kept_in_both_archives() {
+    // Late: the start runs out of time before the live source is bound.
+    for (stop, late) in [(true, false), (true, true), (false, false), (false, true)] {
+        let root = Root::new();
+        let (config, native) = pending(&root, false);
+        let before = checkpoint(&root, 1);
+        let retained = history(&config, &root, Some(1), 2);
+        let selected = mediated::Selection::read(
+            &config,
+            &recovery_profile(&root, 1, 2, 2, true),
+            true,
+            Some(&retained),
+            None,
+        )
+        .unwrap();
+        let (_, reviewer) = profiles(&root, &config);
+        let mut control = Control::new(&config, 91, Some(&reviewer)).unwrap();
+        let mut custody = mediated::Custody::admit(&config, &selected, Some(&retained)).unwrap();
+        let original = bootstrap::selection(&config, &native, None).unwrap();
+        let deadline = Deadline {
+            logical: ElapsedTick(10_000),
+            started: Instant::now(),
+            wall: Duration::from_secs(20),
+        };
+        let mut time = || ElapsedTick(1001);
+        let (mut host, human, _) = custody
+            .start(
+                &config,
+                &native,
+                original,
+                None,
+                &mut control,
+                &deadline,
+                &mut time,
+            )
+            .unwrap();
+        let fenced = host.revision();
+        assert_eq!(fenced, before.history_anchor().revision() + 1);
+        let client = stop.then(|| stopping(&reviewer));
+        let mut time = || ElapsedTick(if late { 20_000 } else { 1001 });
+        let bound = custody.bind_live(
+            &config,
+            &mut host,
+            &human,
+            &mut control,
+            &deadline,
+            &mut time,
+        );
+        let Some(client) = client else {
+            // Nobody called: the same start binds its live source, if it is in time.
+            assert_eq!(bound.is_err(), late, "{bound:?}");
+            assert!(host.inspect().stop.is_none());
+            assert_eq!(host.revision(), fenced + u64::from(!late));
+            continue;
+        };
+        let error = custody
+            .retain(&host, bound)
+            .expect_err("a stopped owner must not go live");
+        assert!(
+            error.starts_with("native Stop acknowledged")
+                && error.contains("terminated before live source binding"),
+            "{error}"
+        );
+        assert!(!error.contains("failed"), "{error}");
+        assert!(client.join().unwrap().drained());
+        let state = host.inspect();
+        assert_eq!(state.stop.as_ref().unwrap().request().operation, 91);
+        let saved = checkpoint(&root, 2);
+        assert_eq!(saved.history_anchor().revision(), state.revision);
+        assert_eq!(saved.work(), before.work());
+        assert_eq!(saved.last_operation(), before.last_operation());
+        assert!(!saved.available());
+    }
+}
+
+#[test]
 fn poisoned_native_persistence_cannot_export_the_last_healthy_cut_as_current_custody() {
     let root = Root::new();
     let config = configured_at(&root, 0);

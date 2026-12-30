@@ -6,6 +6,8 @@
 
 #[path = "learned_file_convene/fixture.rs"]
 mod fixture;
+#[path = "learned_file_convene/gates.rs"]
+mod gates;
 #[path = "support/file_oversight.rs"]
 mod legacy;
 #[path = "mediated_predictive_learned_recovery/native_fixture.rs"]

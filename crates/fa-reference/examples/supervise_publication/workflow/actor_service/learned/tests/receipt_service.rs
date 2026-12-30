@@ -653,7 +653,7 @@ fn expiry_after_reconciliation_reports_acknowledgment_and_retains_the_original_e
 }
 
 #[test]
-fn rejected_kernel_credentials_return_no_receipt_and_consume_the_original_candidate_quota() {
+fn rejected_kernel_credentials_return_no_receipt_and_use_up_nothing() {
     let mut case = Case::new(Some(true), Cut::Confirmed);
     let before = case.files();
     case.actor.actor = PeerPolicy::new(
@@ -665,23 +665,31 @@ fn rejected_kernel_credentials_return_no_receipt_and_consume_the_original_candid
     case.actor.candidates = 1;
     case.actor.connections = 1;
     let mut peer = None;
-    let result = service::serve(
+    let turned_away = Cell::new(0);
+    let report = service::serve(
         &case.config,
         &case.loaded,
         &case.actor,
         None,
         Mode::Passive,
         || panic!("passive service cannot acquire time"),
-        &mut || Duration::ZERO,
-        &mut |_| {
-            assert!(peer.is_none());
-            let socket = crate::test_directory::connect(&case.actor.socket);
-            socket.set_nonblocking(true).unwrap();
-            peer = Some(socket);
+        &mut || {
+            if turned_away.get() == 3 {
+                Duration::from_millis(100)
+            } else {
+                Duration::ZERO
+            }
         },
-    );
-    assert!(result.is_err());
-    crate::test_sockets::assert_closed(peer.as_mut().unwrap());
+        &mut |_| {
+            if let Some(socket) = &mut peer {
+                crate::test_sockets::assert_closed(socket);
+                turned_away.set(turned_away.get() + 1);
+            }
+            peer = Some(crate::test_directory::connect(&case.actor.socket));
+        },
+    )
+    .unwrap();
+    assert_eq!((report.candidates, report.frames), (0, 0));
     assert_eq!(case.files(), before);
     assert!(!case.actor.socket.exists());
 }

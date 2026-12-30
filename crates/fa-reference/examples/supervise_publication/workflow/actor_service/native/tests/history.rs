@@ -372,7 +372,11 @@ fn native_history_retains_authenticated_stop_even_after_acknowledgment_deadline_
         assert_eq!(after.executions, 0);
         assert_eq!(after.control.ledger.charged, 0);
         assert_eq!(after.stop.unwrap().request().operation, 91);
-        assert!(control.recovery_pending_peer().is_err());
+        assert!(
+            control
+                .recovery_boundary(&deadline, &mut || ElapsedTick(1001))
+                .is_err()
+        );
         assert_eq!(archive::load(&output).unwrap(), retained);
     }
 }

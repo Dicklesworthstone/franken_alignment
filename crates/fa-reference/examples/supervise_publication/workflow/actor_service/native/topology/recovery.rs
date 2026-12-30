@@ -128,7 +128,7 @@ pub(super) fn open_selected<F>(
 where
     F: FnMut() -> ElapsedTick,
 {
-    deadline.check(time())?;
+    let mut pending = control.recovery_boundary(deadline, time)?;
     let anchor = history
         .input()
         .ok_or("native topology recovery requires an independent history anchor")?;
@@ -161,7 +161,6 @@ where
     // A genuine later journal may include more source work. The retained pair
     // must describe its COMPLETE cut before either numerical replay or Fence.
     source.check_extent(total)?;
-    let mut pending = false;
     loop {
         let progress = recovery.progress();
         if progress.total_events != total
@@ -180,8 +179,7 @@ where
             FileGeneratedSourceRecoveryStatus::Replaying
             | FileGeneratedSourceRecoveryStatus::Ready => {}
         }
-        deadline.check(time())?;
-        pending |= control.recovery_pending_peer()?;
+        pending |= control.recovery_boundary(deadline, time)?;
         if progress.status == FileGeneratedSourceRecoveryStatus::Ready {
             if !pending && let Some((request, previous)) = recorded {
                 let Cursor::Evaluated(run) = &recovery else {
@@ -196,8 +194,7 @@ where
                     None => run.recorded_message(request, inputs.generation, &inputs.request),
                 }
                 .map_err(debug)?;
-                deadline.check(time())?;
-                pending = control.recovery_pending_peer()?;
+                pending = control.recovery_boundary(deadline, time)?;
             }
             if pending {
                 let target = recovery

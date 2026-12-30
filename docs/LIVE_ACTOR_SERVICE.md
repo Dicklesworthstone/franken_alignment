@@ -102,9 +102,14 @@ release the charge of an already dispatched or unknown effect.
 
 Socket loss alone is not cancellation or nonexecution. An accepted job continues
 under the original deadline and controls; reconnects authenticate again and retain
-the same ticket session and lifetime connection cap. All accepted/rejected
-connection candidates count toward one fixed service cap. No rejection refreshes
-that cap. Source failures remain redacted on the actor wire.
+the same ticket session and lifetime connection cap. Source failures remain redacted
+on the actor wire.
+
+`candidate_limit` counts the actor's own connections, and the one too many ends the
+service. Another process that connects is turned away before a byte is read, up to 32 of
+them at one look, and uses up nothing. The service says so the first time it happens.
+Until 2026-12-30 such a stranger used up a place as well, so any program that may open
+the socket could end a run for good.
 
 The actor CLI sends Submit once, then polls Pending and transient OutcomeUnknown
 responses using the original exchange parser and one lifetime I/O budget. It never
@@ -197,7 +202,8 @@ model token or up to 256 tokenizer steps at a time, and before each step the ser
 the evidence again. Steps in which the judges only go on computing are not recorded. A
 finished answer is handed over one step later, after another reading of the evidence that
 is recorded. Each step still counts against `polls` in `native_review`, and the service
-does nothing else while a step computes. Give a judge that reads long material its own
+does nothing else while a step computes. `polls` is at most 65,536, and that is also the
+largest number of steps in one round, however much time there is. Give a judge that reads long material its own
 program, for example with [`ask`](COMMAND_RUNNER.md).
 
 A learned actor with a checked publication feed follows the same rule. The feed file keeps

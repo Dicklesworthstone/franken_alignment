@@ -11,6 +11,9 @@ use fa_reference::action::consequence::delivery::persistent::observed::guarded::
 };
 use fa_reference::round::review::andon::AndonBudget;
 
+/// The number of an actor request that the history of some tests already holds.
+const WITHDRAWN: u64 = 90;
+
 struct Pending {
     config: Config,
     entries: Vec<Entry>,
@@ -48,6 +51,18 @@ fn prepared_with_witnesses(
     earlier_generation: bool,
     fallback: Option<bool>,
 ) -> Pending {
+    prepared_selected(root, steps, earlier_generation, fallback, None)
+}
+
+/// With `withdrawn`, the actor has first asked to publish the earlier generation under that
+/// number and has taken the request back. Its number stays in the history.
+fn prepared_selected(
+    root: &Root,
+    steps: u64,
+    earlier_generation: bool,
+    fallback: Option<bool>,
+    withdrawn: Option<u64>,
+) -> Pending {
     assert!(matches!(steps, 3 | 4));
     let (mut config, entries, reviewer) = selected(root, true);
     let reader = Reader::new(&config, &entries[0]);
@@ -74,13 +89,35 @@ fn prepared_with_witnesses(
     host.register_andon_window(host.revision(), later).unwrap();
     accounting.windows.push(later);
     let now = crate::workflow::clock();
-    host.refresh_file_source(host.revision(), &mut config.source, now)
+    let captured = host
+        .refresh_file_source(host.revision(), &mut config.source, now)
         .unwrap();
     host.observe_time(host.revision(), now).unwrap();
     if earlier_generation {
         // A real, distinct historical generation makes a later ID collision
         // pass manifest uniqueness and reach the whole-history preflight.
         begin(&mut host, &entries[0].inputs, 6, 4);
+    }
+    if let Some(request) = withdrawn {
+        let message = FileTextMessageRequest {
+            request,
+            generation: 6,
+            generation_revision: host.decoder_text_progress(6).unwrap().generation_revision(),
+            target: host.inspect().target,
+            policy_epoch: host.inspect().control.ledger.epoch,
+            deadline: ElapsedTick(now.0 + 10_000),
+        };
+        host.submit_decoder_text_message(host.revision(), message, captured.snapshot().clone())
+            .unwrap();
+        host.cancel_request(host.revision(), request).unwrap();
+        // It was admitted. A refused request would be called denied here.
+        assert!(matches!(
+            host.request_status(request).unwrap().disposition,
+            FileRequestDisposition::Admitted {
+                stage: ActionState::Cancelled,
+                ..
+            }
+        ));
     }
     begin(&mut host, &entries[0].inputs, 7, steps);
     let numerical = host.decoder_inspection().unwrap().numerical;
@@ -203,7 +240,28 @@ fn run_pending_selected(
     fallback: Option<bool>,
 ) {
     let root = Root::new();
-    let mut pending = prepared_with_witnesses(&root, steps, earlier_generation, fallback);
+    let pending = prepared_with_witnesses(&root, steps, earlier_generation, fallback);
+    run_prepared(
+        root,
+        pending,
+        steps,
+        earlier_generation,
+        singleton,
+        approve,
+        prechecked,
+    );
+}
+
+/// The complete run on a history that the caller has prepared with these steps.
+fn run_prepared(
+    root: Root,
+    mut pending: Pending,
+    steps: u64,
+    earlier_generation: bool,
+    singleton: bool,
+    approve: bool,
+    prechecked: bool,
+) {
     if singleton {
         pending.entries.truncate(1);
     }
@@ -566,16 +624,126 @@ fn accounted_continuation_refuses_changed_intent_and_later_historical_generation
             )
             .unwrap();
         }
+        refused_before_work(
+            &root,
+            pending,
+            if fault == 2 {
+                "already exists"
+            } else {
+                "original text intent"
+            },
+        );
+    }
+}
+
+/// The start is refused after its one recovery Fence. That Fence and the archive of it are
+/// all that is written. No source is read, no token computed, nobody is asked or served.
+fn refused_before_work(root: &Root, pending: Pending, refusal: &str) {
+    let (recovery, history) = selections(root, &pending);
+    let before = pending.reader.progress(7);
+    let old_anchor = fs::read(&pending.anchor).unwrap();
+    let evaluator = inactive_peer(root, &pending.entries[0]);
+    let mut output = Output::new(&pending.entries);
+    let profiles = output.profiles.clone();
+    fs::remove_file(pending.config.source.path()).unwrap();
+    let error = run_with_andon_continuation(
+        pending.config,
+        pending.entries,
+        &pending.reviewer,
+        None,
+        None,
+        &history,
+        &pending.accounting,
+        &evaluator,
+        &recovery,
+        || {
+            assert!(!evaluator.socket_path().exists());
+            crate::workflow::clock()
+        },
+        &mut output,
+    )
+    .unwrap_err();
+    assert!(error.contains(refusal), "{error}");
+    assert!(output.documents.is_empty());
+    assert!(output.join().is_empty());
+    let current = pending.reader.publication();
+    assert_eq!(current.revision, pending.before.revision + 1);
+    assert_eq!(
+        current.control.ledger.epoch,
+        pending.before.control.ledger.epoch + 1
+    );
+    assert_eq!(
+        current.control.ledger.elapsed,
+        pending.before.control.ledger.elapsed
+    );
+    assert_eq!(
+        current.control.ledger.stages,
+        pending.before.control.ledger.stages
+    );
+    assert_eq!(current.executions, 0);
+    assert_eq!(current.control.ledger.charged, 0);
+    assert!(current.stop.is_none());
+    let after = pending.reader.progress(7);
+    assert_eq!(after.text.command(), before.text.command());
+    assert_eq!(
+        after.text.generation_revision(),
+        before.text.generation_revision()
+    );
+    assert_eq!(after.numerical.numerical, before.numerical.numerical);
+    pending.reader.no_generation(8);
+    assert_eq!(
+        archive::load(history.output_path().unwrap())
+            .unwrap()
+            .revision(),
+        current.revision
+    );
+    assert_eq!(fs::read(&pending.anchor).unwrap(), old_anchor);
+    closed(&profiles, &pending.reviewer);
+}
+
+#[test]
+fn a_continuation_refuses_an_actor_request_the_history_already_holds_and_serves_an_unused_one() {
+    // The number is wrong in the first entry, and then only in the last one.
+    for entry in [0, 2] {
+        let root = Root::new();
+        let mut pending = prepared_selected(&root, 3, true, None, Some(WITHDRAWN));
+        pending.entries[entry].actor.request = WITHDRAWN;
+        pending.entries[entry].actor.socket = root.0.join(format!("actor-{WITHDRAWN}.sock"));
+        refused_before_work(
+            &root,
+            pending,
+            &format!("native suffix request {WITHDRAWN} is already recorded"),
+        );
+    }
+    // The same history and the same entries, all with numbers that it does not hold.
+    let root = Root::new();
+    let pending = prepared_selected(&root, 3, true, None, Some(WITHDRAWN));
+    run_prepared(root, pending, 3, true, false, true, false);
+}
+
+#[test]
+fn an_accounted_continuation_out_of_time_writes_nothing_and_the_same_start_in_time_publishes() {
+    let root = Root::new();
+    let pending = prepared(&root, 3, false);
+    let canonical = pending.reader.store.join("delivery.bin");
+    let staging = pending.reader.store.join("delivery.pending");
+    fs::write(&staging, b"preserve staging on timeout").unwrap();
+    let before = fs::read(&canonical).unwrap();
+    let old_anchor = fs::read(&pending.anchor).unwrap();
+    let total = usize::try_from(pending.before.revision).unwrap();
+    // Nobody is connected for a Stop. The clock is read once at the beginning, once before
+    // the history is opened, before every event, and when the whole history is checked.
+    for cut in [1, 2, total / 2 + 2, total + 2] {
         let (recovery, history) = selections(&root, &pending);
-        let before = pending.reader.progress(7);
-        let old_anchor = fs::read(&pending.anchor).unwrap();
-        let evaluator = inactive_peer(&root, &pending.entries[0]);
-        let mut output = Output::new(&pending.entries);
+        let (mut config, entries, _) = selected(&root, true);
+        config.programs = fixture::native_programs_at_epoch(&root, 1);
+        let evaluator = inactive_peer(&root, &entries[0]);
+        let mut output = Output::new(&entries);
         let profiles = output.profiles.clone();
-        fs::remove_file(pending.config.source.path()).unwrap();
+        let mut calls = 0;
         let error = run_with_andon_continuation(
-            pending.config,
-            pending.entries,
+            config,
+            entries,
             &pending.reviewer,
             None,
             None,
@@ -584,52 +752,35 @@ fn accounted_continuation_refuses_changed_intent_and_later_historical_generation
             &evaluator,
             &recovery,
             || {
-                assert!(!evaluator.socket_path().exists());
-                crate::workflow::clock()
+                let current = calls;
+                calls += 1;
+                if current == cut {
+                    ElapsedTick(u64::MAX)
+                } else {
+                    crate::workflow::clock()
+                }
             },
             &mut output,
         )
         .unwrap_err();
-        assert!(
-            error.contains(if fault == 2 {
-                "already exists"
-            } else {
-                "original text intent"
-            }),
-            "{error}"
-        );
+        assert_eq!(error, "one-shot workflow deadline reached", "cut {cut}");
+        assert_eq!(calls, cut + 1, "the start went on after its time was over");
         assert!(output.documents.is_empty());
         assert!(output.join().is_empty());
-        let current = pending.reader.publication();
-        assert_eq!(current.revision, pending.before.revision + 1);
         assert_eq!(
-            current.control.ledger.epoch,
-            pending.before.control.ledger.epoch + 1
+            fs::read(&canonical).unwrap(),
+            before,
+            "cut {cut} changed the history"
         );
-        assert_eq!(
-            current.control.ledger.elapsed,
-            pending.before.control.ledger.elapsed
-        );
-        assert_eq!(current.executions, 0);
-        assert_eq!(current.control.ledger.charged, 0);
-        assert!(current.stop.is_none());
-        let after = pending.reader.progress(7);
-        assert_eq!(after.text.command(), before.text.command());
-        assert_eq!(
-            after.text.generation_revision(),
-            before.text.generation_revision()
-        );
-        assert_eq!(after.numerical.numerical, before.numerical.numerical);
-        pending.reader.no_generation(8);
-        assert_eq!(
-            archive::load(history.output_path().unwrap())
-                .unwrap()
-                .revision(),
-            current.revision
-        );
+        assert_eq!(fs::read(&staging).unwrap(), b"preserve staging on timeout");
         assert_eq!(fs::read(&pending.anchor).unwrap(), old_anchor);
+        assert!(!history.output_path().unwrap().exists());
+        assert!(!evaluator.socket_path().exists());
         closed(&profiles, &pending.reviewer);
     }
+    // The same start with enough time. It also checks that the authority epoch has moved by
+    // one step only, so none of the starts above has left a Fence.
+    run_prepared(root, pending, 3, false, false, true, false);
 }
 
 #[test]

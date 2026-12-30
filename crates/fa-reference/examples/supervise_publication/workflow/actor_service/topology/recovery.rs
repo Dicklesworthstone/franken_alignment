@@ -280,8 +280,7 @@ where
     let mut pending = false;
     let ready = {
         let mut replay_checkpoint = || {
-            deadline.check(time())?;
-            pending |= control.recovery_pending_peer()?;
+            pending |= control.recovery_boundary(&deadline, &mut time)?;
             Ok(())
         };
         replay_checkpoint()?;

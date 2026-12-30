@@ -123,7 +123,7 @@ where
                 return Ok(false);
             }
             if !refresh.used {
-                service = Some(shared::Service::start_generated(
+                service = shared::Service::start_generated(
                     &selected.settings,
                     &entry.actor,
                     peers,
@@ -132,7 +132,7 @@ where
                     deadline,
                     time,
                     proposal,
-                )?);
+                )?;
             }
         }
         emit(entry.actor.request, proposal, output)?;

@@ -202,7 +202,9 @@ fn cache_clear_and_recovery_leave_no_implicit_second_replay_owner() {
     plain
         .observe_time(plain.revision(), ElapsedTick(1))
         .unwrap();
-    assert_eq!(prefix(&plain), None);
+    // An owner without numerical work needs no seed: it keeps what its first step replaced.
+    assert_eq!(prefix(&plain), Some(plain.events.len() - 1));
+    assert_eq!(plain.events.len(), 1);
 }
 
 #[test]

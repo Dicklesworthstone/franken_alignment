@@ -578,6 +578,44 @@ fn explicit_stop_at_early_middle_and_ready_cuts_matches_all_six_original_native_
     }
 }
 
+/// The start runs out of time in the same boundary in which the Stop arrives, at the first,
+/// a middle or the last one. The Stop is recorded all the same. Without it a start that is
+/// out of time writes nothing, as the test of all live boundaries shows.
+#[test]
+fn a_waiting_stop_is_recorded_although_the_start_has_run_out_of_time() {
+    let expired = deadline().logical;
+    let mut position = 0;
+    for mediated in [false, true] {
+        for mode in [None, Some(false), Some(true)] {
+            let case = prepared_native(mode, mediated, true);
+            let total = usize::try_from(case.before.revision).unwrap();
+            let connect_at = [0, total / 2, total + 1][position % 3];
+            position += 1;
+            let (expected, canonical) = native_oracle(&case);
+            let exchange = exchange(&case, connect_at, false, |cut, _| {
+                if cut >= connect_at {
+                    expired
+                } else {
+                    ElapsedTick(1000)
+                }
+            });
+            assert_stopped(&case, &exchange, &expected, &canonical);
+            assert!(
+                exchange
+                    .terminal
+                    .contains("deadline reached after native recovery Stop application"),
+                "{}",
+                exchange.terminal
+            );
+            assert_eq!(
+                exchange.client.receipt,
+                Some(exchange.application.as_ref().unwrap().receipt)
+            );
+            assert_exported(&case, &expected);
+        }
+    }
+}
+
 #[test]
 fn no_peer_and_one_rejected_peer_keep_the_original_single_fence_and_separate_roles() {
     for mediated in [false, true] {

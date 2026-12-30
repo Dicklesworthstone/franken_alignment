@@ -1,7 +1,9 @@
 //! Explicit per-request disclosure custody for one finite ordinary Tower schedule.
 //! All rows and their aggregate allowances are admitted before the first owner.
 //! A null row selects no bootstrap, source capture, cache or disclosure.
-use super::super::{Config, FileSupervisedDriver, PeerProfile, Profile, governor, operator};
+use super::super::{
+    Config, FileSupervisedDriver, PeerProfile, Profile, PublicationProfile, governor, operator,
+};
 use super::Settings;
 use crate::config::{debug, read_regular};
 use fa_reference::strict_json::{self, Json, Limits};
@@ -60,8 +62,17 @@ impl Schedule {
         operator: &operator::Settings,
         governor: &governor::Settings,
         topology: Option<&super::super::super::continuation::creation::topology::Selection>,
+        publication: Option<&PublicationProfile>,
     ) -> Result<(), String> {
-        self.check_host(config, actor, reviewer, requests, Some(operator), topology)?;
+        self.check_host(
+            config,
+            actor,
+            reviewer,
+            requests,
+            Some(operator),
+            topology,
+            publication,
+        )?;
         let paths = self
             .inputs
             .iter()
@@ -86,6 +97,7 @@ impl Schedule {
         requests: &[u64],
         operator: Option<&operator::Settings>,
         topology: Option<&super::super::super::continuation::creation::topology::Selection>,
+        publication: Option<&PublicationProfile>,
     ) -> Result<(), String> {
         if !self
             .entries
@@ -130,8 +142,16 @@ impl Schedule {
                 inputs.push(resolve_path(path)?);
             }
         }
+        // These files are often written only while the run is on. Without this a later
+        // request would find its socket's name taken, after earlier effects.
+        for path in publication.map_or(&[][..], PublicationProfile::input_paths) {
+            inputs.push(resolve_path(path)?);
+        }
         if inputs.iter().any(|path| sockets.contains(path)) {
-            return Err("scheduled service sockets cannot alias source or topology paths".into());
+            return Err(
+                "scheduled service sockets cannot alias source, publication or topology paths"
+                    .into(),
+            );
         }
         let mut reserved = sockets;
         reserved.extend(inputs);
@@ -142,7 +162,7 @@ impl Schedule {
             settings.check_host(config, &selected_actor, reviewer)?;
             let socket = resolve_path(settings.socket_path())?;
             if socket.starts_with(&store) || !reserved.insert(socket) {
-                return Err("precheck sockets must be distinct from every scheduled endpoint, source, topology path and authority store".into());
+                return Err("precheck sockets must be distinct from every scheduled endpoint, source, publication input, topology path and authority store".into());
             }
         }
         Ok(())

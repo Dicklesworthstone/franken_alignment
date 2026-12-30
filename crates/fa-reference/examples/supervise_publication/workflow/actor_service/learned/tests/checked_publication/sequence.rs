@@ -17,9 +17,10 @@ fn resident_messages_and_finish_reacquire_witnesses_and_preserve_the_first_effec
         let mut producer = provision(&root, &config, &first, true, false);
         evidence(&root, &config, 1, true, false);
         let initial = recipe::load(&first, &config, true).unwrap();
-        // A judge inside the supervisor takes one step per token, and with a
-        // change feed each step writes about five of the journal's 4,096 events.
-        // Three such reviews do not fit, so programs review the second request.
+        // Programs review the second request. That dates from the time when every
+        // look at a change feed was recorded, about five events for each token, and
+        // three reviews by judges inside the supervisor did not fit into the journal.
+        // Looks that show nothing new are no longer recorded; nobody has tried three since.
         let (path, _) = native::next(&root, &config, 2);
         let second =
             super::super::resident_sequence::process_second(&root, &config, &path, Some(true));

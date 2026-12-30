@@ -232,6 +232,65 @@ fn governed_joint_recovery_requalifies_once_and_retains_fresh_message_and_finish
     }
 }
 
+/// Let the recovered sequence's first request offer a precheck. Returns its socket.
+fn disclose(root: &Root, epoch: u64) -> PathBuf {
+    let socket = root.0.join("peers/joint-draft.sock");
+    let profile = root.0.join("joint-precheck.json");
+    fs::write(&profile, format!(
+        r#"{{"schema":"fa.actor-precheck-service/1","policy_disclosure":"exact_predicates","socket":{},"expected_policy_epoch":{epoch},"disclosure_id":91,"query_limit":1,"exchange_limit":1,"candidate_limit":1,"connection_limit":1,"runtime_ms":60000}}"#,
+        quote(socket.to_str().unwrap()))).unwrap();
+    let manifest = root.0.join("sequence.json");
+    let raw = fs::read_to_string(&manifest).unwrap();
+    fs::write(
+        manifest,
+        raw.replacen(
+            "\"precheck_profile\":null",
+            &format!("\"precheck_profile\":{}", quote(profile.to_str().unwrap())),
+            1,
+        ),
+    )
+    .unwrap();
+    socket
+}
+
+/// The test above has the right number. One too many or too few refuses the start before the
+/// activation is read: no Stop is recorded and nothing is spent, so the next start can use it.
+#[test]
+fn a_wrong_disclosure_epoch_costs_neither_the_activation_nor_the_run() {
+    for mediated in [false, true] {
+        let root = Root::new();
+        let seed = prepared(&root, mediated);
+        selections(
+            &root,
+            &seed.entries[1].actor,
+            std::process::id().checked_add(10_000).unwrap(),
+        );
+        let args = selected_recovery(&root, &seed, mediated);
+        let recovered = seed.before.control.ledger.epoch + if mediated { 3 } else { 1 };
+        let socket = disclose(&root, if mediated { recovered } else { recovered + 2 });
+        let reader = Reader::new(&root, &seed.paths[1]);
+        // The operator writes the activation only once the governor's socket is there.
+        // This start never gets that far, so the file that it names does not exist.
+        let activation = root.0.join("joint-21.bin");
+        let error = resident::command_with_clock(&args, Some(&activation), || {
+            assert!(!root.0.join("peers/governor.sock").exists());
+            assert!(!socket.exists(), "a wrong epoch opened its disclosure");
+            ElapsedTick(1000)
+        })
+        .unwrap_err();
+        assert!(error.contains("selected activation successor"), "{error}");
+        let state = reader.snapshot();
+        assert_eq!(state.control.ledger.epoch, recovered);
+        assert!(state.stop.is_none(), "{:?}", state.stop);
+        assert_eq!(state.executions, 1);
+        assert_eq!(
+            state.control.ledger.charged,
+            seed.before.control.ledger.charged
+        );
+        quiescent(&root);
+    }
+}
+
 fn live_requalification(mediated: bool, decision: ReviewDecision) {
     let root = Root::new();
     let seed = prepared(&root, mediated);
@@ -250,22 +309,7 @@ fn live_requalification(mediated: bool, decision: ReviewDecision) {
     assert_ne!(child.0.id(), std::process::id());
     selections(&root, &seed.entries[1].actor, child.0.id());
     let args = selected_recovery(&root, &seed, mediated);
-    let barrier = root.0.join("peers/joint-draft.sock");
-    let precheck = root.0.join("joint-precheck.json");
-    fs::write(&precheck, format!(
-        r#"{{"schema":"fa.actor-precheck-service/1","policy_disclosure":"exact_predicates","socket":{},"expected_policy_epoch":{epoch},"disclosure_id":91,"query_limit":1,"exchange_limit":1,"candidate_limit":1,"connection_limit":1,"runtime_ms":60000}}"#,
-        quote(barrier.to_str().unwrap()))).unwrap();
-    let manifest = root.0.join("sequence.json");
-    let raw = fs::read_to_string(&manifest).unwrap();
-    fs::write(
-        manifest,
-        raw.replacen(
-            "\"precheck_profile\":null",
-            &format!("\"precheck_profile\":{}", quote(precheck.to_str().unwrap())),
-            1,
-        ),
-    )
-    .unwrap();
+    let barrier = disclose(&root, epoch);
     let mut peers = Peers::new(&root, &seed.config, &seed.entries);
     let reader = Reader::new(&root, &seed.paths[1]);
     let capsule_path = root.0.join("joint-21.bin");

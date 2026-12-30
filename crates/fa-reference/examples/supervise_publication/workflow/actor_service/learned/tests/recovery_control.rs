@@ -227,25 +227,27 @@ fn authenticated_connection_alone_at_every_live_cut_cannot_acknowledge_stop() {
                         // exact cut, then retain it through the SAME full replay.
                         client = Some(crate::test_directory::connect(&path));
                     }
-                    // The first protocol checkpoint expires before the offer.
+                    // At the first protocol checkpoint it hangs up before the offer.
                     // A connected peer has made no explicit Stop request.
                     if cut == total + 2 {
+                        client = None;
+                    }
+                    // The start is out of time from that connection on. The replay still
+                    // reaches the end: only the waiting peer can say whether it stops.
+                    if cut >= connect_at {
                         limit.logical
                     } else {
                         ElapsedTick(1000)
                     }
                 },
             );
-            assert_eq!(
-                result.err().as_deref(),
-                Some("one-shot workflow deadline reached")
-            );
+            let error = result.err().unwrap();
+            assert!(error.contains("BrokenPipe"), "{error}");
             assert_eq!(calls, total + 3);
             assert!(control.recovery_application().is_none());
             assert_eq!(files(&case.config.store), original);
             assert_eq!(events(&case), total);
-            let mut client = client.unwrap();
-            crate::test_sockets::assert_closed(&mut client);
+            assert!(client.is_none());
             // The failed original session remains terminal. Retrying this
             // Control cannot renew its budget or start an ordinary live fence.
             let mut retry_calls = 0;
@@ -262,7 +264,7 @@ fn authenticated_connection_alone_at_every_live_cut_cannot_acknowledge_stop() {
                 )
                 .err()
                 .as_deref(),
-                Some("one-shot workflow deadline reached")
+                Some(error.as_str())
             );
             assert_eq!(retry_calls, 1);
             assert!(control.recovery_application().is_none());
@@ -354,23 +356,23 @@ fn continuation_entry_uses_live_recovery_before_request_checks_or_a_fence() {
                 }
                 assert!(connect && calls <= total + 4);
                 // Silence survives full original replay but is never consent.
-                // Expire at the first protocol checkpoint, before its offer.
+                // It leaves at the first protocol checkpoint, before its offer.
                 if calls == total + 4 {
-                    expiry
-                } else {
-                    ElapsedTick(1000)
+                    client = None;
                 }
+                ElapsedTick(1000)
             });
-            assert_eq!(
-                result.err().as_deref(),
-                Some("one-shot workflow deadline reached")
-            );
+            let error = result.err().unwrap();
+            let expected = if connect {
+                "BrokenPipe"
+            } else {
+                "one-shot workflow deadline reached"
+            };
+            assert!(error.contains(expected), "{error}");
             assert_eq!(calls, if connect { total + 4 } else { 2 });
             assert_eq!(files(&store), original);
             assert!(!socket.exists());
-            if let Some(mut client) = client {
-                crate::test_sockets::assert_closed(&mut client);
-            }
+            assert!(client.is_none());
             // The real command returned before constructing any owner/roles;
             // its aborted cursor and stop socket released their original locks.
             let config = configured(&root);

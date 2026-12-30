@@ -36,8 +36,7 @@ where
     let mut pending = false;
     let run = {
         let mut checkpoint = |_: Option<Progress>| {
-            deadline.check(time())?;
-            pending |= control.recovery_pending_peer()?;
+            pending |= control.recovery_boundary(deadline, time)?;
             Ok(())
         };
         checkpoint(None)?;

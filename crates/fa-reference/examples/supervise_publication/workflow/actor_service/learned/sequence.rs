@@ -912,6 +912,9 @@ where
             },
             credibility,
         )?;
+        if continuing {
+            super::precheck::check_restart(first.precheck.as_ref(), &host, credibility.is_some())?;
+        }
         if continuing && selected_governor.is_some() {
             super::live_topology::check_recovered_boundary(
                 selected_operator,

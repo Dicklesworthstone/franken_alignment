@@ -52,16 +52,18 @@ use super::CLOCK_DOMAIN;
 use super::{
     ActionState, ActorWire, BoundSocket, Config, Deadline, Duration, ElapsedTick, ExecuteServices,
     FileOversight, FileRequestDisposition, FileSupervisedDriver, Instant, PeerProfile,
-    PublicationProfile, RecoveryReserve, cleanup, debug, execute_in_run, execute_serviced, io,
-    pause, plus, resume_existing, stop_and_explain,
+    PublicationProfile, RecoveryReserve, cleanup, debug, execute_in_run, execute_serviced, pause,
+    plus, resume_existing, stop_and_explain,
 };
 use fa_reference::Error;
 use fa_reference::action::consequence::delivery::persistent::JournalError;
 use fa_reference::action::consequence::delivery::persistent::observed::driver::topology::FileDriverTopology;
 use fa_reference::action::consequence::delivery::persistent::requests::actor::FileActorPort;
-use fa_reference::action::consequence::oversight::actor_peer::{PeerRefusal, PeerSession};
+use fa_reference::action::consequence::oversight::actor_peer::PeerSession;
 use fa_reference::action::consequence::oversight::actor_transport::DriveBudget;
 use profile::Profile;
+#[cfg(test)]
+use std::io;
 use std::path::Path;
 
 type Port = FileActorPort<FileOversight>;
@@ -877,7 +879,7 @@ where
                         return Ok(());
                     }
                 }
-                precheck = Some(precheck::Service::start(
+                precheck = precheck::Service::start(
                     settings,
                     actor,
                     reviewer_profile,
@@ -885,7 +887,7 @@ where
                     &mut driver,
                     &deadline,
                     &mut time,
-                )?);
+                )?;
                 // The same optional grant serves both authenticated protocols.
                 // The sidecar retains its sole custodian, finite source cut and
                 // cumulative query allowance; retirement revokes every clone.
@@ -946,6 +948,7 @@ where
                 .map_err(debug)?
                 .request_status(actor.request)
                 .map_err(debug)?;
+            note_refusal(actor.request, &status.disposition);
             if !matches!(
                 status.disposition,
                 FileRequestDisposition::Admitted {
@@ -1096,6 +1099,14 @@ where
     Ok(())
 }
 
+/// The actor only learns that nothing was admitted. The operator needs the recorded reason
+/// to repair the deployment.
+fn note_refusal(request: u64, disposition: &FileRequestDisposition) {
+    if let FileRequestDisposition::NotAdmitted(reason) = disposition {
+        eprintln!("Request {request} was not admitted: {reason:?}");
+    }
+}
+
 fn drive_budget() -> DriveBudget {
     DriveBudget {
         frames: 1,
@@ -1106,41 +1117,28 @@ struct Intake {
     socket: BoundSocket,
     session: PeerSession<Port>,
     selected: u64,
+    /// Connections of the actor itself. Those of others are only counted apart.
     attempted: u64,
     maximum: u64,
+    turned_away: u64,
 }
 impl Intake {
     fn accept(&mut self) -> Result<(), String> {
         if self.session.status().active.is_some() {
             return Ok(());
         }
-        let stream = match self.socket.listener.accept() {
-            Ok((stream, _)) => stream,
-            Err(error)
-                if matches!(
-                    error.kind(),
-                    io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
-                ) =>
-            {
-                return Ok(());
-            }
-            Err(error) => return Err(debug(error)),
+        let Some(stream) = self
+            .socket
+            .next_from(self.session.policy(), "actor", &mut self.turned_away)
+            .map_err(debug)?
+        else {
+            return Ok(());
         };
         if self.attempted == self.maximum {
             return Err("actor candidate quota exhausted".into());
         }
         self.attempted += 1;
-        match self.session.attach(stream) {
-            Ok(_) => Ok(()),
-            Err(PeerRefusal::CredentialsRejected) if self.attempted < self.maximum => {
-                eprintln!(
-                    "Rejected actor process credentials; candidate={}",
-                    self.attempted
-                );
-                Ok(())
-            }
-            Err(error) => Err(debug(error)),
-        }
+        self.session.attach(stream).map(|_| ()).map_err(debug)
     }
     fn observe(&mut self, driver: &mut FileSupervisedDriver) -> Result<usize, String> {
         self.accept()?;

@@ -553,3 +553,113 @@ fn governed_schedule_reserves_every_future_disclosure_and_loaded_input_before_cl
         assert!(!root.0.join("evidence.json").exists());
     }
 }
+
+/// The files of a checked publication are often written only while the run is on. A socket
+/// with the name of one of them would fail at a later request, after earlier effects.
+#[test]
+fn no_later_socket_takes_the_name_of_a_publication_input() {
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    enum Taker {
+        Governor,
+        GovernedDisclosure,
+        OrdinaryDisclosure,
+    }
+    for input in ["original.bin", "current.bin"] {
+        for taker in [
+            Taker::Governor,
+            Taker::GovernedDisclosure,
+            Taker::OrdinaryDisclosure,
+        ] {
+            let root = Directory::new();
+            let config = configured(&root);
+            let (actor, reviewer) = profiles(&root, &config);
+            let operator = operator_settings(&root, &config);
+            let (schedule, sockets, _) = schedule(&root, 0);
+            let governor = governor::Settings::decode(
+                governor_document(
+                    &root,
+                    &config,
+                    std::process::id().checked_add(10_000).unwrap(),
+                )
+                .as_bytes(),
+            )
+            .unwrap();
+            let document = super::checked::profile_document(&root);
+            let free = PublicationProfile::decode(document.as_bytes()).unwrap();
+            for operator in [None, Some(&operator)] {
+                schedule
+                    .check_host(
+                        &config,
+                        &actor,
+                        &reviewer,
+                        &[7, 8],
+                        operator,
+                        None,
+                        Some(&free),
+                    )
+                    .unwrap();
+            }
+            schedule
+                .check_governed_host(
+                    &config,
+                    &actor,
+                    &reviewer,
+                    &[7, 8],
+                    &operator,
+                    &governor,
+                    None,
+                    Some(&free),
+                )
+                .unwrap();
+            let taken = match taker {
+                Taker::Governor => governor.socket.clone(),
+                _ => sockets[1].clone(),
+            };
+            let document = document.replace(
+                root.0.join(input).to_str().unwrap(),
+                taken.to_str().unwrap(),
+            );
+            let publication = PublicationProfile::decode(document.as_bytes()).unwrap();
+            let store = config.store.clone();
+            let clock = || -> ElapsedTick { panic!("{taker:?} reached the clock") };
+            let result = if taker == Taker::OrdinaryDisclosure {
+                service::serve_tower_prechecked(
+                    config,
+                    &actor,
+                    &reviewer,
+                    Some(&publication),
+                    &[7, 8],
+                    GENERATION,
+                    None,
+                    None,
+                    &schedule,
+                    clock,
+                )
+            } else {
+                service::serve_tower_governed_prechecked(
+                    config,
+                    &actor,
+                    &reviewer,
+                    Some(&publication),
+                    &[7, 8],
+                    GENERATION,
+                    &operator,
+                    &governor,
+                    None,
+                    &schedule,
+                    clock,
+                )
+            };
+            let error = result.unwrap_err();
+            let reason = match taker {
+                Taker::Governor => "custody",
+                _ => "publication input",
+            };
+            assert!(error.contains(reason), "{taker:?} {input}: {error}");
+            assert!(!store.exists());
+            assert!(!taken.exists());
+            assert!(!actor.socket.exists());
+            assert!(!operator.socket.exists());
+        }
+    }
+}

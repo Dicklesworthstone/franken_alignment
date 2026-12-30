@@ -238,29 +238,15 @@ fn receipt_service_repair_retains_the_existing_cut_before_deadline_or_rejected_p
         if peer_failure {
             let path = Path::new(&args[5]);
             let text = fs::read_to_string(path).unwrap();
-            let actor = case.actor.actor;
-            let old = format!(
-                "\"actor\":{{\"uid\":{},\"gid\":{},\"pid\":{}}}",
-                actor.uid(),
-                actor.gid(),
-                actor.pid().unwrap()
-            );
-            let new = format!(
-                "\"actor\":{{\"uid\":{},\"gid\":{},\"pid\":{}}}",
-                if actor.uid() == 0 { 1 } else { 0 },
-                actor.gid(),
-                actor.pid().unwrap()
-            );
-            assert!(text.contains(&old));
             fs::write(
                 path,
-                text.replace(&old, &new)
-                    .replace("\"candidate_limit\":4", "\"candidate_limit\":1")
+                text.replace("\"candidate_limit\":4", "\"candidate_limit\":1")
                     .replace("\"connection_limit\":4", "\"connection_limit\":1"),
             )
             .unwrap();
         }
         let mut peer = None;
+        let mut waits = 0;
         let error = service::command_with(
             &args,
             None,
@@ -274,18 +260,22 @@ fn receipt_service_repair_retains_the_existing_cut_before_deadline_or_rejected_p
             },
             &mut |_| {
                 assert!(peer_failure);
-                assert!(peer.is_none());
+                waits += 1;
+                assert!(waits < 64);
+                if peer.is_some() {
+                    return;
+                }
                 original::pair(&setup, &history, &source, after.revision);
-                let socket = crate::test_directory::connect(&case.actor.socket);
-                socket.set_nonblocking(true).unwrap();
-                peer = Some(socket);
+                // The actor may connect once. It hangs up and comes back.
+                drop(crate::test_directory::connect(&case.actor.socket));
+                peer = Some(crate::test_directory::connect(&case.actor.socket));
             },
         )
         .unwrap_err();
         assert!(error.contains("reconciliation acknowledged"), "{error}");
         assert!(error.contains("no effect retry was sent"), "{error}");
         if peer_failure {
-            assert!(error.contains("CredentialsRejected"), "{error}");
+            assert!(error.contains("candidate quota exhausted"), "{error}");
             crate::test_sockets::assert_closed(peer.as_mut().unwrap());
         } else {
             assert!(error.contains("startup deadline reached"), "{error}");

@@ -235,6 +235,18 @@ fn cancellation_during_first_human_wait_does_not_prevent_second_publication() {
     assert!(disk.stop.is_none());
 }
 
+/// Two of the three schedules in the test below refuse request 8, and none refuses 7.
+#[test]
+fn the_operators_screen_says_which_request_was_refused_and_why() {
+    let screen = crate::tests::screen_of(
+        module_path!(),
+        "later_requests_cannot_refill_the_original_cumulative_spending_budget",
+    );
+    let told = |words: &str| screen.matches(words).count();
+    assert_eq!(told("Request 8 was not admitted: Limit"), 2, "{screen}");
+    assert_eq!(told("was not admitted"), 2, "{screen}");
+}
+
 #[test]
 fn later_requests_cannot_refill_the_original_cumulative_spending_budget() {
     // Keep the original ten-unit case beside the exact one-short/equal pair.

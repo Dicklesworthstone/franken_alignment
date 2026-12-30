@@ -1,6 +1,7 @@
 //! Independently authenticated stop-only transport, available before human review.
-//! The SAME durable driver performs stop and drain. No grant, evidence reader,
-//! alternative ledger, autonomous task or new effect capability exists here.
+//! The SAME durable owner performs stop and drain, through its driver once it has one.
+//! No grant, evidence reader, alternative ledger, autonomous task or new effect
+//! capability exists here.
 mod client;
 mod recovery;
 mod wire;
@@ -128,16 +129,57 @@ impl<S: Read + Write> StopControlConnection<S> {
     where
         F: FnMut() -> ElapsedTick,
     {
-        if let Some(error) = &self.failure {
-            return Err(error.clone());
-        }
+        self.check_failure()?;
         {
             let host = driver.supervisor().host()?;
-            if !Rc::ptr_eq(&host.issuer, &self.issuer) {
-                return Err(Error::Binding.into());
-            }
+            self.check_owner(&host)?;
         }
-        let result = self.step_inner(driver, &mut clock);
+        let operation = self.binding.operation;
+        self.advance(|| {
+            let request = {
+                let host = driver.supervisor().host()?;
+                stop_request(&host, operation)?
+            };
+            driver.stop_with_recovery_reserve(request, &mut clock)
+        })
+    }
+
+    /// The same exchange for an owner that has no driver yet: one that was just recovered
+    /// and still waits for its live source. A stop that arrives in that gap is recorded and
+    /// acknowledged like any other, instead of only ending the start.
+    pub fn step_owner<F>(
+        &mut self,
+        host: &mut FileOversight,
+        clock: F,
+    ) -> Result<StopControlProgress, ReviewerError>
+    where
+        F: FnOnce() -> ElapsedTick,
+    {
+        self.check_failure()?;
+        self.check_owner(host)?;
+        let operation = self.binding.operation;
+        self.advance(|| {
+            let request = stop_request(host, operation)?;
+            host.stop_with_recovery_reserve(request, clock)
+        })
+    }
+    fn check_failure(&self) -> Result<(), ReviewerError> {
+        match &self.failure {
+            Some(error) => Err(error.clone()),
+            None => Ok(()),
+        }
+    }
+    fn check_owner(&self, host: &FileOversight) -> Result<(), ReviewerError> {
+        if !Rc::ptr_eq(&host.issuer, &self.issuer) {
+            return Err(Error::Binding.into());
+        }
+        Ok(())
+    }
+    fn advance(
+        &mut self,
+        apply: impl FnOnce() -> Result<CapacityStop, JournalError>,
+    ) -> Result<StopControlProgress, ReviewerError> {
+        let result = self.step_inner(apply);
         if let Err(error) = &result {
             self.failure = Some(error.clone());
             self.phase = StopControlPhase::Failed;
@@ -145,14 +187,10 @@ impl<S: Read + Write> StopControlConnection<S> {
         }
         result
     }
-    fn step_inner<F>(
+    fn step_inner(
         &mut self,
-        driver: &mut FileSupervisedDriver,
-        clock: &mut F,
-    ) -> Result<StopControlProgress, ReviewerError>
-    where
-        F: FnMut() -> ElapsedTick,
-    {
+        apply: impl FnOnce() -> Result<CapacityStop, JournalError>,
+    ) -> Result<StopControlProgress, ReviewerError> {
         match self.phase {
             StopControlPhase::Offering | StopControlPhase::SendingReceipt => self.send(),
             StopControlPhase::AwaitingRequest => {
@@ -178,7 +216,7 @@ impl<S: Read + Write> StopControlConnection<S> {
                     return Err(Error::Binding.into());
                 }
                 self.phase = StopControlPhase::Applying;
-                let result = self.apply(driver, clock);
+                let result = apply();
                 let receipt = StopControlReceipt::project(self.binding, &result);
                 // Retain the acknowledged native stop before any receipt I/O.
                 self.application = Some(StopApplication { result, receipt });
@@ -191,32 +229,6 @@ impl<S: Read + Write> StopControlConnection<S> {
             StopControlPhase::Complete => Ok(StopControlProgress::Complete),
             StopControlPhase::Applying | StopControlPhase::Failed => Err(Error::WrongState.into()),
         }
-    }
-    fn apply<F>(
-        &self,
-        driver: &mut FileSupervisedDriver,
-        clock: &mut F,
-    ) -> Result<CapacityStop, JournalError>
-    where
-        F: FnMut() -> ElapsedTick,
-    {
-        let request = {
-            let host = driver.supervisor().host()?;
-            let state = host.inspect();
-            if let Some(receipt) = state.stop {
-                if receipt.request().operation != self.binding.operation {
-                    return Err(Error::Duplicate.into());
-                }
-                receipt.request()
-            } else {
-                StopRequest {
-                    operation: self.binding.operation,
-                    expected_control_sequence: state.control.sequence,
-                    expected_authority_epoch: state.control.ledger.epoch,
-                }
-            }
-        };
-        driver.stop_with_recovery_reserve(request, clock)
     }
     fn send(&mut self) -> Result<StopControlProgress, ReviewerError> {
         let stream = self.stream.as_mut().ok_or(Error::WrongState)?;
@@ -247,6 +259,21 @@ impl<S: Read + Write> StopControlConnection<S> {
             Err(error) if transient(error.kind()) => Ok(StopControlProgress::Blocked),
             Err(error) => Err(ReviewerError::Io(error.kind())),
         }
+    }
+}
+
+/// The stop to apply: the one already recorded under this number, or a new one bound to
+/// the owner's current state.
+fn stop_request(host: &FileOversight, operation: u64) -> Result<StopRequest, JournalError> {
+    let state = host.inspect();
+    match state.stop {
+        Some(receipt) if receipt.request().operation == operation => Ok(receipt.request()),
+        Some(_) => Err(Error::Duplicate.into()),
+        None => Ok(StopRequest {
+            operation,
+            expected_control_sequence: state.control.sequence,
+            expected_authority_epoch: state.control.ledger.epoch,
+        }),
     }
 }
 

@@ -70,6 +70,26 @@ impl Control {
         Ok(pending)
     }
 
+    /// One boundary of a start that has not gone live yet: is a verified stop peer waiting?
+    /// Once one waits, only its own allowance can end the replay, and the start's time limit
+    /// no longer does. A recorded Stop is all that can come of it, so being late lets nothing
+    /// run. Giving up would lose the Stop, and the next start would know nothing of it.
+    pub(in crate::workflow) fn recovery_boundary<F>(
+        &mut self,
+        deadline: &Deadline,
+        time: &mut F,
+    ) -> Result<bool, String>
+    where
+        F: FnMut() -> ElapsedTick,
+    {
+        let now = time();
+        let pending = self.recovery_pending_peer()?;
+        if !pending {
+            deadline.check(now)?;
+        }
+        Ok(pending)
+    }
+
     pub(in crate::workflow) fn recovery_operation(&self) -> Result<u64, String> {
         let service = self
             .service
@@ -214,7 +234,9 @@ where
 {
     let mut failures = Vec::new();
     let (application, cleanup_started) = loop {
-        deadline.check(time())?;
+        // The caller still sees every boundary, but its time limit cannot take the Stop
+        // back out of the peer's hands. The peer's own allowance ends a silent exchange.
+        let _ = time();
         session.check()?;
         let progress = connection.step();
         // A native result may precede a fallible receipt encoding/write. Inspect

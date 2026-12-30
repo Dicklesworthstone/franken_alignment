@@ -188,6 +188,55 @@ fn hold_helper_process() {
     }
 }
 
+/// Sends the whole assessment and only then writes the marker `sent`. Returns all
+/// bytes that came back until the connection ended, or `None` if nobody listens
+/// any more.
+fn send_whole_assessment(
+    root: &Path,
+    settings: &evaluator::Settings,
+    sent: &str,
+) -> Option<Vec<u8>> {
+    let encoded: String = fs::read(root.join("assessment.json"))
+        .unwrap()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    let scope = settings.scope;
+    let request = format!(
+        r#"{{"schema_version":"fa.native-evaluator-request/1","audience":{{"tenant":{},"principal":{},"run":{},"branch":{},"authority":{},"deployment":{},"evaluator":{}}},"assessment_hex":"{encoded}"}}"#,
+        scope.tenant,
+        scope.principal,
+        scope.run,
+        scope.branch,
+        scope.authority,
+        settings.deployment,
+        settings.evaluator_id,
+    );
+    let Ok(mut socket) = UnixStream::connect(settings.socket_path()) else {
+        fs::write(root.join(sent), b"nobody listens").unwrap();
+        return None;
+    };
+    settings
+        .supervisor
+        .policy()
+        .unwrap()
+        .verify(&socket)
+        .unwrap();
+    socket
+        .set_read_timeout(Some(Duration::from_secs(20)))
+        .unwrap();
+    socket.write_all(request.as_bytes()).unwrap();
+    socket.shutdown(std::net::Shutdown::Write).unwrap();
+    fs::write(root.join(sent), b"complete request and its end").unwrap();
+    let mut answer = Vec::new();
+    match socket.read_to_end(&mut answer) {
+        Ok(_) => {}
+        Err(error) if error.kind() == io::ErrorKind::ConnectionReset => {}
+        Err(error) => panic!("the assessment was neither answered nor closed: {error}"),
+    }
+    Some(answer)
+}
+
 /// A distinct kernel process, holding no host, ticket or evaluator object. It
 /// waits for the actual final actor result before opening its first candidate.
 #[test]
@@ -258,14 +307,38 @@ fn evaluator_process() {
     let assessment_path = root.join("assessment.json");
     fs::write(&assessment_path, assessment).unwrap();
     let mut receipt = Vec::new();
-    let result = evaluator::client::command(
-        &[
-            "evaluator-assess".into(),
-            profile.display().to_string(),
-            assessment_path.display().to_string(),
-        ],
-        &mut receipt,
-    );
+    let result = if mode.starts_with("queued") {
+        fs::write(root.join("assessment.ready"), b"not sent yet").unwrap();
+        wait_for(&root.join("turn.held"));
+        let answer = send_whole_assessment(&root, &settings, "assessment.queued")
+            .expect("the evaluator can connect before its window ends");
+        if mode != "queued" {
+            assert!(answer.is_empty(), "too late, but answered: {answer:?}");
+            fs::write(root.join("assessment.unanswered"), b"no receipt").unwrap();
+            if mode == "queued-late" {
+                // The end of that connection was the end of the window.
+                let again = send_whole_assessment(&root, &settings, "grace.tried");
+                assert!(
+                    again.is_none_or(|answer| answer.is_empty()),
+                    "the reply grace answered an assessment"
+                );
+            }
+            wait_for(&root.join("service.finished"));
+            assert!(UnixStream::connect(settings.socket_path()).is_err());
+            return;
+        }
+        receipt = answer;
+        Ok(())
+    } else {
+        evaluator::client::command(
+            &[
+                "evaluator-assess".into(),
+                profile.display().to_string(),
+                assessment_path.display().to_string(),
+            ],
+            &mut receipt,
+        )
+    };
     if mode == "exhausted" {
         assert!(
             result.is_err(),
@@ -369,11 +442,35 @@ fn actor_after_final(
 #[derive(Clone, Copy)]
 enum Boundary {
     None,
+    /// The operator could fence the run and does not.
+    SilentOperator,
     Deadline,
     Stop,
     Fence,
 }
 
+/// Is connected before it returns. The thread then asks for the stop.
+fn connected_stop(reviewer: &PeerProfile) -> std::thread::JoinHandle<()> {
+    use fa_reference::action::consequence::delivery::persistent::observed::reviewer::peer::control::StopClientProgress;
+    let mut client = reviewer.connect_stop_client(7).unwrap();
+    std::thread::spawn(move || {
+        let started = Instant::now();
+        loop {
+            assert!(started.elapsed() < Duration::from_secs(10));
+            match client.step().unwrap() {
+                StopClientProgress::NeedsDecision => client.request_stop().unwrap(),
+                StopClientProgress::Complete => {
+                    let receipt = client.receipt().unwrap();
+                    assert!(receipt.acknowledged() && receipt.drained());
+                    return;
+                }
+                _ => pause(1),
+            }
+        }
+    })
+}
+
+/// Has sent the whole Fence before it returns. The thread then checks the answer.
 fn fence_request(
     config: &Config,
     operator: &crate::workflow::actor_service::operator::Settings,
@@ -401,13 +498,20 @@ fn fence_request(
         before.authority_epoch,
     )
     .replace('\n', "");
-    let path = operator.socket.clone();
-    let supervisor = operator.supervisor;
+    let mut socket = crate::test_directory::connect(&operator.socket);
+    operator.supervisor.verify(&socket).unwrap();
+    socket
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    socket.write_all(request.as_bytes()).unwrap();
+    socket.write_all(b"\n").unwrap();
     std::thread::spawn(move || {
-        wait_for(&path);
-        let mut socket = crate::test_directory::connect(&path);
-        supervisor.verify(&socket).unwrap();
-        let reply = raw_exchange(&mut socket, &request);
+        use std::io::BufRead as _;
+        let mut reply = Vec::new();
+        io::BufReader::new(socket)
+            .read_until(b'\n', &mut reply)
+            .unwrap();
+        let reply = parse(&reply);
         assert_eq!(at(&reply, &["result", "kind"]).as_str(), Some("fence"));
         let known = at(&reply, &["result", "value", "knowledge"]);
         assert_eq!(field(known, "state").as_str(), Some("known"));
@@ -441,6 +545,30 @@ fn run_final(
     boundary: Boundary,
     broken_actor: bool,
 ) {
+    run_final_with(hold, decision, candidates, boundary, broken_actor, false);
+}
+
+/// A held final review. The whole assessment and what `boundary` stands for are
+/// both there before the service starts its next turn.
+fn run_whole(candidates: u32, boundary: Boundary) {
+    run_final_with(
+        true,
+        ReviewDecision::Approve,
+        candidates,
+        boundary,
+        false,
+        true,
+    );
+}
+
+fn run_final_with(
+    hold: bool,
+    decision: ReviewDecision,
+    candidates: u32,
+    boundary: Boundary,
+    broken_actor: bool,
+    whole: bool,
+) {
     let root = Directory::new();
     let mut config = configured(&root);
     evidence(&root, &config);
@@ -452,12 +580,20 @@ fn run_final(
         actor.candidates = 1;
         actor.connections = 1;
     }
+    let late = whole && matches!(boundary, Boundary::Deadline);
+    if late {
+        // Long enough for a second try of the evaluator and one answer to the actor.
+        actor.reply_ms = 3_000;
+    }
     let mode = match boundary {
+        Boundary::None | Boundary::SilentOperator if whole => "queued",
+        Boundary::Deadline if whole => "queued-late",
+        Boundary::Stop | Boundary::Fence if whole => "queued-refused",
         Boundary::None if candidates == 1 => "exhausted",
-        Boundary::None => "label",
+        Boundary::None | Boundary::SilentOperator => "label",
         Boundary::Deadline | Boundary::Stop | Boundary::Fence => "partial",
     };
-    let operator = matches!(boundary, Boundary::Fence).then(|| {
+    let operator = matches!(boundary, Boundary::Fence | Boundary::SilentOperator).then(|| {
         use fa_reference::action::consequence::delivery::persistent::requests::actor::MAX_FENCE_REPLAY_EVENTS;
         crate::workflow::actor_service::operator::Settings::decode(
             super::super::operator::settings_document(&root, &config, 0, 0)
@@ -474,8 +610,26 @@ fn run_final(
     let output = root.0.join("final.anchor");
     let client = actor_after_final(&root, &config, &actor, broken_actor);
     let human = (!hold).then(|| reviewer_for(reviewer.clone(), decision));
-    let partial = root.0.join("partial.ready");
+    // Whoever gets an answer after the evaluator's second try shows that the reply
+    // grace was still open during that try.
+    let in_grace = late.then(|| {
+        let tried = root.0.join("grace.tried");
+        let actor = actor.clone();
+        let poll = super::super::series::poll(&config, 7);
+        std::thread::spawn(move || {
+            wait_for(&tried);
+            raw_exchange(&mut connect(&actor), &poll)
+        })
+    });
+    let ready = root.0.join(if whole {
+        "assessment.ready"
+    } else {
+        "partial.ready"
+    });
     let mut stop_peer = None;
+    // The stored run while the service was held, and one call of the clock later.
+    let mut before = None;
+    let mut following = None;
     let expiry = crate::workflow::clock().0 + 100_000;
     let result = service::serve(
         config,
@@ -494,9 +648,11 @@ fn run_final(
             inputs: &[],
         },
         || {
-            if partial.exists() {
+            if ready.exists() {
                 match boundary {
-                    Boundary::Deadline => return ElapsedTick(expiry),
+                    Boundary::Stop if whole && stop_peer.is_none() => {
+                        stop_peer = Some(connected_stop(&reviewer));
+                    }
                     Boundary::Stop if stop_peer.is_none() => {
                         let reviewer = reviewer.clone();
                         stop_peer = Some(std::thread::spawn(move || {
@@ -507,6 +663,18 @@ fn run_final(
                         stop_peer = Some(fence_request(&fence_config, operator.as_ref().unwrap()));
                     }
                     _ => {}
+                }
+                if whole && before.is_none() {
+                    // The service asks for the time before each turn and waits for the
+                    // answer. What is sent until then is there when the turn starts.
+                    before = Some(floor(&fence_config));
+                    fs::write(root.0.join("turn.held"), b"no turn starts now").unwrap();
+                    wait_for(&root.0.join("assessment.queued"));
+                } else if whole && following.is_none() && stop_peer.is_none() {
+                    following = Some(floor(&fence_config));
+                }
+                if matches!(boundary, Boundary::Deadline) {
+                    return ElapsedTick(expiry);
                 }
             }
             crate::workflow::clock()
@@ -530,6 +698,15 @@ fn run_final(
         stop.join().unwrap();
     }
     peer.finish();
+    if let Some(in_grace) = in_grace {
+        let again = in_grace.join().unwrap();
+        for key in ["state", "value"] {
+            assert_eq!(
+                knowledge(&again).get(key),
+                knowledge(&actor_result).get(key)
+            );
+        }
+    }
     let executed = !hold && decision == ReviewDecision::Approve;
     assert_eq!(super::super::series::executed(&actor_result), executed);
     let config = configured(&root);
@@ -541,7 +718,7 @@ fn run_final(
         if executed { 7 } else { 0 }
     );
     assert_eq!(saved.credibility.journal.control.ledger.reserved, 0);
-    let labeled = matches!(boundary, Boundary::None) && candidates == 2;
+    let labeled = matches!(boundary, Boundary::None | Boundary::SilentOperator) && candidates == 2;
     assert_eq!(
         saved.credibility.report.pending_cases,
         usize::from(!labeled)
@@ -582,8 +759,34 @@ fn run_final(
         boundary,
         Boundary::Deadline | Boundary::Stop | Boundary::Fence
     ) {
-        assert!(root.0.join("partial.closed").exists());
-        assert!(!root.0.join("case.json").exists());
+        if whole {
+            assert!(root.0.join("assessment.unanswered").exists());
+            let case = parse(&fs::read(root.0.join("case.json")).unwrap());
+            assert_eq!(
+                saved.credibility.report.revision,
+                number(&case, &["knowledge", "basis", "evaluation_revision"])
+            );
+        } else {
+            assert!(root.0.join("partial.closed").exists());
+            assert!(!root.0.join("case.json").exists());
+        }
+    }
+    if whole {
+        let before = before.unwrap();
+        if labeled {
+            // The very turn that was held had taken the assessment.
+            assert_eq!(
+                following.unwrap().journal_revision,
+                before.journal_revision + 2
+            );
+        }
+        if late {
+            assert_eq!(
+                floor(&config),
+                before,
+                "the end of the run changed its history"
+            );
+        }
     }
     assert!(!config.source.path().exists());
     for socket in [
@@ -628,6 +831,25 @@ fn final_incomplete_evaluation_yields_to_operator_fence_before_label_or_time_obs
 #[test]
 fn final_incomplete_evaluation_cannot_renew_the_original_outer_logical_deadline() {
     run_final(true, ReviewDecision::Approve, 2, Boundary::Deadline, false);
+}
+
+#[test]
+fn a_waiting_stop_is_handled_before_a_complete_final_assessment_that_waits_too() {
+    run_whole(2, Boundary::None);
+    run_whole(2, Boundary::Stop);
+}
+
+#[test]
+fn a_waiting_operator_fence_is_handled_before_a_complete_final_assessment_that_waits_too() {
+    run_whole(2, Boundary::SilentOperator);
+    run_whole(2, Boundary::Fence);
+}
+
+/// The third connection is allowed, so it is not a spent number that refuses it.
+#[test]
+fn the_final_reply_grace_accepts_no_assessment_and_leaves_the_history_as_it_was() {
+    run_whole(2, Boundary::None);
+    run_whole(3, Boundary::Deadline);
 }
 
 #[test]

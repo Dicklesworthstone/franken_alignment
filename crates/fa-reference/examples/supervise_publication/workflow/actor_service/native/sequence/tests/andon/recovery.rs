@@ -239,6 +239,18 @@ fn recovered_suffix_selected(
 ) {
     let root = Root::new();
     let seed = seeded_with_witnesses(&root, if finish_only { 2 } else { 4 }, fallback);
+    recovered_suffix_from(root, seed, finish_only, approve, candidates, prechecked);
+}
+
+/// The complete run on a history that the caller has prepared.
+fn recovered_suffix_from(
+    root: Root,
+    seed: Seed,
+    finish_only: bool,
+    approve: bool,
+    candidates: u32,
+    prechecked: bool,
+) {
     let mut entries = suffix(&root, &seed, finish_only);
     let precheck_sockets = if prechecked {
         precheck_tests::select(&root, &mut entries, 1)
@@ -751,8 +763,127 @@ fn stop_at(reviewer: &PeerProfile, operation: u64) -> JoinHandle<StopControlRece
     })
 }
 
+/// How many events a start of this suffix has to replay.
+fn replay_length(
+    seed: &Seed,
+    entries: &[Entry],
+    accounting: &andon_settings::Settings,
+    history: &anchors::Selection,
+) -> usize {
+    let selected = bootstrap::selection(&seed.config, &entries[0].inputs, None).unwrap();
+    let cursor =
+        FileOversight::begin_open_andon_guarded_generated_text_stream_from_source_anchored(
+            &seed.config.store,
+            seed.config.profile.clone(),
+            &expected(seed, entries, accounting),
+            &entries[0].inputs.decoder,
+            &entries[0].inputs.tokenizer,
+            selected,
+            &accounting.protocol,
+            history.input().unwrap(),
+        )
+        .unwrap();
+    cursor.progress().total_events
+}
+
+/// The start reads its clock once at the beginning and once before it opens the history.
+/// Then it reads it before every event, and once more when the whole history is checked.
+/// These are the readings before the first event, in the middle, and at the end.
+fn replay_cuts(total: usize) -> [usize; 3] {
+    [2, total / 2 + 2, total + 2]
+}
+
+#[test]
+fn an_accounted_start_that_runs_out_of_time_writes_nothing_and_the_same_start_in_time_publishes() {
+    let root = Root::new();
+    let seed = seeded(&root, 4);
+    let path = recovery_file(&root, &seed.before);
+    let requirements = Recovery::read(&path, &seed.config).unwrap();
+    let mut accounting = settings();
+    accounting.minimum_evaluation_revision = 2;
+    let total = {
+        let entries = suffix(&root, &seed, false);
+        let history = recovered_history(&root, &seed, &entries);
+        replay_length(&seed, &entries, &accounting, &history)
+    };
+    let canonical = seed.reader.store.join("delivery.bin");
+    let staging = seed.reader.store.join("delivery.pending");
+    fs::write(&staging, b"preserve staging on timeout").unwrap();
+    let before = fs::read(&canonical).unwrap();
+    let old_anchor = fs::read(&seed.anchor).unwrap();
+    let [first, middle, ready] = replay_cuts(total);
+    // Nobody is connected for a Stop. The first of the four is before the history is opened.
+    for cut in [1, first, middle, ready] {
+        let entries = suffix(&root, &seed, false);
+        let evaluator = inactive_peer(&root, &entries[0]);
+        let history = recovered_history(&root, &seed, &entries);
+        let mut config = fixture::configured(&root);
+        config.programs = fixture::native_programs_at_epoch(&root, 1);
+        let mut output = Output::new(&entries);
+        let profiles = output.profiles.clone();
+        let mut calls = 0;
+        let error = run_with_andon_recovery(
+            config,
+            entries,
+            &seed.reviewer,
+            None,
+            (AFTER, None),
+            &history,
+            &accounting,
+            &evaluator,
+            &requirements,
+            || {
+                let current = calls;
+                calls += 1;
+                if current == cut {
+                    ElapsedTick(u64::MAX)
+                } else {
+                    crate::workflow::clock()
+                }
+            },
+            &mut output,
+        )
+        .unwrap_err();
+        assert_eq!(error, "one-shot workflow deadline reached", "cut {cut}");
+        assert_eq!(calls, cut + 1, "the start went on after its time was over");
+        assert!(output.documents.is_empty());
+        assert!(output.join().is_empty());
+        assert_eq!(
+            fs::read(&canonical).unwrap(),
+            before,
+            "cut {cut} changed the history"
+        );
+        assert_eq!(fs::read(&staging).unwrap(), b"preserve staging on timeout");
+        assert_eq!(fs::read(&seed.anchor).unwrap(), old_anchor);
+        assert!(!history.output_path().unwrap().exists());
+        assert!(!evaluator.socket_path().exists());
+        closed(&profiles, &seed.reviewer);
+    }
+    // The same start with enough time. It also checks that the authority epoch has moved by
+    // one step only, so none of the starts above has left a Fence.
+    recovered_suffix_from(root, seed, false, true, 4, false);
+}
+
+// Which of the three `replay_cuts` the Stop arrives at.
+const FIRST: usize = 0;
+const MIDDLE: usize = 1;
+const READY: usize = 2;
+
 #[test]
 fn accounted_resident_ready_stop_retains_the_original_terminal_cut_without_live_roles() {
+    stopped_during_replay(READY, false);
+}
+
+#[test]
+fn a_stop_at_the_start_or_in_the_middle_of_an_accounted_replay_is_recorded_even_if_time_runs_out() {
+    stopped_during_replay(FIRST, false);
+    stopped_during_replay(MIDDLE, false);
+    stopped_during_replay(MIDDLE, true);
+}
+
+/// Late: the start runs out of time as soon as the Stop is there. Without the Stop such a
+/// start writes nothing, as the test above shows.
+fn stopped_during_replay(boundary: usize, late: bool) {
     let root = Root::new();
     let seed = seeded(&root, 4);
     let entries = suffix(&root, &seed, false);
@@ -763,22 +894,7 @@ fn accounted_resident_ready_stop_retains_the_original_terminal_cut_without_live_
     accounting.minimum_evaluation_revision = 2;
     let evaluator = inactive_peer(&root, &entries[0]);
     let expected = expected(&seed, &entries, &accounting);
-    let selected = bootstrap::selection(&seed.config, &entries[0].inputs, None).unwrap();
-    let total = {
-        let cursor =
-            FileOversight::begin_open_andon_guarded_generated_text_stream_from_source_anchored(
-                &seed.config.store,
-                seed.config.profile.clone(),
-                &expected,
-                &entries[0].inputs.decoder,
-                &entries[0].inputs.tokenizer,
-                selected,
-                &accounting.protocol,
-                history.input().unwrap(),
-            )
-            .unwrap();
-        cursor.progress().total_events
-    };
+    let cut = replay_cuts(replay_length(&seed, &entries, &accounting, &history))[boundary];
     let canonical = fs::read(seed.reader.store.join("delivery.bin")).unwrap();
     let old_anchor = fs::read(&seed.anchor).unwrap();
     let before = seed.reader.progress(8);
@@ -798,9 +914,8 @@ fn accounted_resident_ready_stop_retains_the_original_terminal_cut_without_live_
         &evaluator,
         &requirements,
         || {
-            // One invocation sample, one pre-open sample, then one per-event
-            // sample and the separate complete Ready boundary precede a Fence.
-            if calls == total + 2 {
+            // Every one of these cuts is before the start could write its Fence.
+            if calls == cut {
                 assert_eq!(
                     fs::read(seed.reader.store.join("delivery.bin")).unwrap(),
                     canonical
@@ -811,7 +926,11 @@ fn accounted_resident_ready_stop_retains_the_original_terminal_cut_without_live_
                 client = Some(stop_at(&seed.reviewer, 93));
             }
             calls += 1;
-            crate::workflow::clock()
+            if late && calls > cut {
+                ElapsedTick(u64::MAX)
+            } else {
+                crate::workflow::clock()
+            }
         },
         &mut output,
     );
@@ -820,8 +939,13 @@ fn accounted_resident_ready_stop_retains_the_original_terminal_cut_without_live_
         error.starts_with("native admission Stop acknowledged at revision"),
         "{error}"
     );
+    assert_eq!(
+        error.contains("one-shot workflow deadline reached after native recovery Stop application"),
+        late,
+        "{error}"
+    );
     let stop = client
-        .expect("the accounted original cursor reached Ready")
+        .expect("the accounted original cursor reached the chosen cut")
         .join()
         .unwrap();
     assert!(stop.acknowledged());

@@ -1,6 +1,6 @@
 //! Dedicated actor ingress for one ORIGINAL learned release. The peer never
 //! receives a numerical owner, policy reader, helper input or approval role.
-use super::super::{BoundSocket, PeerRefusal, PeerSession, Profile, drive_budget};
+use super::super::{BoundSocket, PeerSession, Profile, drive_budget};
 use super::{
     ActionState, ActorWire, Command, Config, Control, Deadline, Duration, ElapsedTick, Error,
     FileHumanReviewer, FileLearnedTextStreamActorPort, FileOversight, FileRequestDisposition,
@@ -11,7 +11,7 @@ use fa_reference::action::consequence::delivery::persistent::requests::actor::{
     FileActorSupervisor, learned_intake::LearnedStreamAdmission,
 };
 use fa_reference::action::consequence::oversight::actor_transport::DriveReport;
-use std::{io, path::Path};
+use std::path::Path;
 
 const USAGE: &str = "live learned publication accepts --actor-profile ACTOR_PROFILE with a reviewer profile and at most one continuation selection; receipt, stop and audit modes cannot admit an actor";
 pub(super) type Supervisor = FileActorSupervisor<FileOversight>;
@@ -130,6 +130,7 @@ impl Bound {
             session,
             selected,
             candidates: 0,
+            turned_away: 0,
             release,
             precheck: None,
         })
@@ -141,7 +142,9 @@ pub(super) struct Intake {
     socket: BoundSocket,
     session: PeerSession<FileLearnedTextStreamActorPort>,
     selected: LearnedStreamAdmission,
+    /// Connections of the actor itself. Those of others are only counted apart.
     candidates: u64,
+    turned_away: u64,
     release: LearnedTextRelease,
     precheck: Option<super::precheck::Selection>,
 }
@@ -179,33 +182,18 @@ impl Intake {
         if self.session.status().active.is_some() {
             return Ok(());
         }
-        match self.socket.listener.accept() {
-            Ok((socket, _)) => {
-                if self.candidates == self.profile.candidates {
-                    return Err("learned actor candidate quota exhausted".into());
-                }
-                self.candidates += 1;
-                match self.session.attach(socket) {
-                    Ok(_) => {}
-                    Err(PeerRefusal::CredentialsRejected)
-                        if self.candidates < self.profile.candidates =>
-                    {
-                        eprintln!(
-                            "Rejected learned actor credentials; candidate={}",
-                            self.candidates
-                        );
-                    }
-                    Err(error) => return Err(debug(error)),
-                }
-            }
-            Err(error)
-                if matches!(
-                    error.kind(),
-                    io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
-                ) => {}
-            Err(error) => return Err(debug(error)),
+        let Some(socket) = self
+            .socket
+            .next_from(self.profile.actor, "actor", &mut self.turned_away)
+            .map_err(debug)?
+        else {
+            return Ok(());
+        };
+        if self.candidates == self.profile.candidates {
+            return Err("learned actor candidate quota exhausted".into());
         }
-        Ok(())
+        self.candidates += 1;
+        self.session.attach(socket).map(|_| ()).map_err(debug)
     }
     fn finish_drive(&mut self, report: DriveReport) {
         if report.status.closed() {
@@ -256,7 +244,7 @@ impl Intake {
             if control.native_stop(driver, time)? {
                 return Ok(false);
             }
-            precheck = Some(super::precheck::Service::start_learned(
+            precheck = super::precheck::Service::start_learned(
                 &selected.settings,
                 &self.profile,
                 &selected.reviewer,
@@ -265,7 +253,7 @@ impl Intake {
                 deadline,
                 time,
                 self.release,
-            )?);
+            )?;
         }
         let result = (|| loop {
             deadline.check(time())?;

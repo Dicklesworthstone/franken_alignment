@@ -14,7 +14,7 @@ use fa_reference::tower::ReadArguments;
 const FIRST: u64 = 101;
 const SECOND: u64 = 102;
 
-fn two_rounds(root: &Root) -> PathBuf {
+pub(super) fn two_rounds(root: &Root) -> PathBuf {
     let path = fixture::write(root, b"allow");
     let document = fixture::recipe(root)
         .replacen("fa.learned-publication/1", "fa.learned-publication/2", 1)

@@ -76,6 +76,39 @@ fn round_trip(request: &TowerRequest) {
     );
 }
 
+/// The same complete request typed as a command. A verb that needs arguments is refused
+/// without them.
+fn typed(request: &TowerRequest) {
+    let document = encode_request(request).unwrap();
+    let (_, arguments) = document.split_once("\"arguments\":").unwrap();
+    let (arguments, _) = arguments.rsplit_once(",\"idempotency_key\":").unwrap();
+    let words = |arguments: &str| {
+        let mut words = vec![
+            request.verb.as_str().to_owned(),
+            request.address.canonical_string(),
+            "--id".to_owned(),
+            request.operation_id.clone(),
+        ];
+        if arguments != "null" {
+            words.extend(["--arguments".to_owned(), arguments.to_owned()]);
+        }
+        if let Some(key) = &request.idempotency_key {
+            words.extend(["--key".to_owned(), key.clone()]);
+        }
+        words
+    };
+    let name = request.verb.as_str();
+    assert_eq!(
+        request_from_words(&words(arguments)).as_ref(),
+        Ok(request),
+        "{name}"
+    );
+    if arguments != "null" {
+        assert!(request_from_words(&words("{}")).is_err(), "{name}");
+        assert!(request_from_words(&words("null")).is_err(), "{name}");
+    }
+}
+
 #[test]
 fn fixed_request_vector_is_stable_and_all_registered_verbs_are_recognized() {
     let decoded = decode_request(READ.as_bytes()).unwrap();
@@ -145,6 +178,7 @@ fn fixed_request_vector_is_stable_and_all_registered_verbs_are_recognized() {
             _ => {}
         }
         round_trip(&value);
+        typed(&value);
     }
     for retired_or_unknown in ["status", "verify-bundle", "Get", "", "permit"] {
         assert_eq!(

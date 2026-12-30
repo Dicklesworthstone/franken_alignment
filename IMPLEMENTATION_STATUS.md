@@ -1,5 +1,76 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-30 · Strangers, a slow start and missing evidence no longer end a run
+
+Four more readers held 44 tasks that counted as finished against their acceptance conditions, at `48e318b0`: 25 are shown, 17 had
+gaps and 2 cannot be decided from the repository. 21 of the 25 are closed; four wait for an open part. Most gaps were missing
+tests. Five were in the program.
+
+**Changed in the program:**
+
+- **Strangers.** Every try to connect to one of the AI's sockets counted against the AI's own connections, also one by somebody
+  else. A few such tries ended the run for good. All seven entrances now turn strangers away unread, count them apart and say so
+  once on the screen (`BoundSocket::next_from`). The person's own socket still counts everybody, on purpose.
+- **A Stop that arrives while a run starts again.** If the start's own time ran out while an authenticated Stop was waiting,
+  the start ended and the Stop was lost. Now only the time limit of the Stop's own session counts once somebody waits
+  there. The Stop is recorded, and the message says that the start was too late as well.
+- **The advisory check before a request.** If its evidence could not be read, or its own time was over, the whole run
+  ended. Now that request goes without the check, and the screen says why. A wrong policy epoch in the check's file still ends
+  the start.
+- **Refused before anything is spent.** A later socket of a schedule may not take the name of a file that the publication
+  reads, and a check whose epoch cannot fit the coming credibility activation is refused before the activation is paid for.
+- **The operator's screen.** Four of the six live services did not say why a request was refused. All six do now.
+
+**Tests that say something else now.** The second point reverses a rule that tests and guides had fixed: the start's limit used to
+win. Those expectations were changed with it (`recovery_control`, `topology/startup/interruptions`, `topology/tests/recovery/stop`,
+`native/tests/recovery_tests/cooperative`). Tests that counted strangers against the AI's connections expect the new count.
+
+**Missing tests** for behaviour that was already there: an accounted native start that runs out of time writes nothing, and a
+Stop at any point of its replay is recorded; a Stop or an operator's Fence is handled before a complete assessment that waits
+beside it, and the last grace period accepts none; a governed run reads its final evidence once more after the person's yes; a
+fixed second review makes no second prediction; an offer whose witnesses or audience do not match is never shown; the policy
+replay counts a newly stopped request as harmful, harmless or unlabelled; every registered verb is accepted in words exactly when
+the wire accepts it.
+
+Guides that contradicted the program are corrected, one of which said that a Stop during replay is not applied. Eleven entries
+below still said "Not yet compiled or tested" although the official check at `48e318b0` covers them.
+
+**All of this compiles and passes Clippy with warnings denied, for the library, the example and the touched tests on Linux. The
+new and changed tests have been submitted and have not run yet.**
+
+## 2026-12-30 · A Stop is recorded before anything goes live
+
+Two more readers held eleven tasks that counted as finished against their acceptance conditions, at `48e318b0`. Six were shown;
+five of these are closed now (`6w62.4.3`, `6w62.6.6`, `q970`, `uu94`, `fa-093`). Five had gaps. While the missing tests were being
+written, one of them turned out to be a gap in the program.
+
+**The gap.** A start with a new topology file first writes its recovery Fence and then reads the files it will watch. A person
+who sent a Stop between these two steps ended that one start, but the Stop was never recorded, and the next start would have gone
+live. Now the recovered owner records it itself, with the reserve kept for that, before any live source is bound
+(`FileOversight::stop_with_recovery_reserve`, `StopControlConnection::step_owner`, `Control::stop_before_live`). It holds for
+learned runs, for learned runs with an evaluator and for native generated runs. A peer that connects there and hangs up ends the
+start too; the message then says that no Stop is confirmed as recorded.
+
+Tests: `a_stop_between_the_fence_and_the_source_binding_is_recorded_and_final`, with its twin
+`the_same_start_without_a_stop_binds_the_new_topology_and_publishes`,
+`a_stop_peer_that_hangs_up_in_that_gap_ends_the_start_and_records_nothing`,
+`a_stop_after_the_fence_is_recorded_before_any_live_source_and_kept_in_both_archives` and
+`a_recovered_owner_without_a_driver_records_the_same_stop_once`.
+
+**The missing tests** of the other gaps, nothing in the program changed:
+
+- A held message gets a second roster only while topology, credential, model identity, audience, generation and joint evidence are
+  still the ones it was held with (`tests/learned_file_convene/gates.rs`, `stream/reserved_convening_changes.rs`). One of them
+  shows something to know: if the credential is missing only at publication, nothing goes out, but the reserved units stay
+  charged and the outcome counts as unknown.
+- An evaluator finds a held learned round by itself and labels it, also one from a later page
+  (`learned/tests/evaluation/pending.rs`, `evaluator/tests/inventory_client.rs`).
+- A resident service that fails before it has bound the new topology starts again from its kept pair (`startup/resident.rs`).
+- No second roster begins while a different prediction is installed than the declared one (`predictive_tests.rs`).
+
+The code compiles and passes Clippy with warnings denied on Linux, after two attempts that found a missing method and a needless
+borrow. These tests have been submitted and have not run yet.
+
 ## 2026-12-30 · Judgments can share the evidence they rest on
 
 A judgment keeps a copy of every value it rests on, so that it can later be checked against fresh data without asking the judges
@@ -65,7 +136,9 @@ instead of one.
   and that machine may now decide again in a step that is never stored. The review keeps its own copy now.
 - `reconcile_attempt_at`, with which the driver settles an unknown outcome, uses the kept machine too. The rarer ways that still
   replay everything are named in the guide (`docs/FILE_OVERSIGHT_RECOVERY.md`).
-- **Tests and the measurement after the change have been submitted and have not run yet.**
+- Library tests of the code of `ea09adf5` on a Linux build machine (log `kept-lib`): 3,242 passed and 2 failed. Both failures were
+  mistakes in new tests, corrected since. The integration tests and the
+  measurement with the kept machine have been submitted and have not run yet.
 
 Tests: `observed/kept_machine_tests.rs` (one run with and without the kept machine: same answers, same stored bytes, same
 state after each step; a refused step and all five storage faults leave no machine behind) and
@@ -398,14 +471,14 @@ at replay.
 
 ## 2026-12-29 · An unsure judge no longer puts off a denial, a narrowing or a suspension
 
-**Not yet compiled or tested.** In reviews of the AI's inner state an abstention buys more evidence for a new round
+**Its tests and the complete official check pass at `48e318b0`.** In reviews of the AI's inner state an abstention buys more evidence for a new round
 ([rule](docs/SIDECAR_CONGRESS.md)). It did so even if the other votes already demanded a narrowing or a suspension, or a
 fixed rule denied the action. `refine_after` now returns `Final` in those cases, and the review is applied. A stored
 history that relied on the old behaviour is refused at replay.
 
 ## 2026-12-29 · What stopped the same action before
 
-**Not yet compiled or tested.** A request to the person with the second key now carries the earlier reviews of the same
+**Its tests and the complete official check pass at `48e318b0`.** A request to the person with the second key now carries the earlier reviews of the same
 action that did not let it pass, with the attempt, the round, the version of the evidence and every vote against, and
 the earlier requests about it that the person rejected (`franken_alignment-control-proof-4i1u.22`, plan §9.11, FI-A09).
 Until now it named only who objected in the last review. Offers of actions that nothing stopped keep their bytes
@@ -428,7 +501,7 @@ to call two judges alike is left to the reader.
 
 ## 2026-12-29 · The memory of the cut planner
 
-**Not yet compiled or tested.** `mediation/planning/storage.rs` holds the projection, the residual graph and the lists of
+**Its tests and the complete official check pass at `48e318b0`.** `mediation/planning/storage.rs` holds the projection, the residual graph and the lists of
 a search in flat arrays of their final length (`franken_alignment-fa-074-full-m1bb`, FA-074, FA-INV-024, plan §§15.7 and
 18.7). Both planners use it, `plan_minimum_cut` and the resumable one behind `FileMediationObserver::plan_and_certify`.
 The algorithm, the order of the arcs and the counted work are the same as before. New are
@@ -469,7 +542,7 @@ operator's choice, and no test says that they are good ones.
 
 ## 2026-12-29 · Every change between the judges' yes and the publication
 
-**Not yet compiled or tested.** `tests/publication_schedules.rs` makes 17 kinds of change at each of six moments
+**Its tests and the complete official check pass at `48e318b0`.** `tests/publication_schedules.rs` makes 17 kinds of change at each of six moments
 between the judges' yes and the receipt, on the durable service, then 1,734 ordered pairs of them
 (`franken_alignment-fa-062-full-clux`, FA-062, plan §§7.6, 7.7 and 8.8, FA-INV-001, FA-INV-003, FA-INV-021). The
 expected results come from the table in [`docs/PUBLICATION_VALIDATION.md`](docs/PUBLICATION_VALIDATION.md), not from
@@ -481,7 +554,7 @@ model below. The endpoint is the reference one, not a real service.
 
 ## 2026-12-29 · Attacks on every parser that faces the AI
 
-**Not yet compiled or tested.** `tests/hostile_bytes.rs` sends 20,000 damaged messages to each of eleven targets: strict
+**Its tests and the complete official check pass at `48e318b0`.** `tests/hostile_bytes.rs` sends 20,000 damaged messages to each of eleven targets: strict
 JSON, the AI's commands and its two kinds of questions, evidence from outside, canonical documents, a judge's report and
 sealed reasons, what a judge's process is given to read, addresses, Tower requests, and a running gate
 (`franken_alignment-fa-007-full-d4ex`, FA-007, FA-INV-013). `tests/support/hostile.rs` has the damage, a second JSON
@@ -630,7 +703,7 @@ generation, tenant and authority) and no digest of it. The host holds the exact 
 
 ## 2026-12-28 · Crashes and old leaders while a fleet is being stopped
 
-**Not yet compiled or tested.** `recovery/fleet/crash_campaign.rs` stops fleets of four domains from 24
+**Its tests and the complete official check pass at `48e318b0`.** `recovery/fleet/crash_campaign.rs` stops fleets of four domains from 24
 fixed seeds, with 30 random steps each (`franken_alignment-fleet-fence-ug3.4`, FA-120). A leader dies
 at every write of a visit in turn. An older leader gives another command, an old copy of a leader's
 journal is put back, and owners go on working until their stop arrives. After every step, what the
@@ -732,7 +805,7 @@ that the receiver already has. A plan cannot express those yet.
 
 ## 2026-12-28 · An operator can ask the program whether its own rules still hold
 
-**Not yet compiled or tested.** `supervise_publication fa doctor` runs the 25 checks of L0 to
+**Its tests and the complete official check pass at `48e318b0`.** `supervise_publication fa doctor` runs the 25 checks of L0 to
 L4 in the installed program and reports every layer
 (`franken_alignment-layer-conformance-fg7x.2`,
 [what it runs](docs/AGENT_GUIDE.md#what-fa-doctor-runs)). L5 to L8 have no checks and are
@@ -741,7 +814,7 @@ reported as unknown. It looks at no running service and no deployment. The inven
 
 ## 2026-12-28 · The judges' votes are sealed with SHA-256
 
-**Not yet compiled or tested.** The round, the judges' protocol, the stored journal and the
+**Its tests and the complete official check pass at `48e318b0`.** The round, the judges' protocol, the stored journal and the
 decision archive use a 32-byte SHA-256 seal instead of an eight-byte checksum, and a salt
 needs at least 16 bytes (`franken_alignment-fa-019-full-qfvl.1`). Requests, journals and
 archives of the version before are refused as `OldFormat`
@@ -765,7 +838,7 @@ checksums, features, targets and build scripts with the approved list
 
 ## 2026-12-28 · The plan validator refuses what the operators could not run
 
-**Not yet compiled or tested.** The validator reads a plan of observations before it runs
+**Its tests and the complete official check pass at `48e318b0`.** The validator reads a plan of observations before it runs
 (`franken_alignment-fa-069-full-2h9j`). A new test runs the same plans step by step with the
 real operators and compares. Reading the two side by side showed that the validator accepted
 plans that no operator would run, and that it left costs out. It now refuses
@@ -790,7 +863,7 @@ starts from what a receiver has authenticated.
 
 ## 2026-12-28 · The perimeter report names what it does not cover
 
-**Not yet compiled or tested.** Plan section 4.4 asks that every unsupported route is a named
+**Its tests and the complete official check pass at `48e318b0`.** Plan section 4.4 asks that every unsupported route is a named
 uncovered effect. The report of `supervise_publication perimeter` had one general sentence
 instead. Now its inventory has a second family, `own-account`, with one uncovered route for
 each of the plan's eleven kinds of effect (`franken_alignment-fa-002-full-ac6j`). None of them
@@ -801,7 +874,7 @@ This names the ways past the gate. It neither closes nor tests one.
 
 ## 2026-12-28 · The official check knows what the code can reach
 
-**Not yet compiled or tested.** The dependency policy said that both libraries work in memory
+**Its tests and the complete official check pass at `48e318b0`.** The dependency policy said that both libraries work in memory
 only, and the check insisted on that wrong sentence. The policy now lists every file that
 starts a program, opens a local socket or changes files, and the check compares the lists with
 the code. It refuses the internet everywhere, and any Rust file that nothing compiles

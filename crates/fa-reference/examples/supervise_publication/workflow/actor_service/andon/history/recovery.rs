@@ -55,8 +55,7 @@ impl Recovery {
         let topology = match topology {
             Some((TopologySelection::Existing(selected), output)) => {
                 let history = selected.history(config, &mut || {
-                    deadline.check(time())?;
-                    pending |= control.recovery_pending_peer()?;
+                    pending |= control.recovery_boundary(deadline, time)?;
                     Ok(())
                 })?;
                 Some((history, output))

@@ -72,6 +72,28 @@ impl<'a> FenceRetention<'a> {
         Ok(())
     }
 
+    /// Capture again after a Stop that this owner recorded before its source was bound.
+    /// The unbound observer still vouches that no source work was spent since the Fence.
+    pub(super) fn capture_stopped(
+        &mut self,
+        host: &FileOversight,
+        observer: Option<&FileMediationObserver>,
+    ) -> Result<(), String> {
+        if self.checkpoint.is_some() && host.inspect().stop.is_some() {
+            let saved = self
+                .history
+                .checkpoint()
+                .ok_or("recovery custody requires an exact v2 source checkpoint")?;
+            let observer = observer.ok_or("recovered topology observer custody is missing")?;
+            self.checkpoint = Some(
+                observer
+                    .evaluated_topology_checkpoint(host, saved)
+                    .map_err(debug)?,
+            );
+        }
+        Ok(())
+    }
+
     /// Export only while the SAME healthy owner still matches the captured cut.
     /// A poisoned owner or any later acknowledged event refuses; stale prebind
     /// evidence is never relabeled as the current source cut.

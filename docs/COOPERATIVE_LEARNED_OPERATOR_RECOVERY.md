@@ -55,9 +55,10 @@ read but not modified because the required `br` command is unavailable.
 The continuation, next-message and finish commands now connect those checkpoints
 to the same deadline and authenticated stop endpoint used by generation and
 publication. The command creates both before guarded recovery. Every checkpoint,
-including the pre-open and final Ready boundaries, first checks the command's
-logical and elapsed-time limits, then polls the existing kernel-credential
-admission service. Recovery does not renew either limit or create another peer
+including the pre-open and final Ready boundaries, polls the existing
+kernel-credential admission service. While no verified Stop peer waits, it then checks
+the command's logical and elapsed-time limits; a waiting peer is bounded by its own
+allowance instead. Recovery does not renew either limit or create another peer
 admission budget. An unauthenticated candidate does not become a stop request;
 the existing finite candidate quota and its refusal behavior remain in force.
 
@@ -115,7 +116,7 @@ remain open.
 Paired `--andon` / `--evaluator-profile` continuation now uses the same shared
 one-event driver and original Control listener with the
 [complete accounted learned cursor](LEARNED_ANDON_RECOVERY.md). Pre-open, every
-event and Ready retain the original deadline/Stop order. Full independent
+event and Ready follow the same rule: a waiting Stop peer outlives the start's time limit. Full independent
 accounting, evaluation, numerical, guard, publication and anchor requirements
 must pass before any live-role handoff; an admitted Stop selects only the native
 terminal target. Both ordinary startup refusal after fencing and acknowledged

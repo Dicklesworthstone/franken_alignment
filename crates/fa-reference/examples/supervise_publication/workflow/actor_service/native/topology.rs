@@ -495,8 +495,7 @@ impl<'a> Custody<'a> {
         match &self.selection.kind {
             Kind::Create(selection) => {
                 let mut checkpoint = || {
-                    deadline.check(time())?;
-                    if control.recovery_pending_peer()? {
+                    if control.recovery_boundary(deadline, time)? {
                         return Err("native topology intake interrupted before a durable owner; no Stop acknowledged".into());
                     }
                     Ok(())
@@ -693,6 +692,7 @@ impl<'a> Custody<'a> {
         &mut self,
         config: &Config,
         host: &mut FileOversight,
+        human: &FileHumanReviewer,
         control: &mut Control,
         deadline: &Deadline,
         time: &mut F,
@@ -703,14 +703,37 @@ impl<'a> Custody<'a> {
         let Kind::Recover { selection, history } = &self.selection.kind else {
             return Ok(());
         };
+        let mut stopping = false;
         let mut checkpoint = || {
-            deadline.check(time())?;
-            if control.recovery_pending_peer()? {
-                return Err("native topology recovery interrupted before source binding; retained original Fence, no durable Stop acknowledged".into());
+            stopping = control.recovery_boundary(deadline, time)?;
+            if stopping {
+                return Err("a stop peer arrived before live source binding".into());
             }
             Ok(())
         };
-        let next = selection.next(config, history.clone(), &mut checkpoint)?;
+        let next = selection.next(config, history.clone(), &mut checkpoint);
+        if stopping {
+            let mut message = control.stop_before_live(host, human, deadline, time);
+            // The Stop moved the history on. Without this the retained pair would end at
+            // the Fence and could not be exported together with the recorded Stop.
+            if host.inspect().stop.is_some() {
+                let stopped = match (&self.observer, history.checkpoint()) {
+                    (Some(observer), Some(saved)) => observer
+                        .evaluated_topology_checkpoint(host, saved)
+                        .map_err(debug),
+                    _ => Err("original native topology custody is missing".into()),
+                };
+                match stopped {
+                    Ok(checkpoint) => self.fence = Some(checkpoint),
+                    Err(error) => {
+                        message.push_str("; terminal topology checkpoint capture failed: ");
+                        message.push_str(&error);
+                    }
+                }
+            }
+            return Err(message);
+        }
+        let next = next?;
         let observer = self
             .observer
             .take()

@@ -6,6 +6,22 @@ use std::path::Path;
 
 pub(super) use precheck::{Service, Settings, check_owner_epoch};
 
+/// A wrong number in this independently written profile must cost neither the one
+/// activation nor the run, so a restart compares it before the activation and while an
+/// error does not yet end the run with a Stop. A new topology source is already bound here.
+/// The service compares the number again before it opens the disclosure.
+pub(super) fn check_restart(
+    settings: Option<&Settings>,
+    host: &super::FileOversight,
+    activating: bool,
+) -> Result<(), String> {
+    match settings {
+        Some(settings) if activating => precheck::check_successor_epoch(settings, host),
+        Some(settings) => check_owner_epoch(settings, host),
+        None => Ok(()),
+    }
+}
+
 const USAGE: &str = "learned --precheck-profile requires --actor-profile in a single live learned publication command; historical, actorless and sequence modes cannot acquire a disclosure";
 
 /// Validate the WHOLE live grammar before stripping this option. It cannot turn

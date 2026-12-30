@@ -1,8 +1,8 @@
 //! Explicit non-admitting recovery endpoint on the ORIGINAL live-service profile.
 //! No fresh logical clock, source acquisition, helper, reviewer socket or drain.
 use super::{
-    ActorWire, BoundSocket, Config, Duration, FileOversight, Instant, PeerRefusal, PeerSession,
-    Profile, PublicationProfile, debug, drive_budget, io, pause, prepare_host,
+    ActorWire, BoundSocket, Config, Duration, FileOversight, Instant, PeerSession, Profile,
+    PublicationProfile, debug, drive_budget, pause, prepare_host,
 };
 use fa_reference::action::consequence::delivery::persistent::requests::actor::MAX_RECOVERY_REQUESTS;
 use fa_reference::action::consequence::oversight::actor_wire::ActorRequestPort;
@@ -196,38 +196,27 @@ pub(super) fn serve_session<P: ActorRequestPort>(
     elapsed: &mut impl FnMut() -> Duration,
     wait: &mut impl FnMut(u64),
 ) -> Result<(usize, u64), String> {
+    // Connections of the actor itself. Those of others are only counted apart.
     let mut candidates = 0_u64;
+    let mut turned_away = 0_u64;
     let mut frames = 0_usize;
     loop {
         if elapsed() >= wall {
             break;
         }
         if session.status().active.is_none() {
-            match socket.listener.accept() {
-                Ok((stream, _)) => {
-                    if candidates == actor.candidates {
-                        return Err("receipt-only candidate quota exhausted".into());
-                    }
-                    candidates += 1;
-                    match session.attach(stream) {
-                        Ok(_) => {}
-                        Err(PeerRefusal::CredentialsRejected) if candidates < actor.candidates => {
-                            eprintln!(
-                                "Rejected receipt-only actor credentials; candidate={candidates}"
-                            );
-                        }
-                        Err(error) => return Err(debug(error)),
-                    }
+            let next = socket
+                .next_from(actor.actor, "actor", &mut turned_away)
+                .map_err(debug)?;
+            if let Some(stream) = next {
+                if candidates == actor.candidates {
+                    return Err("receipt-only candidate quota exhausted".into());
                 }
-                Err(error)
-                    if matches!(
-                        error.kind(),
-                        io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
-                    ) => {}
-                Err(error) => return Err(debug(error)),
+                candidates += 1;
+                session.attach(stream).map_err(debug)?;
             }
         }
-        // Both successful and rejected admission consume this same invocation
+        // Every connection, also a refused one, spends time of this same invocation
         // window. Never create a new deadline or reset the original peer session.
         if elapsed() >= wall {
             break;

@@ -4,13 +4,13 @@
 mod fixture;
 use fa_reference::action::consequence::delivery::EndpointOutcome;
 use fa_reference::action::consequence::delivery::persistent::observed::reviewer::client::{
-    ReviewClientPhase, ReviewerClient, ReviewerExpectation,
+    ReviewClientPhase, ReviewClientProgress, ReviewerClient, ReviewerExpectation,
 };
 use fa_reference::action::consequence::delivery::persistent::observed::reviewer::wire::{
     OFFER_HEADER_BYTES, ReviewDecision, ReviewPacket,
 };
 use fa_reference::action::consequence::delivery::persistent::observed::reviewer::{
-    ReviewApplication, ReviewerConnection, ReviewerProgress,
+    ReviewApplication, ReviewerConnection, ReviewerError, ReviewerProgress,
 };
 use fa_reference::action::consequence::delivery::persistent::observed::{
     FileHumanPermit, FileHumanRequest, FileHumanReviewer, FileOversight,
@@ -263,6 +263,63 @@ fn fragmented_witnessed_offer_never_exposes_a_partial_packet_or_chooses_a_decisi
     assert_eq!(client.decision(), None);
     assert!(!client.outcome_unknown());
     assert_eq!(f.host.inspect(), before);
+}
+
+/// Gives a person's program a whole offer over a real socket.
+fn receive(bytes: &[u8], audience: ReviewerExpectation) -> ReviewerClient<UnixStream> {
+    let (mut sender, receiver) = UnixStream::pair().unwrap();
+    let mut client = ReviewerClient::from_unix(receiver, audience).unwrap();
+    for part in bytes.chunks(256) {
+        sender.write_all(part).unwrap();
+        while client.step() == Ok(ReviewClientProgress::Progress) {}
+    }
+    client
+}
+
+#[test]
+fn an_offer_whose_witnesses_or_audience_do_not_match_is_never_shown_to_the_person() {
+    let witnessed = NativeReview::new(true).packet().encode().unwrap();
+    let accepted = receive(&witnessed, expected());
+    assert_eq!(accepted.phase(), ReviewClientPhase::NeedsDecision);
+    assert!(accepted.packet().is_some());
+
+    // The form says that there are witnesses, and the list is empty.
+    let plain = NativeReview::new(false).packet();
+    let mut empty = plain.encode().unwrap();
+    assert_eq!(
+        receive(&empty, expected()).phase(),
+        ReviewClientPhase::NeedsDecision
+    );
+    empty[7] = 2;
+    let at = witness_offset(&plain);
+    empty.splice(at..at, 0_u32.to_be_bytes());
+    fix_length(&mut empty);
+
+    let mut reviewer = expected();
+    reviewer.reviewer += 1;
+    let mut branch = expected();
+    branch.scope.branch += 1;
+    let mut clock = expected();
+    clock.clock_domain += 1;
+    for (bytes, audience) in [
+        (&empty, expected()),
+        (&witnessed, reviewer),
+        (&witnessed, branch),
+        (&witnessed, clock),
+    ] {
+        let mut client = receive(bytes, audience);
+        assert_eq!(client.phase(), ReviewClientPhase::Failed);
+        assert_eq!(
+            client.step(),
+            Err(ReviewerError::Protocol(Error::Binding)),
+            "{audience:?}"
+        );
+        assert!(client.packet().is_none());
+        assert_eq!(
+            client.respond(ReviewDecision::Approve),
+            Err(Error::WrongState)
+        );
+    }
 }
 
 #[test]

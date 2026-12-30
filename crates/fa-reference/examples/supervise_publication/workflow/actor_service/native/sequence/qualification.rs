@@ -77,15 +77,5 @@ pub(super) fn check_epoch(
     if !activating {
         return super::super::super::precheck::check_owner_epoch(&selected.settings, host);
     }
-    let epoch = host
-        .inspect()
-        .control
-        .ledger
-        .epoch
-        .checked_add(1)
-        .ok_or("native credibility activation policy epoch exhausted")?;
-    if selected.settings.expected_policy_epoch() != epoch {
-        return Err("precheck expected policy epoch must name the original owner's selected activation successor".into());
-    }
-    Ok(())
+    super::super::super::precheck::check_successor_epoch(&selected.settings, host)
 }

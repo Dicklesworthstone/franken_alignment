@@ -101,8 +101,10 @@ The original cursor checks source guard, effective policy, initial/current
 topology, availability, publication requirements, reserve and all independent
 floors. It holds the same exclusive owner while replay advances one original
 event per checkpoint. The independent authenticated Stop listener is bound
-before historical source loading and replay; each checkpoint observes the
-original workflow deadline and polls that same listener. Elapsed checks remain
+before historical source loading and replay; each checkpoint polls that same
+listener and, while no verified Stop peer waits, holds the original workflow
+deadline. A waiting peer is bounded by its own allowance, so a start that runs out
+of time still records its Stop. Elapsed checks remain
 cooperative: synchronous reads, native transitions and persistence are not
 preempted.
 

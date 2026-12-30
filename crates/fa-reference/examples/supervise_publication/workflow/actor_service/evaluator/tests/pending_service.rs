@@ -17,7 +17,7 @@ fn cases(reply: &Json) -> &[Json] {
     value(reply).get("cases").unwrap().as_array().unwrap()
 }
 
-fn revision(reply: &Json) -> u64 {
+pub(super) fn revision(reply: &Json) -> u64 {
     reply
         .get("knowledge")
         .unwrap()
@@ -32,7 +32,7 @@ fn revision(reply: &Json) -> u64 {
 }
 
 /// No native ticket or known fixture round is used to prepare this label.
-fn assessment_from_page(
+pub(super) fn assessment_from_page(
     settings: &Settings,
     reply: &Json,
     index: usize,
@@ -64,7 +64,11 @@ fn assessment_from_page(
     Request::prepare(settings, document.as_bytes()).unwrap()
 }
 
-fn read_page(fixture: &mut Fixture, service: &mut Service, request: &PendingRequest) -> Json {
+pub(super) fn read_page(
+    fixture: &mut Fixture,
+    service: &mut Service,
+    request: &PendingRequest,
+) -> Json {
     let image = fixture.image();
     let reply = fixture.exchange(service, &request.wire, &mut no_clock);
     assert!(pending::validate(request, &reply).unwrap());

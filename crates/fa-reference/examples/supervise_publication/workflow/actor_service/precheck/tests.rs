@@ -25,7 +25,7 @@ use fa_reference::action::consequence::oversight::evidence_source::{
 use fa_reference::action::consequence::oversight::policy_state::StateFreshness;
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::{Read, Write};
+use std::io::{self, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
@@ -151,6 +151,7 @@ impl Fixture {
             &mut || ElapsedTick(1_000),
         )
         .unwrap()
+        .expect("the check is offered")
     }
     fn request(&self, query: u64, payload: &[u8]) -> PrecheckRequest {
         PrecheckRequest {
@@ -569,8 +570,90 @@ fn partial_frame_failure_retires_only_the_disclosure_not_the_owner() {
     fixture.trace_case(Some(&service));
 }
 
+/// The check is only advice. What only concerns the check costs the check. What concerns the
+/// run ends the start with an error, as before.
 #[test]
-fn wrong_peer_candidates_spend_only_the_original_connection_cap() {
+fn a_check_that_cannot_be_offered_is_left_out_and_the_owner_goes_on() {
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Case {
+        Offered,
+        NoFile,
+        NotEvidence,
+        OwnTimeOver,
+        RunTimeOver,
+        ClockBack,
+        WrongEpoch,
+    }
+    for case in [
+        Case::Offered,
+        Case::NoFile,
+        Case::NotEvidence,
+        Case::OwnTimeOver,
+        Case::RunTimeOver,
+        Case::ClockBack,
+        Case::WrongEpoch,
+    ] {
+        let mut fixture = Fixture::new(2, 3);
+        fixture.settings.runtime_ms = 1_000;
+        let evidence = fixture._root.0.join("evidence.json");
+        let bytes = fs::read(&evidence).unwrap();
+        match case {
+            Case::NoFile => fs::remove_file(&evidence).unwrap(),
+            Case::NotEvidence => fs::write(&evidence, b"{").unwrap(),
+            Case::WrongEpoch => fixture.settings.expected_policy_epoch = 1,
+            _ => {}
+        }
+        // The check may last until 2,000 and the run until 20,000.
+        let later = match case {
+            Case::OwnTimeOver => 2_000,
+            Case::RunTimeOver => 20_000,
+            Case::ClockBack => 999,
+            _ => 1_000,
+        };
+        let mut calls = 0;
+        let result = Service::start(
+            &fixture.settings,
+            &fixture.actor,
+            &fixture.reviewer,
+            &mut fixture.config,
+            &mut fixture.driver,
+            &deadline(),
+            &mut || {
+                calls += 1;
+                // The start, the beginning and the end of the reading; then the check itself.
+                ElapsedTick(if calls <= 3 { 1_000 } else { later })
+            },
+        );
+        match case {
+            Case::Offered => assert!(result.unwrap().is_some()),
+            Case::NoFile | Case::NotEvidence | Case::OwnTimeOver => {
+                assert!(result.unwrap().is_none(), "{case:?}");
+            }
+            Case::RunTimeOver | Case::ClockBack | Case::WrongEpoch => {
+                let expected = match case {
+                    Case::RunTimeOver => "deadline reached",
+                    Case::ClockBack => "clock moved back",
+                    _ => "expected policy epoch",
+                };
+                let error = result.err().unwrap();
+                assert!(error.contains(expected), "{case:?}: {error}");
+            }
+        }
+        assert!(!fixture.settings.socket.exists(), "{case:?}");
+        if matches!(case, Case::NoFile | Case::NotEvidence | Case::OwnTimeOver) {
+            // The owner is as good as before: with the file back, the next reading counts.
+            fs::write(&evidence, bytes).unwrap();
+            let source = &mut fixture.config.source;
+            let report = fixture
+                .driver
+                .prepare_file_intake(source, || ElapsedTick(2_000));
+            assert!(report.result.is_ok(), "{case:?}: {:?}", report.result);
+        }
+    }
+}
+
+#[test]
+fn strangers_use_up_no_connection_and_the_actors_own_are_limited() {
     for dimension in 0..3 {
         let mut fixture = Fixture::new(2, 3);
         let exact = fixture.actor.actor;
@@ -598,23 +681,39 @@ fn wrong_peer_candidates_spend_only_the_original_connection_cap() {
         fixture.settings.connection_limit = 2;
         let mut service = fixture.start();
         let before = fixture.files();
-        for candidate in 1..=2 {
+        for strangers in 1..=5 {
             let mut socket = crate::test_directory::connect(&fixture.settings.socket);
             service.checkpoint(&fixture.driver, ElapsedTick(1_000));
             crate::test_sockets::assert_closed(&mut socket);
-            assert_eq!(service.candidates, candidate);
-            if candidate == 1 {
-                assert_eq!(
-                    service
-                        .active
-                        .as_ref()
-                        .unwrap()
-                        .disclosure
-                        .remaining_queries(),
-                    2
-                );
-            }
+            assert_eq!((service.candidates, service.turned_away), (0, strangers));
+            assert_eq!(
+                service
+                    .active
+                    .as_ref()
+                    .unwrap()
+                    .disclosure
+                    .remaining_queries(),
+                2
+            );
         }
+        assert_eq!(service.retirement, None);
+        assert_eq!(service.frames, 0);
+        assert_eq!(fixture.config.source.status().read_attempts, 1);
+        assert_eq!(fixture.files(), before);
+        drop(service);
+
+        // The same number of connections by the actor itself is too many.
+        let mut fixture = Fixture::new(2, 3);
+        fixture.settings.candidate_limit = 2;
+        fixture.settings.connection_limit = 2;
+        let mut service = fixture.start();
+        let before = fixture.files();
+        for own in 1..=2 {
+            drop(crate::test_directory::connect(&fixture.settings.socket));
+            service.checkpoint(&fixture.driver, ElapsedTick(1_000));
+            assert_eq!((service.candidates, service.turned_away), (own, 0));
+        }
+        service.checkpoint(&fixture.driver, ElapsedTick(1_000));
         assert_eq!(service.retirement, Some(Retirement::CandidateLimit));
         assert_eq!(service.frames, 0);
         assert_eq!(fixture.config.source.status().read_attempts, 1);

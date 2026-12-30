@@ -323,6 +323,86 @@ fn multi_peer_unterminated_first_frame_does_not_block_second_publication_admissi
     assert_eq!(cleanup(driver, 2000, 1), 0);
 }
 
+/// Another process knocks at one of the two sockets more often than its actor may connect.
+/// Both actors still publish.
+#[test]
+fn multi_peer_strangers_do_not_use_up_an_actors_connections() {
+    let root = Directory::new();
+    let c = configured(&root);
+    let r = reviewer(&root, &c);
+    let actors = [actor(&root, &c, 1), actor(&root, &c, 2)];
+    let bootstrap = c.profile.clone();
+    let store = c.store.clone();
+    let first = root.0.join("first.json");
+    let second = root.0.join("second.json");
+    fs::write(&first, document(&c, 1, 2)).unwrap();
+    fs::write(&second, document(&c, 2, 1)).unwrap();
+    let marker = root.0.join("second.done");
+    let (person, [one, two]) = (r.clone(), actors.clone());
+    let peers = std::thread::spawn(move || {
+        crate::test_sockets::strangers(&two.socket, two.candidates + 1);
+        let human = approving(person, vec![2, 1]);
+        let b = submitting(two, second, None, Some(marker.clone()));
+        let a = submitting(one, first, Some(marker), None);
+        assert!(!a.join().unwrap().is_empty());
+        assert!(!b.join().unwrap().is_empty());
+        human.join().unwrap();
+    });
+    let result = serve(c, &actors, &r, None, false, None, || ElapsedTick(1000));
+    peers.join().unwrap();
+    result.unwrap();
+    let state = FileOversight::read_publication(&store, &bootstrap).unwrap();
+    assert_eq!(state.executions, 2);
+    assert_eq!(state.payload, b"publication-1");
+    assert!(state.stop.is_none());
+}
+
+/// Request 2 is published; what is left does not pay for request 1.
+#[test]
+fn multi_peer_unfunded_second_request_is_refused_without_costing_the_first() {
+    let root = Directory::new();
+    let mut c = configured(&root);
+    c.profile.delivery.total = 40;
+    let r = reviewer(&root, &c);
+    let actors = [actor(&root, &c, 1), actor(&root, &c, 2)];
+    let bootstrap = c.profile.clone();
+    let store = c.store.clone();
+    let first = root.0.join("first.json");
+    let second = root.0.join("second.json");
+    fs::write(&first, document(&c, 1, 2)).unwrap();
+    fs::write(&second, document(&c, 2, 1)).unwrap();
+    let marker = root.0.join("second.done");
+    let human = approving(r.clone(), vec![2]);
+    let b = submitting(actors[1].clone(), second, None, Some(marker.clone()));
+    let a = submitting(actors[0].clone(), first, Some(marker), None);
+    let result = serve(c, &actors, &r, None, false, None, || ElapsedTick(1000));
+    assert!(!a.join().unwrap().is_empty());
+    assert!(!b.join().unwrap().is_empty());
+    human.join().unwrap();
+    result.unwrap();
+    let state = FileOversight::read_publication(&store, &bootstrap).unwrap();
+    assert_eq!(state.executions, 1);
+    assert_eq!(state.payload, b"publication-2");
+    assert_eq!(state.control.ledger.charged, 32);
+    let (host, _) = FileOversight::open(&store, bootstrap).unwrap();
+    assert!(matches!(
+        host.request_status(1).unwrap().disposition,
+        FileRequestDisposition::NotAdmitted(Error::Limit)
+    ));
+}
+
+/// Once, although the service looks at every request again on each round of its loop.
+#[test]
+fn multi_peer_operators_screen_says_which_request_was_refused_and_why() {
+    let screen = crate::tests::screen_of(
+        module_path!(),
+        "multi_peer_unfunded_second_request_is_refused_without_costing_the_first",
+    );
+    let told = |words: &str| screen.matches(words).count();
+    assert_eq!(told("Request 1 was not admitted: Limit"), 1, "{screen}");
+    assert_eq!(told("was not admitted"), 1, "{screen}");
+}
+
 #[test]
 fn multi_peer_two_real_workflows_run_out_of_order_then_recover_without_source_or_helpers() {
     let root = Directory::new();

@@ -329,8 +329,7 @@ where
             .map_err(guarded::unconfirmed)?;
             let mut pending = false;
             loop {
-                deadline.check(time())?;
-                pending |= control.recovery_pending_peer()?;
+                pending |= control.recovery_boundary(&deadline, &mut time)?;
                 let progress = recovery.progress();
                 if progress.status == FileGuardedRecoveryStatus::Ready {
                     break;

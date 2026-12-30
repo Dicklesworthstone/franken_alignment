@@ -155,8 +155,7 @@ where
         &mut time,
     )?;
     loop {
-        deadline.check(time())?;
-        pending |= control.recovery_pending_peer()?;
+        pending |= control.recovery_boundary(&deadline, &mut time)?;
         let progress = recovery.progress();
         if progress.status == FileGuardedRecoveryStatus::Ready {
             break;
@@ -173,8 +172,7 @@ where
     for &request in requests {
         recovery.recorded_request(request).map_err(debug)?;
     }
-    deadline.check(time())?;
-    if control.recovery_pending_peer()? {
+    if control.recovery_boundary(&deadline, &mut time)? {
         return recovery.stop(&config, &custody, &mut control, &deadline, &mut time);
     }
     // No Time/Sweep reconciliation: unknown delivery liabilities stay charged.

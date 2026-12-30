@@ -732,6 +732,9 @@ where
         credibility,
     )
     .map_err(retain_startup)?;
+    if continuing {
+        precheck::check_restart(precheck, &host, credibility.is_some()).map_err(retain_startup)?;
+    }
     if let Some(selected) = loaded.checkpoint_on_generation {
         selected.check_owner(&host).map_err(retain_startup)?;
     }
@@ -1141,11 +1144,7 @@ where
             ..
         } = status.disposition
         else {
-            // The actor only learns that nothing was admitted. The operator
-            // needs the recorded reason to repair the deployment.
-            if let FileRequestDisposition::NotAdmitted(reason) = &status.disposition {
-                eprintln!("Request {} was not admitted: {reason:?}", loaded.request);
-            }
+            super::note_refusal(loaded.request, &status.disposition);
             return Ok(false);
         };
         if let Some(selected) = &loaded.publication {

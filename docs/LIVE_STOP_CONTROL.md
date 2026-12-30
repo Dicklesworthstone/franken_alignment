@@ -138,7 +138,10 @@ holds the checked peer through the same complete original one-event replay, then
 uses `StopRecoveryConnection` before any ordinary recovery Fence or live-role
 handoff. Only the exact explicit request applies native admission Stop/Fence.
 The original session budget starts at kernel admission and does not renew at
-Ready; silence, malformed input or exhausted admission remains terminal.
+Ready; silence, malformed input or exhausted admission remains terminal. A start
+that runs out of its own time while a verified peer waits still finishes the replay
+and takes the Stop. That holds for every recovery with a Stop socket, also between
+the recovery Fence and the binding of a new topology source.
 
 Admission Stop acquires no effect clock and performs no synthetic drain. Its
 native receipt may acknowledge Stop while reporting pending liabilities. The
@@ -148,3 +151,7 @@ the native history; selected history/source archives are attempted independently
 See [authenticated recovery Stop](LEARNED_RECOVERY_STOP_PEER.md) for replay,
 source custody, exact retry. Earlier CLI recipe and credential preparation still
 precede socket creation.
+
+A Stop that arrives after the recovery Fence, while a new topology file is still
+being read, is recorded by the recovered owner before anything goes live. See
+[the last section there](LEARNED_RECOVERY_STOP_PEER.md#after-the-fence-before-the-live-source--2026-12-30).

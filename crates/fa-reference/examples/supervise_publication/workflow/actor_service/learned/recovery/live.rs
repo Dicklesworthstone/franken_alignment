@@ -29,8 +29,7 @@ where
     let mut pending = false;
     let recovery = {
         let mut checkpoint = |_: Option<Progress>| {
-            deadline.check(time())?;
-            pending |= control.recovery_pending_peer()?;
+            pending |= control.recovery_boundary(deadline, time)?;
             Ok(())
         };
         ready_selected_with_checkpoints(config, loaded, &mut checkpoint)?
@@ -58,8 +57,7 @@ where
     let mut pending = false;
     let recovery = {
         let mut checkpoint = |_: Option<Progress>| {
-            deadline.check(time())?;
-            pending |= control.recovery_pending_peer()?;
+            pending |= control.recovery_boundary(deadline, time)?;
             Ok(())
         };
         ready_governed_with_checkpoints(config, loaded, &mut checkpoint)?
@@ -95,8 +93,7 @@ where
     let mut pending = false;
     let recovery = {
         let mut checkpoint = |_: Option<Progress>| {
-            deadline.check(time())?;
-            pending |= control.recovery_pending_peer()?;
+            pending |= control.recovery_boundary(deadline, time)?;
             Ok(())
         };
         ready_selected_with_checkpoints(config, loaded, &mut checkpoint)?

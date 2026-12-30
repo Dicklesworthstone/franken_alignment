@@ -547,22 +547,15 @@ fn a_series_that_outlives_its_remote_stop_does_not_start() {
 
 #[test]
 fn resident_native_actor_transport_failure_preserves_independent_operator_reply_grace() {
-    use fa_reference::action::consequence::oversight::actor_peer::PeerPolicy;
-
     let root = Root::new();
     let (config, mut entries, reviewer_profile) = selected(&root, false);
     let entry = entries.remove(0);
     let mut actor = entry.actor;
     actor.reply_ms = 1000;
+    // The actor may connect once. It hangs up and comes back.
+    // The separately selected operator keeps its own allowance.
     actor.candidates = 1;
-    // This actor channel's one actually offered peer fails kernel admission.
-    // The separately selected operator keeps its original correct identity.
-    actor.actor = PeerPolicy::new(
-        actor.actor.uid(),
-        actor.actor.gid(),
-        Some(actor.actor.pid().unwrap().checked_add(1).unwrap()),
-    )
-    .unwrap();
+    actor.connections = 1;
     let chosen = selection(&root, &actor, 1, false);
     chosen.check(&config, &actor, &reviewer_profile).unwrap();
     let bootstrap = bootstrap::selection(&config, &entry.inputs, None).unwrap();
@@ -595,9 +588,11 @@ fn resident_native_actor_transport_failure_preserves_independent_operator_reply_
         pool,
         profile: actor.clone(),
         attempted: 0,
+        turned_away: 0,
     };
     let settings = chosen.settings.clone();
     let observer = thread::spawn(move || {
+        drop(crate::test_directory::connect(&actor.socket));
         let mut rejected = crate::test_directory::connect(&actor.socket);
         rejected
             .set_read_timeout(Some(Duration::from_secs(20)))
@@ -623,7 +618,10 @@ fn resident_native_actor_transport_failure_preserves_independent_operator_reply_
         &mut || ElapsedTick(1000),
     )
     .unwrap_err();
-    assert!(error.contains("CredentialsRejected"), "{error}");
+    assert!(
+        error.contains("native actor candidate limit reached"),
+        "{error}"
+    );
     observer.join().unwrap();
     assert_eq!(driver.supervisor().host().unwrap().inspect(), before);
     assert_eq!(config.source.status(), source);

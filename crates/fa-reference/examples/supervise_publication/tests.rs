@@ -183,6 +183,22 @@ fn synthetic_helper_process() {
     }
 }
 
+/// Run one test of this program again in a process of its own, and return what the services
+/// in it wrote for the operator.
+#[cfg(target_os = "linux")]
+pub(crate) fn screen_of(module: &str, test: &str) -> String {
+    let (_, module) = module.split_once("::").unwrap();
+    let output = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", &format!("{module}::{test}"), "--nocapture"])
+        .output()
+        .unwrap();
+    let results = String::from_utf8_lossy(&output.stdout);
+    let screen = String::from_utf8_lossy(&output.stderr).into_owned();
+    assert!(output.status.success(), "{results}{screen}");
+    assert!(results.contains("1 passed"), "{results}");
+    screen
+}
+
 /// The first prepared file takes the place of the evidence. No file left: no change.
 pub(crate) fn change_the_world(folder: &std::path::Path) {
     let next = std::fs::read_dir(folder)

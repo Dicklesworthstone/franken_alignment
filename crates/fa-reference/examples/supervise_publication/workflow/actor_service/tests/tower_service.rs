@@ -115,6 +115,32 @@ fn serve_tower(
     )
 }
 
+/// Another process knocks more often than the actor may connect, and the actor publishes.
+#[test]
+fn strangers_do_not_use_up_the_tower_actors_connections() {
+    let root = Directory::new();
+    let config = configured(&root);
+    evidence(&root, &config);
+    let (actor, reviewer) = profiles(&root, &config);
+    let args = prepared_cli(&root, &config);
+    let (profile, person) = (actor.clone(), reviewer.clone());
+    let peer = std::thread::spawn(move || {
+        crate::test_sockets::strangers(&profile.socket, profile.candidates + 1);
+        let human = human(person);
+        crate::command_with_output(args, &mut Vec::new()).unwrap();
+        human.join().unwrap();
+    });
+    serve_tower(config, &actor, &reviewer, false, 1000).unwrap();
+    peer.join().unwrap();
+    let config = configured(&root);
+    let disk = FileOversight::read_publication(&config.store, &config.profile).unwrap();
+    assert_eq!(
+        (disk.executions, disk.payload.as_slice()),
+        (1, &b"network"[..])
+    );
+    assert!(disk.stop.is_none());
+}
+
 #[test]
 fn tower_cli_submits_and_reads_through_both_original_keys_and_one_effect() {
     let root = Directory::new();

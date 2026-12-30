@@ -243,8 +243,7 @@ pub(in super::super) fn ready<F>(
 where
     F: FnMut() -> ElapsedTick,
 {
-    deadline.check(time())?;
-    let mut pending = control.recovery_pending_peer()?;
+    let mut pending = control.recovery_boundary(deadline, time)?;
     let mut recovery =
         FileOversight::begin_open_andon_guarded_generated_text_stream_from_source_anchored(
             &config.store,
@@ -276,8 +275,7 @@ where
             FileGeneratedSourceRecoveryStatus::Replaying
             | FileGeneratedSourceRecoveryStatus::Ready => {}
         }
-        deadline.check(time())?;
-        pending |= control.recovery_pending_peer()?;
+        pending |= control.recovery_boundary(deadline, time)?;
         if progress.status == FileGeneratedSourceRecoveryStatus::Ready {
             return Ok((recovery, pending));
         }

@@ -13,7 +13,7 @@ use fa_reference::action::consequence::oversight::{
     evidence_source::{EvidenceIdentity, EvidenceSnapshot, FileEvidenceSource},
     policy_state::StateFreshness,
 };
-use std::{collections::BTreeMap, fs, io::Write, path::{Path, PathBuf}, thread,
+use std::{collections::BTreeMap, fs, io::{self, Write}, path::{Path, PathBuf}, thread,
     os::unix::{fs::DirBuilderExt, net::UnixStream}, sync::atomic::{AtomicU64, Ordering}};
 
 static NEXT: AtomicU64 = AtomicU64::new(0);
@@ -169,6 +169,7 @@ impl Fixture {
             &mut || ElapsedTick(1_000),
         )
         .unwrap()
+        .expect("the check is offered")
     }
     fn files(&self) -> BTreeMap<PathBuf, Vec<u8>> {
         fs::read_dir(&self.config.store)

@@ -87,6 +87,7 @@ fn seed_joint(root: &Root) -> JointSeed {
             pool,
             profile: entry.actor.clone(),
             attempted: 0,
+            turned_away: 0,
         };
         assert!(
             execute_entry(

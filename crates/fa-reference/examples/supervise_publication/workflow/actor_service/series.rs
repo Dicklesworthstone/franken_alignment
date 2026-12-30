@@ -350,6 +350,7 @@ where
             operator_settings,
             governor_settings,
             topology_selection.as_ref(),
+            publication,
         )?;
     }
     if let Some(selection) = topology_selection.as_ref() {
@@ -588,6 +589,7 @@ where
             requests,
             operator_settings,
             topology_selection.as_ref(),
+            publication,
         )?;
     }
     let topology_publication = if let Some(selection) = &topology_selection {
@@ -1098,7 +1100,7 @@ where
                         }
                         let mut selected_actor = actor.clone();
                         selected_actor.request = request;
-                        sidecar = Some(precheck::Service::start(
+                        sidecar = precheck::Service::start(
                             settings,
                             &selected_actor,
                             reviewer_profile,
@@ -1106,7 +1108,7 @@ where
                             &mut driver,
                             &deadline,
                             &mut time,
-                        )?);
+                        )?;
                         // Mount this same weak exact-only port once. Both
                         // transports spend the row's original native allowance;
                         // native wire and actor exchange limits stay separate.
@@ -1179,9 +1181,7 @@ where
                         .map_err(debug)?
                         .request_status(request)
                         .map_err(debug)?;
-                    if let FileRequestDisposition::NotAdmitted(reason) = &status.disposition {
-                        eprintln!("Request {request} was not admitted: {reason:?}");
-                    }
+                    super::note_refusal(request, &status.disposition);
                     if matches!(
                         status.disposition,
                         FileRequestDisposition::Admitted {

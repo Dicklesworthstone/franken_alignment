@@ -133,19 +133,19 @@ fn silent_checked_peer_may_read_the_offer_but_only_an_explicit_request_can_stop(
                 &mut || {
                     let cut = calls;
                     calls += 1;
-                    // N+2 replay checks, then one Offering step. The very next
-                    // original budget check expires while no request exists.
+                    // N+2 replay checks, then one Offering step. Then the peer closes
+                    // its sending side: it has read the offer and asked for nothing.
+                    // That ends the start, whose own time is over as well.
                     if cut == total + 3 {
+                        client.shutdown(Shutdown::Write).unwrap();
                         limit.logical
                     } else {
                         ElapsedTick(1000)
                     }
                 },
             );
-            assert_eq!(
-                result.err().as_deref(),
-                Some("one-shot workflow deadline reached")
-            );
+            let error = result.err().unwrap();
+            assert!(error.contains("UnexpectedEof"), "{error}");
             assert_eq!(calls, total + 4);
             assert!(control.recovery_application().is_none());
             assert_eq!(files(&case.config.store), original);

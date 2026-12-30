@@ -1,8 +1,8 @@
 //! Select the original topology custodian for the original learned workflow.
 //! No graph parser, cut checker, publication executor or recovery law is copied.
 use super::{
-    Config, Control, Deadline, ElapsedTick, FileOversight, FileSupervisedDriver, Loaded,
-    RecoveryReserve, debug, fields, recovery,
+    Config, Control, Deadline, ElapsedTick, FileHumanReviewer, FileOversight, FileSupervisedDriver,
+    Loaded, RecoveryReserve, debug, fields, recovery, startup_custody,
 };
 use crate::workflow::continuation::{
     checkpoint::Output,
@@ -345,8 +345,7 @@ where
     if !continuing {
         return Err("topology recovery inputs cannot create a learned history".into());
     }
-    let mut retention =
-        super::startup_custody::FenceRetention::admit(config, loaded, history, selection)?;
+    let mut retention = startup_custody::FenceRetention::admit(config, loaded, history, selection)?;
     let (custody, governor) = if governed {
         let (custody, governor) =
             recovery::open_governed_live_with_topology(config, loaded, control, deadline, time)?;
@@ -362,7 +361,16 @@ where
         .capture(&host, observer.as_ref())
         .map_err(|error| retention.retain_error(&host, error))?;
     let bound = bind_recovered_source(
-        config, loaded, selection, history, &mut host, observer, control, deadline, time,
+        config,
+        loaded,
+        selection,
+        history,
+        (&mut host, &human),
+        observer,
+        &mut retention,
+        control,
+        deadline,
+        time,
     );
     let (source, output) = match bound {
         Ok(bound) => bound,
@@ -381,13 +389,16 @@ where
 /// Bind the explicitly selected fresh source through the original observer.
 /// Both ordinary and independently evaluated recovery capture their complete
 /// acknowledged Fence custody before entering this fallible live-source step.
+/// A Stop that arrives here is recorded by this same owner, and `retention` then
+/// holds the pair that includes it.
 pub(super) fn bind_recovered_source<F>(
     config: &Config,
     loaded: &Loaded,
     selection: &Continuation,
     history: &History,
-    host: &mut FileOversight,
+    (host, human): (&mut FileOversight, &FileHumanReviewer),
     observer: Option<FileMediationObserver>,
+    retention: &mut startup_custody::FenceRetention<'_>,
     control: &mut Control,
     deadline: &Deadline,
     time: &mut F,
@@ -404,16 +415,25 @@ where
         }
         Err(error) => return Err(debug(error)),
     }
+    let mut stopping = false;
     let mut checkpoint = || {
-        deadline.check(time())?;
-        if control.pending_peer()? {
-            return Err("learned topology recovery interrupted before live source binding; no durable Stop applied or acknowledged".into());
+        stopping = control.recovery_boundary(deadline, time)?;
+        if stopping {
+            return Err("a stop peer arrived before live source binding".into());
         }
         Ok(())
     };
-    let next = selection.next(config, history.clone(), &mut checkpoint)?;
+    let next = selection.next(config, history.clone(), &mut checkpoint);
+    if stopping {
+        let mut message = control.stop_before_live(host, human, deadline, time);
+        if let Err(error) = retention.capture_stopped(host, observer.as_ref()) {
+            message.push_str("; terminal topology checkpoint capture failed: ");
+            message.push_str(&error);
+        }
+        return Err(message);
+    }
     let observer = observer.ok_or("recovered topology observer custody is missing")?;
-    next.bind(host, observer)
+    next?.bind(host, observer)
 }
 
 /// Install before any fallible preparation so selected custody cannot disappear.

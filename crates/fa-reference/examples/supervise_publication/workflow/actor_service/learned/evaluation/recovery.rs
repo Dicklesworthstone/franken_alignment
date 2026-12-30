@@ -156,8 +156,7 @@ impl Selection {
         let mut pending = false;
         let recovery = {
             let mut checkpoint = |_| {
-                deadline.check(time())?;
-                pending |= control.recovery_pending_peer()?;
+                pending |= control.recovery_boundary(deadline, time)?;
                 Ok(())
             };
             checkpoint(None)?;
@@ -186,8 +185,7 @@ impl Selection {
                 // The pure historical selector may traverse the request book.
                 // Re-arbitrate its remaining lease and any newly queued Stop
                 // before acknowledging a Fence or issuing the evaluator role.
-                deadline.check(time())?;
-                pending = control.recovery_pending_peer()?;
+                pending = control.recovery_boundary(deadline, time)?;
             }
         }
         // Ready has its own checkpoint. A checked pending Stop reaches only

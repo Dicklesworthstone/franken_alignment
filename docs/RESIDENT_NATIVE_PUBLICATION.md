@@ -1123,10 +1123,11 @@ all subsequent releases. An authenticated Stop at Ready retains the sampled
 prefix and accounted terminal history before any ordinary recovery Fence or
 fresh role is issued.
 
-Five regression functions cover pending and completed-unsubmitted first intents
+Regression tests cover pending and completed-unsubmitted first intents
 through Message/Finish, singleton continuation and human refusal, changed
-intent and later historical-generation collisions, Stop at Ready, and closed
-unary grammar.
+intent, later historical-generation collisions, an actor request that history
+already holds, a start that runs out of time, Stop at Ready, and closed unary
+grammar.
 
 ## Independent policy governance during native creation
 

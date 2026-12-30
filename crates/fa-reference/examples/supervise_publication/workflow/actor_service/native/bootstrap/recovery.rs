@@ -95,7 +95,13 @@ fn open_selected<F>(
 where
     F: FnMut() -> ElapsedTick,
 {
-    deadline.check(time())?;
+    let mut pending = match control.as_deref_mut() {
+        Some(control) => control.recovery_boundary(deadline, time)?,
+        None => {
+            deadline.check(time())?;
+            false
+        }
+    };
     let mut recovery = match anchor {
         Some(anchor) => FileOversight::begin_open_generated_text_stream_from_source_anchored(
             &config.store,
@@ -115,7 +121,6 @@ where
     }
     .map_err(debug)?;
     let total = recovery.progress().total_events;
-    let mut pending = false;
     loop {
         let progress = recovery.progress();
         if progress.total_events != total
@@ -136,9 +141,9 @@ where
         }
         // Ready has its own checkpoint: a Stop arriving after the last replay
         // step still wins before cleanup, Fence or reviewer-role construction.
-        deadline.check(time())?;
-        if let Some(control) = control.as_deref_mut() {
-            pending |= control.recovery_pending_peer()?;
+        match control.as_deref_mut() {
+            Some(control) => pending |= control.recovery_boundary(deadline, time)?,
+            None => deadline.check(time())?,
         }
         if progress.status == FileGeneratedSourceRecoveryStatus::Ready {
             if pending {

@@ -125,7 +125,7 @@ fn process_child() {
     panic!("fixed learned process helper did not finish");
 }
 
-fn assert_round(host: &FileOversight, round: u64, expected: Consequence) {
+pub(super) fn assert_round(host: &FileOversight, round: u64, expected: Consequence) {
     let audited = host.review_replay(round).unwrap();
     assert_eq!(
         audited
@@ -140,7 +140,7 @@ fn assert_round(host: &FileOversight, round: u64, expected: Consequence) {
     );
 }
 
-fn assert_original_actor_and_prediction(
+pub(super) fn assert_original_actor_and_prediction(
     host: &FileOversight,
     loaded: &Loaded,
     predictor: Option<bool>,

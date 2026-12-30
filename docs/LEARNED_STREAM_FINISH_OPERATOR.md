@@ -64,7 +64,7 @@ preparation. Once recorded, the finish keeps its original deadline on recovery;
 changing `ttl_ms` cannot extend it.
 
 Existing source, journal, disclosure, native inference and poll ceilings are
-unchanged. In particular, the policy source retains at most 1024 events across
+unchanged. In particular, the policy source retains at most 4,096 events across
 the entire authority lifetime. Both message and finish reviews consume this
 same history. Genuine tokenizer compression can reduce full-input token count;
 omitting bytes, replacing history or increasing a poll budget cannot create

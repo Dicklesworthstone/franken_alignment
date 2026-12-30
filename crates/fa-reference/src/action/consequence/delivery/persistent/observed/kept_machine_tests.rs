@@ -99,6 +99,8 @@ fn whole_run(cold: bool) -> Vec<(String, Vec<u8>, FileDeliverySnapshot)> {
     run.step(|host| {
         let again = ActionSpec {
             target: Some(host.inspect().target),
+            // Admission compiles these from the policy; a proposal must not bring any.
+            required_witnesses: Vec::new(),
             ..action.spec().clone()
         };
         host.propose(host.revision(), 2, again, snapshot())

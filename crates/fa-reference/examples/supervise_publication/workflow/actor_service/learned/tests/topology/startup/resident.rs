@@ -41,41 +41,96 @@ fn entries(
 
 #[test]
 fn resident_startup_retains_rebound_custody_for_corrected_message_and_finish_in_one_owner() {
+    corrected_resident(true);
+}
+
+#[test]
+fn resident_startup_without_a_next_topology_rebinds_nothing_and_its_retained_pair_starts_again() {
+    corrected_resident(false);
+}
+
+/// With `rebound` the new topology is bound and the predecessor is wrong. Without
+/// it the new topology is missing, so the start ends before anything is bound.
+fn corrected_resident(rebound: bool) {
     for mode in [None, Some(false), Some(true)] {
         let root = Root::new();
         let (input, before) = first(&root, mode);
         let original = input.read();
+        let original_history = fs::read(&input.history).unwrap();
+        let original_source = fs::read(&input.source).unwrap();
         let output = Archives::named(&root, "resident-refused");
-        write_next(&root, 2);
+        if rebound {
+            write_next(&root, 2);
+        }
         let config = configured(&root);
         let (selected, _, last) = entries(&root, &config, &input, &output, 2);
         let reader = recipe::load(&last, &config, false).unwrap();
         let reviewers = fixture::peers(&root, &config);
         let parked = park_live_inputs(&root);
-        let result = service::run(config, selected, &reviewers, true, Some(999), None, || {
-            ElapsedTick(1000)
-        });
+        let predecessor = if rebound { 999 } else { 1 };
+        let result = service::run(
+            config,
+            selected,
+            &reviewers,
+            true,
+            Some(predecessor),
+            None,
+            || ElapsedTick(1000),
+        );
         let error = result
             .err()
-            .expect("first resident request must reject the nonexistent predecessor");
-        assert!(error.contains("Missing"), "{error}");
+            .expect("a wrong predecessor or a missing next topology must refuse the start");
+        let cause = if rebound { "Missing" } else { "NotFound" };
+        assert!(error.contains(cause), "{error}");
+        assert!(!error.contains("retention failed"), "{error}");
         let after = observed(&configured(&root), &reader);
-        assert_unchanged_effects(&before, &after, 2, 3);
-        assert_retained_cut(&output, &original, &after, true);
+        assert_unchanged_effects(
+            &before,
+            &after,
+            if rebound { 2 } else { 1 },
+            if rebound { 3 } else { 2 },
+        );
+        assert_retained_cut(&output, &original, &after, rebound);
         assert_eq!(input.read(), original);
+        assert_eq!(fs::read(&input.history).unwrap(), original_history);
+        assert_eq!(fs::read(&input.source).unwrap(), original_source);
         for (path, _) in &parked {
             assert!(!path.exists());
         }
         assert_eq!(fs::read_dir(root.0.join("peers")).unwrap().count(), 0);
         restore_live_inputs(parked);
 
-        // The failed startup already bound generation 2. Corrected recovery
-        // selects generation 3, preserves its spent source work, and keeps ONE
-        // owner through the two remaining releases instead of replaying again.
-        write_next(&root, 3);
+        // A rebound startup already bound generation 2, so corrected recovery
+        // selects generation 3. Otherwise generation 2 is still the next one.
+        // Both preserve the spent source work and keep ONE owner through the two
+        // remaining releases instead of replaying again.
+        let next = if rebound { 3 } else { 2 };
+        write_next(&root, next);
+
+        // The Fence is newer than the first pair. The same start with that pair
+        // is refused before it changes anything.
+        let canonical = root.0.join("store/delivery.bin");
+        let recorded = fs::read(&canonical).unwrap();
+        let stale_output = Archives::named(&root, "resident-stale");
+        let config = configured(&root);
+        let (selected, _, _) = entries(&root, &config, &input, &stale_output, next);
+        let result = service::run(config, selected, &reviewers, true, Some(1), None, || {
+            ElapsedTick(1000)
+        });
+        let error = result
+            .err()
+            .expect("the first pair must not hide the later Fence");
+        assert!(
+            error.contains("journal advanced beyond the source checkpoint"),
+            "{error}"
+        );
+        assert_eq!(fs::read(&canonical).unwrap(), recorded);
+        assert!(!stale_output.history.exists() && !stale_output.source.exists());
+        assert_eq!(fs::read_dir(root.0.join("peers")).unwrap().count(), 0);
+
         let final_pair = Archives::named(&root, "resident-completed");
         let config = configured(&root);
-        let (selected, profiles, last) = entries(&root, &config, &output, &final_pair, 3);
+        let (selected, profiles, last) = entries(&root, &config, &output, &final_pair, next);
         let mut actors = [None, None];
         let mut humans = [None, None];
         let result = service::run(config, selected, &reviewers, true, Some(1), None, || {
@@ -135,14 +190,16 @@ fn resident_startup_retains_rebound_custody_for_corrected_message_and_finish_in_
         }
         let saved = final_pair.read();
         assert!(saved.work().checks >= original.work().checks + 4);
-        assert_eq!(saved.expected().graph().spec().generation, 3);
+        assert_eq!(saved.expected().graph().spec().generation, next);
         let state = observed(&configured(&root), &reader);
         assert_eq!(
             state.control.ledger.epoch,
-            after.control.ledger.epoch + 3,
-            "the Fence withdraws topology and revokes recovery, then rebind revokes once; the resident handoff cannot reopen"
+            after.control.ledger.epoch + if rebound { 3 } else { 2 },
+            "the Fence withdraws a bound topology and revokes recovery, then rebind revokes once; the resident handoff cannot reopen"
         );
         assert_finished(&root, &last, &final_pair);
         assert_eq!(input.read(), original);
+        assert_eq!(fs::read(&input.history).unwrap(), original_history);
+        assert_eq!(fs::read(&input.source).unwrap(), original_source);
     }
 }

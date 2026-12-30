@@ -488,5 +488,7 @@ fn explicit_successor_spends_the_original_remaining_poll_allowance() {
 
 #[path = "reserved_convening_boundaries.rs"]
 mod boundaries;
+#[path = "reserved_convening_changes.rs"]
+mod changes;
 #[path = "reserved_rounds.rs"]
 mod reserved_rounds;

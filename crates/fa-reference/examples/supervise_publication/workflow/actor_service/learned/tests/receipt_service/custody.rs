@@ -468,24 +468,9 @@ fn topology_receipt_service_retains_acknowledgment_before_late_deadline_or_peer_
         if peer_failure {
             let actor_path = Path::new(&command[5]);
             let original = fs::read_to_string(actor_path).unwrap();
-            let actor = case.actor.actor;
-            let old = format!(
-                "\"actor\":{{\"uid\":{},\"gid\":{},\"pid\":{}}}",
-                actor.uid(),
-                actor.gid(),
-                actor.pid().unwrap()
-            );
-            let new = format!(
-                "\"actor\":{{\"uid\":{},\"gid\":{},\"pid\":{}}}",
-                if actor.uid() == 0 { 1 } else { 0 },
-                actor.gid(),
-                actor.pid().unwrap()
-            );
-            assert!(original.contains(&old));
             fs::write(
                 actor_path,
                 original
-                    .replace(&old, &new)
                     .replace("\"candidate_limit\":4", "\"candidate_limit\":1")
                     .replace("\"connection_limit\":4", "\"connection_limit\":1"),
             )
@@ -494,6 +479,7 @@ fn topology_receipt_service_retains_acknowledgment_before_late_deadline_or_peer_
         let acknowledged = Cell::new(false);
         let clocks = Cell::new(0);
         let mut peer = None;
+        let mut waits = 0;
         let error = service::command_with(
             &command,
             None,
@@ -511,11 +497,15 @@ fn topology_receipt_service_retains_acknowledgment_before_late_deadline_or_peer_
             },
             &mut |_| {
                 assert!(peer_failure);
-                assert!(peer.is_none());
+                waits += 1;
+                assert!(waits < 64);
+                if peer.is_some() {
+                    return;
+                }
                 pair(&setup, &history, &source, case.before.revision + 3);
-                let socket = crate::test_directory::connect(&case.actor.socket);
-                socket.set_nonblocking(true).unwrap();
-                peer = Some(socket);
+                // The actor may connect once. It hangs up and comes back.
+                drop(crate::test_directory::connect(&case.actor.socket));
+                peer = Some(crate::test_directory::connect(&case.actor.socket));
             },
         )
         .unwrap_err();
@@ -523,7 +513,7 @@ fn topology_receipt_service_retains_acknowledgment_before_late_deadline_or_peer_
         assert!(error.contains("reconciliation acknowledged"), "{error}");
         assert!(error.contains("no effect retry was sent"), "{error}");
         if peer_failure {
-            assert!(error.contains("CredentialsRejected"), "{error}");
+            assert!(error.contains("candidate quota exhausted"), "{error}");
             crate::test_sockets::assert_closed(peer.as_mut().unwrap());
         } else {
             assert!(error.contains("startup deadline reached"), "{error}");

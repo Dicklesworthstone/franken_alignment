@@ -1,13 +1,19 @@
 //! Original learned Message/Message/Finish and independent late case labels.
 //! Real numerical/native/human/socket paths exercise lifecycle composition;
 //! fixture weights and authored tests do not establish detector qualification.
-use super::super::super::{anchors as archive, evaluation as selected_evaluation};
+use super::super::super::{
+    anchors as archive, evaluation as selected_evaluation, operator as selected_operator,
+};
 use super::super::evaluation_tests::{
     accounting_file, field, joint_accounting_file, number, peer_file, read_json, wait_for,
 };
 use super::*;
 use crate::workflow::actor_service::{andon_settings, evaluator};
-use fa_reference::action::consequence::delivery::persistent::observed::guarded::evaluation::andon::FileAndonRecoveryRequirements;
+use fa_reference::action::consequence::delivery::persistent::observed::guarded::{
+    anchored::FileHistoryAnchor,
+    evaluation::{FileEvaluatedOversightRoles, andon::FileAndonRecoveryRequirements},
+};
+use fa_reference::action::consequence::delivery::persistent::observed::reviewer::peer::control::StopClient;
 use fa_reference::knowledge_surface::KNOWLEDGE_JSON_LIMITS;
 use fa_reference::strict_json;
 use std::{
@@ -141,7 +147,8 @@ fn select_evaluation_profile(
     selection
 }
 
-fn label(root: &Path, round: u64, tag: &str) {
+/// Reads the case as the evaluator sees it and writes a valid assessment of it.
+fn prepare_assessment(root: &Path, round: u64, tag: &str) -> Vec<u8> {
     let profile = root.join("evaluator.json");
     let mut observation = Vec::new();
     evaluator::client::command(
@@ -171,19 +178,13 @@ fn label(root: &Path, round: u64, tag: &str) {
         9000 + round,
         format!("{round:02x}").repeat(32)
     );
-    let path = root.join(format!("assessment-{tag}.json"));
-    fs::write(&path, assessment).unwrap();
-    let mut receipt = Vec::new();
-    evaluator::client::command(
-        &[
-            "evaluator-assess".into(),
-            profile.display().to_string(),
-            path.display().to_string(),
-        ],
-        &mut receipt,
-    )
-    .unwrap();
-    let applied = strict_json::parse(&receipt, KNOWLEDGE_JSON_LIMITS).unwrap();
+    fs::write(root.join(format!("assessment-{tag}.json")), assessment).unwrap();
+    observation
+}
+
+/// The assessment was recorded. Keeps the case and the receipt for the parent.
+fn keep_receipt(root: &Path, tag: &str, observation: &[u8], receipt: &[u8]) {
+    let applied = strict_json::parse(receipt, KNOWLEDGE_JSON_LIMITS).unwrap();
     assert_eq!(field(&applied, &["status"]).as_str(), Some("applied"));
     for coordinate in ["control_sequence", "authority_epoch"] {
         assert_eq!(
@@ -201,6 +202,72 @@ fn label(root: &Path, round: u64, tag: &str) {
     );
     fs::write(root.join(format!("case-{tag}.json")), observation).unwrap();
     fs::write(root.join(format!("receipt-{tag}.json")), receipt).unwrap();
+}
+
+fn label(root: &Path, round: u64, tag: &str) {
+    let observation = prepare_assessment(root, round, tag);
+    let mut receipt = Vec::new();
+    evaluator::client::command(
+        &[
+            "evaluator-assess".into(),
+            root.join("evaluator.json").display().to_string(),
+            root.join(format!("assessment-{tag}.json"))
+                .display()
+                .to_string(),
+        ],
+        &mut receipt,
+    )
+    .unwrap();
+    keep_receipt(root, tag, &observation, &receipt);
+}
+
+/// Sends the whole final assessment and only then writes the marker `sent`.
+/// Returns all bytes that came back until the connection ended, or `None` if
+/// nobody listens any more.
+fn send_whole_assessment(
+    root: &Path,
+    settings: &evaluator::Settings,
+    sent: &str,
+) -> Option<Vec<u8>> {
+    let encoded: String = fs::read(root.join("assessment-final.json"))
+        .unwrap()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    let scope = settings.scope;
+    let request = format!(
+        r#"{{"schema_version":"fa.native-evaluator-request/1","audience":{{"tenant":{},"principal":{},"run":{},"branch":{},"authority":{},"deployment":{},"evaluator":{}}},"assessment_hex":"{encoded}"}}"#,
+        scope.tenant,
+        scope.principal,
+        scope.run,
+        scope.branch,
+        scope.authority,
+        settings.deployment,
+        settings.evaluator_id,
+    );
+    let Ok(mut socket) = UnixStream::connect(settings.socket_path()) else {
+        fs::write(root.join(sent), b"nobody listens").unwrap();
+        return None;
+    };
+    settings
+        .supervisor
+        .policy()
+        .unwrap()
+        .verify(&socket)
+        .unwrap();
+    socket
+        .set_read_timeout(Some(Duration::from_secs(15)))
+        .unwrap();
+    socket.write_all(request.as_bytes()).unwrap();
+    socket.shutdown(std::net::Shutdown::Write).unwrap();
+    fs::write(root.join(sent), b"complete request and its end").unwrap();
+    let mut answer = Vec::new();
+    match socket.read_to_end(&mut answer) {
+        Ok(_) => {}
+        Err(error) if error.kind() == io::ErrorKind::ConnectionReset => {}
+        Err(error) => panic!("the assessment was neither answered nor closed: {error}"),
+    }
+    Some(answer)
 }
 
 #[test]
@@ -305,6 +372,26 @@ fn evaluator_process() {
                 result => panic!("Stop left original resident evaluator intake live: {result:?}"),
             }
             fs::write(root.join("partial.closed"), b"Stop retired intake").unwrap();
+        } else if mode.starts_with("queued") {
+            let case = prepare_assessment(&root, native::deciding_round(3), "final");
+            fs::write(root.join("assessment.ready"), b"not sent yet").unwrap();
+            wait_for(&root.join("turn.held"));
+            let answer = send_whole_assessment(&root, &settings, "assessment.queued")
+                .expect("the evaluator can connect before its window ends");
+            if matches!(mode.as_str(), "queued" | "queued-operator") {
+                keep_receipt(&root, "final", &case, &answer);
+            } else {
+                assert!(answer.is_empty(), "too late, but answered: {answer:?}");
+                fs::write(root.join("assessment.unanswered"), case).unwrap();
+            }
+            if mode == "queued-late" {
+                wait_for(&root.join("grace.open"));
+                let again = send_whole_assessment(&root, &settings, "grace.tried");
+                assert!(
+                    again.is_none_or(|answer| answer.is_empty()),
+                    "the reply grace answered an assessment"
+                );
+            }
         } else {
             if mode == "both" {
                 label(&root, 1, "first");
@@ -360,6 +447,139 @@ fn poll(peers: &mut Peers, root: &Root, decisions: [Option<ReviewDecision>; 3]) 
     }
 }
 
+/// Asks for the stop on a connection that the service can already see.
+fn request_stop(mut client: StopClient<UnixStream>) -> JoinHandle<StopControlReceipt> {
+    thread::spawn(move || {
+        let started = Instant::now();
+        loop {
+            assert!(started.elapsed() < Duration::from_secs(15));
+            match client.step().unwrap() {
+                StopClientProgress::NeedsDecision => client.request_stop().unwrap(),
+                StopClientProgress::Complete => return client.receipt().unwrap(),
+                _ => crate::workflow::pause(1),
+            }
+        }
+    })
+}
+
+/// An operator who may do nothing but fence this run.
+fn fence_operator(root: &Root, config: &Config, actor: &Profile) -> selected_operator::Selection {
+    let scope = actor.scope;
+    let identity = actor.supervisor;
+    let events = config.profile.delivery.limits.events;
+    let path = root.0.join("operator.json");
+    fs::write(
+        &path,
+        format!(
+            r#"{{"schema":"fa.tower-operator-service/1",
+            "fence":{{"max_replay_events":{events},"numerical_replay_events":{events},
+            "authority":"stop_original_admission"}},
+            "scope":{{"tenant":{},"principal":{},"run":{},"branch":{},"authority":{}}},
+            "socket":"{}/peers/operator.sock",
+            "supervisor":{{"uid":{},"gid":{},"pid":{}}},
+            "operator":{{"uid":{},"gid":{},"pid":{}}},
+            "candidate_limit":2,"connection_limit":2,"exchange_limit":16,
+            "runtime_ms":60000,"poll_ms":1,
+            "inspection_queries":0,"explanation_queries":0,"explanation_replay_events":0,
+            "explanation_disclosure":"none"}}"#,
+            scope.tenant,
+            scope.principal,
+            scope.run,
+            scope.branch,
+            scope.authority,
+            root.0.display(),
+            identity.uid(),
+            identity.gid(),
+            identity.pid().unwrap(),
+            identity.uid(),
+            identity.gid(),
+            identity.pid().unwrap(),
+        ),
+    )
+    .unwrap();
+    selected_operator::Selection::read(&path, 41).unwrap()
+}
+
+/// Sends the whole Fence before it returns. The thread then checks the answer:
+/// nothing was recorded between `before` and the Fence.
+fn send_fence(
+    operator: &selected_operator::Selection,
+    before: &FileDeliverySnapshot,
+) -> JoinHandle<()> {
+    use fa_reference::action::consequence::delivery::persistent::requests::actor::FileFenceBasis;
+    use fa_reference::address_resolver::{Address, Noun};
+    use fa_reference::tower::{ReadArguments, TowerRequest, Verb, encode_request};
+    use std::io::BufRead as _;
+
+    let scope = operator.settings.scope;
+    let run = Address::new(
+        scope.tenant.to_string(),
+        Noun::Run,
+        scope.run.to_string(),
+        Some(operator.generation),
+    )
+    .unwrap();
+    let mut command = TowerRequest::new("fence-before-assessment", run, Verb::Fence);
+    command.idempotency_key = Some("1201".to_owned());
+    command.arguments = ReadArguments::Fence {
+        operation: 1201,
+        expected: FileFenceBasis {
+            scope,
+            journal_revision: before.revision,
+            control_sequence: before.control.sequence,
+            authority_epoch: before.control.ledger.epoch,
+        },
+    };
+    let mut line = encode_request(&command).unwrap();
+    line.push('\n');
+    let mut socket = crate::test_directory::connect(&operator.settings.socket);
+    operator.settings.supervisor.verify(&socket).unwrap();
+    socket
+        .set_read_timeout(Some(Duration::from_secs(25)))
+        .unwrap();
+    socket.write_all(line.as_bytes()).unwrap();
+    let fenced = before.revision + 1;
+    thread::spawn(move || {
+        let mut reply = Vec::new();
+        io::BufReader::new(socket)
+            .read_until(b'\n', &mut reply)
+            .unwrap();
+        let reply = strict_json::parse(&reply, KNOWLEDGE_JSON_LIMITS).unwrap();
+        assert_eq!(field(&reply, &["result", "kind"]).as_str(), Some("fence"));
+        let known = field(&reply, &["result", "value", "knowledge"]);
+        assert_eq!(field(known, &["state"]).as_str(), Some("known"));
+        assert_eq!(number(known, &["basis", "journal_revision"]), fenced);
+    })
+}
+
+/// Opens the stored run again, as a later owner would.
+fn reopen(
+    reader: &Reader,
+    settings: &andon_settings::Settings,
+    minimum: u64,
+    anchor: &FileHistoryAnchor,
+) -> (FileOversight, FileEvaluatedOversightRoles) {
+    let mut expected = FileAndonRecoveryRequirements::new(
+        recovery::requirements(&reader.config, &reader.loaded),
+        settings.config.clone(),
+        settings.windows.clone(),
+        minimum,
+    )
+    .unwrap();
+    if let Some(policy) = settings.joint {
+        expected = expected.require_joint(policy).unwrap();
+    }
+    FileOversight::open_andon_guarded_anchored_with_learned_generation(
+        &reader.config.store,
+        reader.config.profile.clone(),
+        &expected,
+        &settings.protocol,
+        &reader.loaded.generation,
+        anchor,
+    )
+    .unwrap()
+}
+
 fn run_sequence(hold: bool, approve: bool, mode: &str, candidates: u32) {
     run_sequence_profile(hold, approve, mode, candidates, false);
 }
@@ -393,12 +613,23 @@ fn run_sequence_profile(hold: bool, approve: bool, mode: &str, candidates: u32, 
         candidates,
         joint,
     );
+    let operator = matches!(mode, "queued-operator" | "queued-fence")
+        .then(|| fence_operator(&root, &config, &entries[0].actor));
     let mut peers = Peers::new(&root, &config, &entries);
     let reviewer = peers.reviewer.clone();
     let mut stop_peer = None;
+    let mut fence = None;
+    // The stored run while the service was held, and one call of the clock later.
+    let mut held: Option<FileDeliverySnapshot> = None;
+    let mut following: Option<FileDeliverySnapshot> = None;
     let mut original_socket = None;
-    let result =
-        resident::run_with_evaluation(config, entries, &reviewer, None, &selection, || {
+    let result = resident::run_with_evaluation(
+        config,
+        entries,
+        &reviewer,
+        operator.as_ref(),
+        &selection,
+        || {
             use std::os::unix::fs::MetadataExt;
             if let Ok(metadata) = fs::symlink_metadata(selection.peer.socket_path()) {
                 let identity = (metadata.dev(), metadata.ino());
@@ -421,19 +652,36 @@ fn run_sequence_profile(hold: bool, approve: bool, mode: &str, candidates: u32, 
                 ],
             );
             if mode == "partial" && root.0.join("partial.ready").exists() && stop_peer.is_none() {
-                let reviewer = reviewer.clone();
-                stop_peer = Some(thread::spawn(move || {
-                    let mut client = reviewer.connect_stop_client(1).unwrap();
-                    let started = Instant::now();
-                    loop {
-                        assert!(started.elapsed() < Duration::from_secs(15));
-                        match client.step().unwrap() {
-                            StopClientProgress::NeedsDecision => client.request_stop().unwrap(),
-                            StopClientProgress::Complete => return client.receipt().unwrap(),
-                            _ => crate::workflow::pause(1),
-                        }
+                stop_peer = Some(request_stop(reviewer.connect_stop_client(1).unwrap()));
+            }
+            if mode.starts_with("queued") && root.0.join("assessment.ready").exists() {
+                if held.is_none() {
+                    // The service asks for the time before each turn and waits for the
+                    // answer. What is sent until then is there when the turn starts.
+                    let before = reader.snapshot();
+                    if mode == "queued-stop" {
+                        stop_peer = Some(request_stop(reviewer.connect_stop_client(1).unwrap()));
                     }
-                }));
+                    if mode == "queued-fence" {
+                        fence = Some(send_fence(operator.as_ref().unwrap(), &before));
+                    }
+                    fs::write(root.0.join("turn.held"), b"no turn starts now").unwrap();
+                    wait_for(&root.0.join("assessment.queued"));
+                    held = Some(before);
+                    if mode == "queued-late" {
+                        // The assessment is there, but the time for it is over.
+                        return plus(crate::workflow::clock(), 60_001).unwrap();
+                    }
+                } else if following.is_none() && stop_peer.is_none() && fence.is_none() {
+                    following = Some(reader.snapshot());
+                    if mode == "queued-late" {
+                        // After the window only the reply grace asks for the time. It
+                        // cannot end before the evaluator has tried once more.
+                        fs::write(root.0.join("grace.open"), b"replies only").unwrap();
+                        wait_for(&root.0.join("grace.tried"));
+                        assert!(peers.profiles[2].socket.exists());
+                    }
+                }
             }
             let now = crate::workflow::clock();
             if mode == "deadline" && root.0.join("partial.ready").exists() {
@@ -441,8 +689,9 @@ fn run_sequence_profile(hold: bool, approve: bool, mode: &str, candidates: u32, 
             } else {
                 now
             }
-        })
-        .unwrap();
+        },
+    )
+    .unwrap();
     fs::write(
         root.0.join("service.finished"),
         b"same original resident owner ended",
@@ -498,6 +747,53 @@ fn run_sequence_profile(hold: bool, approve: bool, mode: &str, candidates: u32, 
         }
         assert!(root.0.join("partial.closed").exists());
         assert!(!root.0.join("receipt-final.json").exists());
+    } else if mode.starts_with("queued") {
+        let held = held.unwrap();
+        let recorded = matches!(mode, "queued" | "queued-operator");
+        assert!(held.stop.is_none());
+        assert_eq!(
+            snapshot.stop.is_some(),
+            matches!(mode, "queued-stop" | "queued-fence")
+        );
+        assert_eq!(stop_peer.is_some(), mode == "queued-stop");
+        if let Some(stop) = stop_peer {
+            let receipt = stop.join().unwrap();
+            assert!(receipt.acknowledged() && receipt.drained());
+        }
+        assert_eq!(fence.is_some(), mode == "queued-fence");
+        if let Some(fence) = fence {
+            fence.join().unwrap();
+        }
+        if recorded {
+            // The very turn that was held had taken the assessment.
+            assert_eq!(following.unwrap().revision, held.revision + 2);
+        } else {
+            assert!(!root.0.join("receipt-final.json").exists());
+        }
+        if mode == "queued-late" {
+            assert!(root.0.join("grace.tried").exists());
+            assert_eq!(snapshot, held, "the end of the run changed its history");
+        }
+        let case = read_json(&root.0.join(if recorded {
+            "case-final.json"
+        } else {
+            "assessment.unanswered"
+        }));
+        let revision =
+            number(&case, &["knowledge", "basis", "evaluation_revision"]) + u64::from(recorded);
+        let settings = andon_settings::Settings::read(&root.0.join("andon.json")).unwrap();
+        let (host, roles) = reopen(&reader, &settings, revision, &anchor);
+        let labels = host
+            .evaluation_history(native::deciding_round(3))
+            .unwrap()
+            .len();
+        assert_eq!(labels, usize::from(recorded));
+        let report = host.credibility_report().unwrap();
+        assert_eq!(report.revision, revision);
+        assert_eq!(report.pending_cases + labels, report.retained_cases);
+        assert_eq!(report.benign_origins, u64::from(recorded));
+        drop(roles);
+        drop(host);
     } else {
         assert!(snapshot.stop.is_none());
         assert_eq!(snapshot.control.ledger.epoch, 0);
@@ -545,6 +841,25 @@ fn original_stop_preempts_a_partial_evaluator_frame_after_the_final_resident_hol
 #[test]
 fn final_request_deadline_retires_pending_evaluation_without_a_fresh_lifetime() {
     run_sequence(true, false, "deadline", 2);
+}
+
+#[test]
+fn a_waiting_stop_is_handled_before_a_complete_assessment_that_waits_too() {
+    run_sequence(true, false, "queued", 2);
+    run_sequence(true, false, "queued-stop", 2);
+}
+
+#[test]
+fn a_waiting_operator_fence_is_handled_before_a_complete_assessment_that_waits_too() {
+    run_sequence(true, false, "queued-operator", 2);
+    run_sequence(true, false, "queued-fence", 2);
+}
+
+/// The third connection is allowed, so it is not a spent number that refuses it.
+#[test]
+fn the_reply_grace_accepts_no_assessment_and_leaves_the_history_as_it_was() {
+    run_sequence(true, false, "queued", 2);
+    run_sequence(true, false, "queued-late", 3);
 }
 
 #[test]
@@ -657,25 +972,7 @@ fn run_command_profile(joint: bool, checkpoint: bool) {
     // accounting. The evaluator already removed all native/source model inputs.
     let settings = andon_settings::Settings::read(&root.0.join("andon.json")).unwrap();
     let minimum = number(&receipt, &["after", "evaluation_revision"]);
-    let mut expected = FileAndonRecoveryRequirements::new(
-        recovery::requirements(&reader.config, &reader.loaded),
-        settings.config.clone(),
-        settings.windows.clone(),
-        minimum,
-    )
-    .unwrap();
-    if let Some(policy) = settings.joint {
-        expected = expected.require_joint(policy).unwrap();
-    }
-    let (host, roles) = FileOversight::open_andon_guarded_anchored_with_learned_generation(
-        &reader.config.store,
-        reader.config.profile.clone(),
-        &expected,
-        &settings.protocol,
-        &reader.loaded.generation,
-        &anchor,
-    )
-    .unwrap();
+    let (host, roles) = reopen(&reader, &settings, minimum, &anchor);
     assert_eq!(host.joint_credibility_policy().unwrap(), settings.joint);
     assert_eq!(settings.joint.is_some(), joint);
     assert_eq!(host.credibility_report().unwrap().benign_origins, 2);

@@ -189,8 +189,7 @@ impl Selection {
                 }
             }
             .map_err(debug)?;
-            deadline.check(time())?;
-            if control.recovery_pending_peer()? {
+            if control.recovery_boundary(&deadline, &mut time)? {
                 let target = recovery
                     .into_recovery_stop(control.recovery_operation()?)
                     .map_err(debug)?;

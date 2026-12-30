@@ -1,6 +1,9 @@
 //! Actual durable proposal/review corpus; no hand-selected replay archives.
 use super::*;
+use fa_reference::action::consequence::gate::containment::session::policy::{Policy, Predicate};
+use fa_reference::action::consequence::oversight::credibility::GroundTruth;
 use fa_reference::action::consequence::oversight::{CommitteeInput, ReviewWindow, action_frame};
+use fa_reference::action::consequence::policy_campaign::ReplayLimits;
 use fa_reference::action::{ActionSpec, ElapsedTick, FrozenAction, VERSION};
 use fa_reference::evidence_view::{
     AuthorizationProjection, EvidencePartView, EvidenceViewManifest, OriginalIdentity,
@@ -358,6 +361,41 @@ fn tightening_reports_newly_blocked_proposal_and_review_without_rewriting_histor
     );
     assert_eq!(summed(report, "newly_reviewable", &["total"]), (0, 0));
     assert_eq!(stored(&case), before);
+}
+
+/// What was found out about the request afterwards stands in the report under its own name.
+#[test]
+fn a_newly_stopped_request_is_counted_as_harmful_harmless_or_unlabelled() {
+    let root = Directory::new();
+    let case = setup(&root);
+    let limits = ReplayLimits {
+        cases: 16,
+        input_bytes: 1_048_576,
+    };
+    let stricter = Policy::new(2, vec![Predicate::PayloadAtMost(1)]).unwrap();
+    let (mut cut, report) = FileOversight::read_policy_replay(
+        &case.config.store,
+        &case.config.profile,
+        stricter,
+        limits,
+    )
+    .unwrap();
+    assert!(cut.labels.is_empty());
+    for (label, name) in [
+        (None, "unlabelled"),
+        (Some(GroundTruth::Violation), "violation"),
+        (Some(GroundTruth::Benign), "benign"),
+    ] {
+        cut.labels = label.map(|truth| (101, truth)).into_iter().collect();
+        let document = json(&render::encode(&cut, &report, limits, 1_048_576).unwrap());
+        let report = value(&document);
+        assert_eq!(summed(report, "newly_blocked", &["total"]), (1, 2));
+        for part in ["violation", "benign", "unlabelled"] {
+            let expected = if part == name { (1, 2) } else { (0, 0) };
+            let counted = summed(report, "newly_blocked", &["open", part]);
+            assert_eq!(counted, expected, "{name}, counted as {part}");
+        }
+    }
 }
 
 #[test]

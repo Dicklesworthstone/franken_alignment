@@ -361,10 +361,11 @@ The logical reviewer/scope and the connection-time UID/GID, plus PID when select
 must match their independent profiles.
 
 Recovery checks the same deadline and stop admission before opening, between
-original journal events and once more before its fence. An authenticated peer can
-interrupt replay without changing the journal or staged files; this returns a
-recovery error and **does not apply or acknowledge a durable Stop**. The
-receipt-only `--resume` forms instead use an elapsed replay budget while retaining
+original journal events and once more before its fence. An authenticated Stop that
+arrives during replay is recorded before anything goes live, also when the start's own
+time has run out by then ([details](LEARNED_RECOVERY_STOP_PEER.md)). A peer that only
+connects, or hangs up before it has asked, changes neither the journal nor the staged
+files. The receipt-only `--resume` forms instead use an elapsed replay budget while retaining
 the original request deadline and terminal no-new-logical-clock behavior. See
 [cooperative recovery](COOPERATIVE_LEARNED_OPERATOR_RECOVERY.md) for the command
 contract and synchronous-operation limits.
@@ -598,15 +599,17 @@ reconstruction products. These values are work allowances, not votes or timing
 measurements.
 
 The policy source's retained-event allowance is a separate lifetime budget,
-with an original ceiling of 1024 events. Each native poll reads the current
+with an original ceiling of 4,096 events. Each native poll reads the current
 policy once for the entire roster. The reading is recorded if it differs from
 the last recorded one, if a judge hands over a commitment or a verdict, if a
 deadline passed, or if an eighth of the round went by since the last record; a
 poll in which the judges only go on computing records nothing. Generation, human
-review and publication also capture observations. With a checked publication feed
-every poll is recorded, so budget complete prompt lengths, probes and protocol
-work against that history there. Increasing `native_review.polls` does not
-enlarge it. Source-history exhaustion remains restrictive.
+review and publication also capture observations. A checked publication feed
+follows the same rule: a look at it is recorded only if the feed holds something
+the journal lacks, such as a new notice or a gap
+([the exact rule](LIVE_ACTOR_SERVICE.md#how-much-judging-fits-into-one-run)).
+Increasing `native_review.polls` does not enlarge the history. Source-history
+exhaustion remains restrictive.
 
 ### Asset accounting
 

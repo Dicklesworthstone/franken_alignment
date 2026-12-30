@@ -334,6 +334,69 @@ fn stale_drain_clock_preserves_acknowledged_stop_in_both_reports() {
     assert!(driver.supervisor().host().unwrap().inspect().stop.is_some());
 }
 
+fn exchange_with_owner(
+    host: &mut FileOversight,
+    reviewer: &FileHumanReviewer,
+    session: u8,
+    clock: impl Fn() -> ElapsedTick,
+) -> StopControlReceipt {
+    let (a, b) = sockets();
+    let mut server = StopControlConnection::new(host, reviewer, 9, a, [session; 32]).unwrap();
+    let mut client = StopClient::new(b, expected(), 9).unwrap();
+    let before = host.inspect();
+    let mut applied = 0;
+    for _ in 0..1024 {
+        if server.step_owner(host, &clock).unwrap() == StopControlProgress::Applied {
+            applied += 1;
+        }
+        match client.step().unwrap() {
+            StopClientProgress::NeedsDecision => {
+                // Connecting and reading the offer has asked for nothing yet.
+                assert_eq!(host.inspect(), before);
+                client.request_stop().unwrap();
+            }
+            StopClientProgress::Complete => {
+                assert_eq!(applied, 1);
+                return client.receipt().unwrap();
+            }
+            _ => {}
+        }
+    }
+    panic!("stop exchange did not finish");
+}
+
+#[test]
+fn a_recovered_owner_without_a_driver_records_the_same_stop_once() {
+    for (tick, drained) in [(2, true), (0, false)] {
+        let root = Directory::new();
+        drop(owner(&root));
+        let (mut host, reviewer) = FileOversight::open(root.0.join("store"), profile()).unwrap();
+        let before = host.inspect();
+        assert!(before.stop.is_none());
+        let receipt = exchange_with_owner(&mut host, &reviewer, 3, || ElapsedTick(tick));
+        // A clock that runs backwards refuses the drain, never the stop.
+        assert!(receipt.acknowledged());
+        assert_eq!(receipt.drained(), drained);
+        let state = host.inspect();
+        assert_eq!(state.stop.as_ref().unwrap().request().operation, 9);
+        assert_eq!(state.executions, 0);
+        assert_eq!(state.control.ledger.charged, 0);
+        assert_eq!(
+            FileOversight::read_publication(root.0.join("store"), &profile())
+                .unwrap()
+                .stop,
+            state.stop
+        );
+        if drained {
+            // The same stop again is only answered: no clock, no second event.
+            let again =
+                exchange_with_owner(&mut host, &reviewer, 4, || panic!("clock for a retry"));
+            assert!(again.drained());
+            assert_eq!(host.inspect(), state);
+        }
+    }
+}
+
 #[test]
 fn caught_clock_unwind_latches_application_and_cannot_repeat_native_work() {
     let root = Directory::new();
@@ -406,11 +469,17 @@ fn wrong_peer_and_wrong_native_owner_are_rejected_before_protocol_or_mutation() 
     let root = Directory::new();
     let other = Directory::new();
     let (host, reviewer) = owner(&root);
-    let (other, foreign_reviewer) = owner(&other);
+    let (mut other, foreign_reviewer) = owner(&other);
     let (a, b) = sockets();
     assert!(StopControlConnection::new(&host, &foreign_reviewer, 9, a, [3; 32]).is_err());
     let (a, _) = sockets();
     let mut server = StopControlConnection::new(&host, &reviewer, 9, a, [3; 32]).unwrap();
+    assert!(
+        server
+            .step_owner(&mut other, || panic!("wrong owner clock"))
+            .is_err()
+    );
+    assert_eq!(server.phase(), StopControlPhase::Offering);
     let (_, mut wrong_driver) = other.into_supervised_driver();
     assert!(
         server

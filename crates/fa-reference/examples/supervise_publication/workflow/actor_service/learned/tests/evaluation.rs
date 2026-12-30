@@ -4,6 +4,8 @@
 mod live_credibility_tests;
 #[path = "evaluation/mediated.rs"]
 mod mediated_tests;
+#[path = "evaluation/pending.rs"]
+mod pending_tests;
 #[path = "evaluation/predictive.rs"]
 mod predictive_tests;
 #[path = "evaluation/predictive_windows.rs"]

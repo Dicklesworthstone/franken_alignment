@@ -2,14 +2,16 @@
 use super::*;
 use fa_reference::action::consequence::delivery::persistent::requests::actor::FileActorInbox;
 use fa_reference::action::consequence::delivery::persistent::requests::actor::source_wire::inbox::pool::{
-    FileActorPool, PoolAttachError, PoolBudget, PoolDriveReport,
+    FileActorPool, PoolBudget, PoolDriveReport,
 };
 use fa_reference::action::consequence::oversight::evidence_source::EvidenceFile;
 
 struct Endpoint {
     socket: BoundSocket,
     profile: Profile,
+    /// Connections of the actor itself. Those of others are only counted apart.
     attempted: u64,
+    turned_away: u64,
 }
 pub(super) struct Listeners(Vec<Endpoint>);
 impl Listeners {
@@ -22,6 +24,7 @@ impl Listeners {
                 socket,
                 profile: profile.clone(),
                 attempted: 0,
+                turned_away: 0,
             });
         }
         Ok(Self(endpoints))
@@ -61,9 +64,10 @@ impl Intake {
         self.seen.len() == self.endpoints.len()
     }
     fn accept(&mut self) -> Result<(), String> {
-        // Exactly one nonblocking accept attempt per disconnected endpoint.
-        // Wrong credentials count against its lifetime candidate limit. Neither
-        // retries nor other endpoints replace that budget or select its peer ID.
+        // At most one connection of its own actor per disconnected endpoint. Only
+        // these count against its lifetime candidate limit: a stranger is sent away
+        // unread and uses up nothing. Neither retries nor other endpoints replace
+        // that budget or select its peer ID.
         for endpoint in &mut self.endpoints {
             let key = endpoint.profile.request;
             let (_, status, _) = self
@@ -74,34 +78,18 @@ impl Intake {
             if status.revoked || status.active.is_some() {
                 continue;
             }
-            let stream = match endpoint.socket.listener.accept() {
-                Ok((stream, _)) => stream,
-                Err(error)
-                    if matches!(
-                        error.kind(),
-                        io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
-                    ) =>
-                {
-                    continue;
-                }
-                Err(error) => return Err(debug(error)),
+            let Some(stream) = endpoint
+                .socket
+                .next_from(endpoint.profile.actor, "actor", &mut endpoint.turned_away)
+                .map_err(debug)?
+            else {
+                continue;
             };
             if endpoint.attempted == endpoint.profile.candidates {
                 return Err("actor candidate quota exhausted".into());
             }
             endpoint.attempted += 1;
-            match self.pool.attach(key, stream) {
-                Ok(_) => {}
-                Err(PoolAttachError::Refused(PeerRefusal::CredentialsRejected))
-                    if endpoint.attempted < endpoint.profile.candidates =>
-                {
-                    eprintln!(
-                        "Rejected actor credentials for request {key}; candidate={}",
-                        endpoint.attempted
-                    );
-                }
-                Err(error) => return Err(debug(error)),
-            }
+            self.pool.attach(key, stream).map_err(debug)?;
         }
         Ok(())
     }

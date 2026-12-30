@@ -204,6 +204,82 @@ fn tower_scheduled_prechecks_publish_twice_without_renewing_queries_or_actor_con
     }
 }
 
+/// The evidence file is missing when the first check should be offered. The actor gets no
+/// check for that request, and both requests are still published. The second has its check.
+#[test]
+fn a_missing_evidence_file_costs_one_scheduled_precheck_and_not_the_run() {
+    let root = Directory::new();
+    let config = configured(&root);
+    evidence(&root, &config);
+    let source = root.0.join("evidence.json");
+    let bytes = fs::read(&source).unwrap();
+    fs::remove_file(&source).unwrap();
+    let (actor, reviewer) = profiles(&root, &config);
+    let (schedule, sockets, _) = selected(&root, 1);
+    let first = fixture::document(&config, 7, 1, "6669727374");
+    let second = fixture::document(&config, 8, 2, "7365636f6e64");
+    let polls = [fixture::poll(&config, 7), fixture::poll(&config, 8)];
+    let check =
+        super::shared_tower::check_document(&config).replace("6e6574776f726b", "6669727374");
+    let mut later = candidate(&config);
+    later.target.expected_version = 2;
+    later.payload = b"second".to_vec();
+    let profile = actor.clone();
+    let endpoints = sockets.clone();
+    let peer = std::thread::spawn(move || {
+        let mut socket = connect(&profile);
+        let reply = raw_exchange(&mut socket, &check);
+        assert_eq!(
+            field(field(&reply, "result"), "kind").as_str(),
+            Some("refused")
+        );
+        assert_eq!(
+            field(field(&reply, "envelope"), "reason_code").as_str(),
+            Some("CapabilityUnsupported")
+        );
+        assert!(!endpoints[0].exists());
+        fs::write(&source, bytes).unwrap();
+        assert!(fixture::executed(&fixture::finish(
+            &mut socket,
+            &first,
+            &polls[0]
+        )));
+        wait(&endpoints[1]);
+        check_pass(query(&profile, &endpoints[1], later), 82);
+        assert!(fixture::executed(&fixture::finish(
+            &mut socket,
+            &second,
+            &polls[1]
+        )));
+    });
+    let humans = [7, 8].map(|request| fixture::human_for(reviewer.clone(), request));
+    service::serve_tower_prechecked(
+        config,
+        &actor,
+        &reviewer,
+        None,
+        &[7, 8],
+        GENERATION,
+        None,
+        None,
+        &schedule,
+        || ElapsedTick(1000),
+    )
+    .unwrap();
+    peer.join().unwrap();
+    for human in humans {
+        human.join().unwrap();
+    }
+    let config = configured(&root);
+    let disk = FileOversight::read_publication(&config.store, &config.profile).unwrap();
+    assert_eq!(
+        (disk.executions, disk.payload.as_slice()),
+        (2, &b"second"[..])
+    );
+    assert!(disk.stop.is_none());
+    assert!(sockets.iter().all(|path| !path.exists()));
+}
+
 #[test]
 fn later_scheduled_precheck_does_not_supply_fresh_source_or_independent_human_permission() {
     for change_source in [true, false] {

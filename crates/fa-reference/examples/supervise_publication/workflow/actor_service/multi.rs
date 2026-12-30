@@ -201,6 +201,8 @@ where
     };
     let programs = std::mem::take(&mut config.programs);
     let mut activated = false;
+    // What an earlier run recorded is not news.
+    let mut told = recorded.clone();
     eprintln!(
         "Multi-peer actor service ready: {} endpoints; stop operation={operation}",
         actors.len()
@@ -236,6 +238,13 @@ where
                 break;
             }
             let done = terminal_requests(&driver, actors)?;
+            for &request in &done {
+                if told.insert(request) {
+                    let host = driver.supervisor().host().map_err(debug)?;
+                    let status = host.request_status(request).map_err(debug)?;
+                    note_refusal(request, &status.disposition);
+                }
+            }
             if done.len() == actors.len() && intake.all_seen() {
                 break;
             }

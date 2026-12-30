@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-30 · A stranger can no longer end a run
+
+Every try to connect to one of the AI's sockets used to count against the AI, even one by somebody else. A few of them could end a
+run for good. Strangers are now turned away and counted separately. A Stop that arrives while a run is starting again is now
+written down even if that start runs out of time. And if an advisory check cannot read its evidence, only that check is left out,
+not the whole run.
+
+## 2026-12-30 · A Stop counts from the first moment
+
+After a restart there was a short moment in which a person could press Stop and only end that one start: the Stop was not written
+down, and the next start would have carried on. Now it is written down at once, and it is final.
+
 ## 2026-12-30 · Verdicts share the evidence they rest on
 
 Every verdict of the judges can be checked later against fresh data. For that it kept its own copy of everything it was based

@@ -278,18 +278,31 @@ fn assert_source_retained(case: &Case, stopped: &FileAdmissionStoppedHistory) {
 
 #[test]
 fn plain_checked_and_scheduled_recovery_stop_match_original_native_bytes_before_live_admission() {
-    for (checked, sequence) in [(false, false), (true, false), (true, true)] {
+    // In the second half the start has run out of time as soon as the person is there.
+    // Their Stop is recorded all the same, byte for byte.
+    for (checked, sequence, late) in [
+        (false, false, false),
+        (true, false, false),
+        (true, true, false),
+        (false, false, true),
+        (true, true, true),
+    ] {
         let case = prepared(checked);
         let (stopped, canonical) = oracle(&case);
         let mut args = arguments(&case.root, checked, true, false);
         if sequence {
             args.extend(["--requests".into(), "8,9".into()]);
         }
-        let (terminal, client) = run(&case, &args, false, || ElapsedTick(1001));
+        let mut calls = 0;
+        let (terminal, client) = run(&case, &args, false, || {
+            calls += 1;
+            ElapsedTick(if late && calls > 1 { 1_000_000 } else { 1001 })
+        });
         assert!(
             terminal.contains("native admission Stop acknowledged"),
             "{terminal}"
         );
+        assert_eq!(terminal.contains("deadline reached"), late, "{terminal}");
         assert!(client.failure.is_none(), "{client:?}");
         let receipt = client.receipt.unwrap();
         assert!(receipt.acknowledged());
@@ -348,7 +361,11 @@ fn malformed(
         }
         assert_ne!(&offer[72..], &[0; 32]);
         offered.store(true, Ordering::SeqCst);
-        if !matches!(attack, Attack::Silent) {
+        if matches!(attack, Attack::Silent) {
+            // It has read the offer and hangs up. Only that ends the wait for it: the
+            // start's own time has long been over.
+            stream.shutdown(Shutdown::Write).unwrap();
+        } else {
             let mut request = offer;
             request[..8].copy_from_slice(b"FASTREQ1");
             match attack {
@@ -407,8 +424,7 @@ fn silent_and_inexact_authenticated_requests_preserve_original_journal_and_stagi
         })
         .unwrap_err();
         let expected = match attack {
-            Attack::Silent => "deadline",
-            Attack::Truncated => "UnexpectedEof",
+            Attack::Silent | Attack::Truncated => "UnexpectedEof",
             _ => "Binding",
         };
         assert!(error.contains(expected), "{attack:?}: {error}");

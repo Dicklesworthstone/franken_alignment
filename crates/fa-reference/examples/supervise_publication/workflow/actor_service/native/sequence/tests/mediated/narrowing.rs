@@ -422,3 +422,18 @@ fn resident_topology_narrowing_keeps_one_spent_grant_through_message_and_finish_
 fn resident_topology_narrowing_does_not_implicitly_retain_the_next_target_version() {
     run_sequence(false);
 }
+
+#[test]
+fn the_sequences_screen_says_that_the_next_target_version_was_refused() {
+    let count = |test| {
+        let screen = crate::tests::screen_of(module_path!(), test);
+        (screen.matches("was not admitted: ").count(), screen)
+    };
+    let (told, screen) =
+        count("resident_topology_narrowing_does_not_implicitly_retain_the_next_target_version");
+    assert_eq!(told, 1, "{screen}");
+    let (told, screen) = count(
+        "resident_topology_narrowing_keeps_one_spent_grant_through_message_and_finish_handoffs",
+    );
+    assert_eq!(told, 0, "{screen}");
+}

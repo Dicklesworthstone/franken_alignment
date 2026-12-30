@@ -487,6 +487,18 @@ fn governed_sequence_checks_every_forecast_domain_before_any_model_weights() {
 }
 
 fn governed_publication(decision: ReviewDecision, joint: bool, prediction: Option<bool>) {
+    governed_publication_checked(decision, joint, prediction, None);
+}
+
+/// With `witness`, every release reads its producer's evidence once more at the very end. The
+/// producer speaks again after the second release has been approved and paid for: `false` adds
+/// something the release does not rest on, `true` something it was told does not exist.
+fn governed_publication_checked(
+    decision: ReviewDecision,
+    joint: bool,
+    prediction: Option<bool>,
+    witness: Option<bool>,
+) {
     let root = Root::new();
     let (config, paths, mut entries) = selected(&root, prediction, None);
     if prediction.is_some() {
@@ -504,6 +516,11 @@ fn governed_publication(decision: ReviewDecision, joint: bool, prediction: Optio
     if joint {
         joint_creation::install(&config, &paths, &mut entries);
     }
+    let mut producer =
+        witness.map(|_| joint_creation::require_witnesses(&root, &config, &paths, &mut entries));
+    let mut paid_before = None;
+    let mut seen = Vec::new();
+    let mut dispatched: Option<FileDeliverySnapshot> = None;
     let mut reader = Reader::new(&root, &paths[0]);
     let original_joint = reader.loaded.generation.required_held_out_joint();
     assert_eq!(original_joint.is_some(), joint);
@@ -654,9 +671,26 @@ fn governed_publication(decision: ReviewDecision, joint: bool, prediction: Optio
                 Some(ReviewDecision::Approve),
             ],
         );
-        ElapsedTick(1000)
+        if dispatched.is_none() && second_human.is_some() {
+            if let Some(producer) = producer.as_mut() {
+                let journal = fs::read(config.store.join("delivery.bin")).unwrap();
+                if journal != seen {
+                    seen = journal;
+                    let state = reader.snapshot();
+                    let charged = state.control.ledger.charged;
+                    if charged > *paid_before.get_or_insert(charged) && state.executions == 1 {
+                        // The second release is paid for and not yet published.
+                        let scope = config.profile.delivery.scope;
+                        joint_creation::speak_again(producer, scope, witness == Some(true));
+                        dispatched = Some(state);
+                    }
+                }
+            }
+        }
+        ElapsedTick(if dispatched.is_some() { 1001 } else { 1000 })
     });
     eprintln!("the service ended with {result:?}");
+    assert_eq!(dispatched.is_some(), witness.is_some());
     operator_peer.join().unwrap();
     child.finish();
     let (replies, packets) = peers.join();
@@ -672,7 +706,16 @@ fn governed_publication(decision: ReviewDecision, joint: bool, prediction: Optio
     assert_eq!(second_frame.prior_messages(), &["A"]);
     assert_eq!(second_frame.message(), Some("A"));
     let state = reader.snapshot();
-    if decision == ReviewDecision::Approve {
+    let published = decision == ReviewDecision::Approve && witness != Some(true);
+    if let Some(dispatched) = &dispatched {
+        assert_eq!(
+            dispatched.control.ledger.charged,
+            first.action().spec().units + second.action().spec().units,
+            "the evidence changed only after the second release had been paid for"
+        );
+        assert_eq!(dispatched.control.ledger.epoch, 1);
+    }
+    if published {
         assert!(result.is_ok(), "{result:?}");
         assert!(
             replies

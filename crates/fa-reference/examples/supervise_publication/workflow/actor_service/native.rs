@@ -51,7 +51,7 @@ use fa_reference::action::consequence::delivery::persistent::observed::decoder::
 use fa_reference::action::consequence::delivery::persistent::observed::stream::generated::FileTextMessageRequest;
 use fa_reference::action::consequence::delivery::persistent::requests::actor::{FileActorInbox, FileGeneratedTextActorPort};
 use fa_reference::action::consequence::delivery::persistent::requests::actor::source_wire::inbox::pool::{
-    FileActorPool, PoolAttachError, PoolBudget, PoolDriveReport,
+    FileActorPool, PoolBudget, PoolDriveReport,
 };
 use fa_reference::action::consequence::oversight::actor::ActorProposal;
 use fa_reference::action::consequence::oversight::actor_wire::{Command, encode_command};
@@ -894,6 +894,7 @@ where
         if let Err(error) = custody.bind_live(
             &config,
             &mut host,
+            &reviewer,
             recovery_control
                 .as_mut()
                 .expect("selected native topology owns Stop"),
@@ -954,6 +955,7 @@ where
             pool,
             profile: actor.clone(),
             attempted: 0,
+            turned_away: 0,
         };
         // Historical requests create no control/review listeners and never resume
         // numerical work. Their original source document is retained byte-for-byte.
@@ -1131,7 +1133,7 @@ where
                 {
                     return Ok(());
                 }
-                precheck = Some(super::precheck::Service::start_generated(
+                precheck = super::precheck::Service::start_generated(
                     &selected.settings,
                     actor,
                     reviewer_profile,
@@ -1140,7 +1142,7 @@ where
                     &deadline,
                     &mut time,
                     &proposal,
-                )?);
+                )?;
             }
             let document = encode_command(&Command::Submit {
                 request: actor.request,
@@ -1189,7 +1191,10 @@ where
                     .map_err(debug)?
                     .request_status(actor.request)
                 {
-                    Ok(_) => break,
+                    Ok(status) => {
+                        note_refusal(actor.request, &status.disposition);
+                        break;
+                    }
                     Err(JournalError::Contract(Error::Missing)) => {}
                     Err(error) => return Err(debug(error)),
                 }
@@ -1633,7 +1638,9 @@ struct Intake {
     socket: BoundSocket,
     pool: FileActorPool<FileGeneratedTextActorPort>,
     profile: Profile,
+    /// Connections of the actor itself. Those of others are only counted apart.
     attempted: u64,
+    turned_away: u64,
 }
 impl Intake {
     fn accept(&mut self) -> Result<(), String> {
@@ -1645,31 +1652,21 @@ impl Intake {
         if status.active.is_some() || status.revoked {
             return Ok(());
         }
-        let socket = match self.socket.listener.accept() {
-            Ok((socket, _)) => socket,
-            Err(error)
-                if matches!(
-                    error.kind(),
-                    io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
-                ) =>
-            {
-                return Ok(());
-            }
-            Err(error) => return Err(debug(error)),
+        let Some(socket) = self
+            .socket
+            .next_from(self.profile.actor, "actor", &mut self.turned_away)
+            .map_err(debug)?
+        else {
+            return Ok(());
         };
         if self.attempted == self.profile.candidates {
             return Err("native actor candidate limit reached".into());
         }
         self.attempted += 1;
-        match self.pool.attach(self.profile.request, socket) {
-            Ok(_) => Ok(()),
-            Err(PoolAttachError::Refused(PeerRefusal::CredentialsRejected))
-                if self.attempted < self.profile.candidates =>
-            {
-                Ok(())
-            }
-            Err(error) => Err(debug(error)),
-        }
+        self.pool
+            .attach(self.profile.request, socket)
+            .map(|_| ())
+            .map_err(debug)
     }
     fn drive<F>(
         &mut self,

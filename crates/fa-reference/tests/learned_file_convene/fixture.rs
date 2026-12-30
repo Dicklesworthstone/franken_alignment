@@ -1,5 +1,6 @@
 //! Actual learned actor output, a retained sidecar and fixed original native models.
 use super::*;
+use fa_reference::action::consequence::activation::tensor::kv::decoder::DecoderModel;
 use fa_reference::action::consequence::delivery::persistent::observed::{
     decoder::learned::sidecar::FileLearnedSidecar, guarded::FileGuardSet, source::FileSourcePolicy,
 };
@@ -105,8 +106,13 @@ fn policy_source(lease: u64) -> FileSourcePolicy {
     }
 }
 
+/// The actor's model. It writes "OK" and ends.
+pub fn model() -> DecoderModel {
+    numerical::model(&[u32::from(b'O'), u32::from(b'K'), numerical::END])
+}
+
 pub fn recipe(lease: u64) -> FileLearnedConfig {
-    let model = numerical::model(&[u32::from(b'O'), u32::from(b'K'), numerical::END]);
+    let model = model();
     FileLearnedConfig::new_text_stream(
         model.clone(),
         numerical::tokenizer(&model),
@@ -183,15 +189,33 @@ pub struct Prepared {
     pub evidence_root: [u8; 32],
 }
 
-pub fn prepare(deadline: ElapsedTick, lease: u64) -> Prepared {
-    let root = legacy::Directory::new();
-    let path = root.0.join("policy-evidence.json");
-    let document = document(1, legacy::snapshot(), &[]);
-    replace(&path, &document);
-    let mut source =
-        FileEvidenceSource::new(&path, 42, profile().delivery.scope, MAX_EVIDENCE_FILE_BYTES)
-            .unwrap();
-    let guards = FileGuardSet {
+/// A directory for a new owner, and beside it the file with the policy facts.
+pub struct Place {
+    pub root: legacy::Directory,
+    pub path: PathBuf,
+    pub source: FileEvidenceSource,
+    pub evidence_root: [u8; 32],
+}
+impl Place {
+    pub fn fresh() -> Self {
+        let root = legacy::Directory::new();
+        let path = root.0.join("policy-evidence.json");
+        let document = document(1, legacy::snapshot(), &[]);
+        replace(&path, &document);
+        let source =
+            FileEvidenceSource::new(&path, 42, profile().delivery.scope, MAX_EVIDENCE_FILE_BYTES)
+                .unwrap();
+        Self {
+            root,
+            path,
+            source,
+            evidence_root: document.reference_root(),
+        }
+    }
+}
+
+pub fn guards(lease: u64) -> FileGuardSet {
+    FileGuardSet {
         stream: Some(stream()),
         decoder: None,
         decoder_stop: None,
@@ -200,28 +224,52 @@ pub fn prepare(deadline: ElapsedTick, lease: u64) -> Prepared {
         campaigns: None,
         credential: None,
         judges: Default::default(),
-    };
+    }
+}
+
+/// The first time and the first policy facts of a new owner.
+pub fn start(host: &mut FileOversight, source: &mut FileEvidenceSource) {
+    host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
+    host.refresh_file_source(host.revision(), source, ElapsedTick(1))
+        .unwrap();
+}
+
+/// One more token of the actor's message. `false` means that it had already ended.
+pub fn advance(host: &mut FileOversight) -> bool {
+    let current = host.learned_generation_inspection().unwrap().numerical;
+    if !current.status.is_active() {
+        return false;
+    }
+    host.advance_learned_generation(host.revision(), current.actor_revision, current.position)
+        .unwrap()
+        .unwrap();
+    true
+}
+
+pub fn prepare(deadline: ElapsedTick, lease: u64) -> Prepared {
+    let mut place = Place::fresh();
     let (mut host, roles) = FileOversight::create_guarded_with_learned_generation_reserved(
-        root.store(),
+        place.root.store(),
         profile(),
-        &guards,
+        &guards(lease),
         None,
         recipe(lease),
         RecoveryReserve::terminal(),
     )
     .unwrap();
-    host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
-    host.refresh_file_source(host.revision(), &mut source, ElapsedTick(1))
-        .unwrap();
-    for _ in 0..8 {
-        let current = host.learned_generation_inspection().unwrap().numerical;
-        if !current.status.is_active() {
-            break;
-        }
-        host.advance_learned_generation(host.revision(), current.actor_revision, current.position)
-            .unwrap()
-            .unwrap();
-    }
+    start(&mut host, &mut place.source);
+    submit(place, host, roles.human, deadline)
+}
+
+/// Finish the message of a started owner, ask for its release and plan the packet
+/// for its reviewers.
+pub fn submit(
+    place: Place,
+    mut host: FileOversight,
+    reviewer: FileHumanReviewer,
+    deadline: ElapsedTick,
+) -> Prepared {
+    while advance(&mut host) {}
     assert_eq!(
         host.learned_text_message(LearnedEvidenceLimits::default())
             .unwrap()
@@ -269,17 +317,23 @@ pub fn prepare(deadline: ElapsedTick, lease: u64) -> Prepared {
             .unwrap();
         (attempt, sidecar)
     };
+    let Place {
+        root,
+        path,
+        source,
+        evidence_root,
+    } = place;
     Prepared {
         root,
         actor,
         ticket,
-        reviewer: roles.human,
+        reviewer,
         driver,
         source,
         path,
         attempt,
         sidecar,
-        evidence_root: document.reference_root(),
+        evidence_root,
     }
 }
 
@@ -292,10 +346,18 @@ pub struct Case {
     pub source: FileEvidenceSource,
     pub path: PathBuf,
     pub attempt: u64,
+    /// What the clock says from now on.
+    pub now: ElapsedTick,
 }
 
 impl Case {
     pub fn new(spellings: &[&[u8]], polls: usize) -> Self {
+        Self::begin(prepare(ElapsedTick(100), LEASE), spellings, polls, false)
+    }
+
+    /// The first roster reviews at once. The others wait, each for its fixed round or,
+    /// when `reserved`, without a number and without a window.
+    pub fn begin(prepared: Prepared, spellings: &[&[u8]], polls: usize, reserved: bool) -> Self {
         let Prepared {
             root,
             actor,
@@ -307,8 +369,8 @@ impl Case {
             attempt,
             sidecar,
             evidence_root,
-        } = prepare(ElapsedTick(100), LEASE);
-        let launch = {
+        } = prepared;
+        let mut launch = {
             let host = driver.supervisor().host().unwrap();
             let message = host
                 .learned_text_message(LearnedEvidenceLimits::default())
@@ -378,9 +440,23 @@ impl Case {
                 },
             }
         };
-        let run = driver
-            .start_native_learned_sequence(launch, legacy::snapshot(), ElapsedTick(1))
-            .unwrap();
+        let run = if reserved {
+            let successors = launch
+                .rounds
+                .split_off(1)
+                .iter()
+                .map(|later| launch.rosters.remove(&later.round).unwrap())
+                .collect();
+            driver.start_native_learned_sequence_with_convening(
+                launch,
+                legacy::snapshot(),
+                ElapsedTick(1),
+                successors,
+            )
+        } else {
+            driver.start_native_learned_sequence(launch, legacy::snapshot(), ElapsedTick(1))
+        }
+        .unwrap();
         Self {
             root,
             actor,
@@ -390,6 +466,7 @@ impl Case {
             source,
             path,
             attempt,
+            now: ElapsedTick(1),
         }
     }
 
@@ -418,13 +495,14 @@ impl Case {
     }
 
     pub fn complete(&mut self, expected: Consequence) {
+        let now = self.now;
         for _ in 0..MAX_LEARNED_REVIEW_POLLS {
             if self.run.review().status() != NativeReviewStatus::Running {
                 break;
             }
             assert!(matches!(
                 self.run
-                    .step(|| ElapsedTick(1), || Ok(legacy::snapshot()), None)
+                    .step(|| now, || Ok(legacy::snapshot()), None)
                     .unwrap(),
                 FileNativeDriverEvent::Review(_)
             ));
@@ -450,10 +528,11 @@ impl Case {
     }
 
     pub fn convene(&mut self) {
+        let now = self.now;
         let ticket = self.run.take_pending_convene().unwrap().unwrap();
         let report = self
             .run
-            .convene_from_policy_file(&mut self.source, ticket, || ElapsedTick(1));
+            .convene_from_policy_file(&mut self.source, ticket, || now);
         assert_eq!(
             report.observations,
             vec![Ok(document(1, legacy::snapshot(), &[]).identity())]
@@ -462,9 +541,10 @@ impl Case {
     }
 
     pub fn tick(&mut self, human: Option<&FileHumanPermit>) -> FileDriverEvent {
+        let now = self.now;
         match self
             .run
-            .step_from_policy_file(&mut self.source, || ElapsedTick(1), human)
+            .step_from_policy_file(&mut self.source, || now, human)
             .result
             .unwrap()
         {
@@ -478,13 +558,14 @@ impl Case {
             self.tick(None),
             FileDriverEvent::AwaitingHuman { request: REQUEST }
         ));
+        let now = self.now;
         let request = self
             .run
             .request_human_approval_from_policy_file(
                 &mut self.source,
                 9001,
                 ElapsedTick(31),
-                || ElapsedTick(1),
+                || now,
             )
             .result
             .unwrap();

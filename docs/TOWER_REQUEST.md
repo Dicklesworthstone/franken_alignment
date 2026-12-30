@@ -58,7 +58,17 @@ zeros, fractional/exponent forms, numeric JSON values and overflow are rejected.
 | `policy-replay` | `{"campaign":"1","expected_policy_generation":"1","candidate":{"generation":"2","nodes":[...]}}`, optionally adding `"paged":true`; native page continuation uses exactly `{"campaign":"1","cursor":"17"}`. Requires separate native grants, canonical matching key and explicit nonzero mount generation |
 | `resolve` | On Unix, `{"operation":"9001","expected":{...}}` reconciles an original receipt. Adding `"action":"cancel_undispatched"` selects independent undispatched cancellation. Both require the full native basis, same canonical idempotency key and exact nonzero registration generation |
 | `convene` | On Unix, `{"round":"8","expected":{...}}` explicitly admits one ordinary held-review successor. Requires the separate original convening grant, complete held predecessor, matching round key and exact nonzero registration generation; Pending admission is not an opened round |
+| `fence` | On Unix, `{"operation":"5009","expected":{...}}` ([stop everything](TOWER_FENCE.md)) |
+| `narrow` | On Unix, `{"operation":"5009","expected":{...},"retained_targets":[...]}` ([shrink the allowed targets](SCOPED_AUTHORITY_NARROWING.md)) |
+| `promote` | On Unix, `{"operation":"901","expected":{...}}` puts the approved policy into force ([details](LIVE_POLICY_GOVERNOR.md)); with `"kind":"credibility_promotion"` added, the earned helper weights ([details](LIVE_CREDIBILITY_PROMOTION.md)) |
+| `register-andon-window` | On Unix, `{"operation":"901","expected":{...},"expected_budget":{...}}` ([details](LIVE_ANDON_WINDOW_REGISTRATION.md)) |
+| `reset` | On Unix, `{"kind":"native_stream","operation":"901","expected":{...},"selection":{...}}`, or `"learned_stream"` ([native](LIVE_NATIVE_STREAM_RESET.md), [learned](LIVE_LEARNED_STREAM_RESET.md)) |
+| `verify` | On Unix, `{"kind":"mediation_cut","expected":{...},"enforcers":["2","3"]}` at a run address ([details](MEDIATION_VERIFICATION.md)) |
 | Other registered verbs | `null`; the original dispatcher returns `CapabilityUnsupported` |
+
+`fence`, `narrow`, `promote`, `register-andon-window` and `reset` change the running
+service. Each needs a run address with its exact nonzero registration generation and an
+idempotency key equal to `operation`. None of these six accepts `null`.
 
 ## Typing a request
 
@@ -85,11 +95,14 @@ through the `tower-exchange` client and prints the reply unchanged; sending need
 Linux. Without a profile it prints the request document, on any Unix host, ready
 for a `tower-exchange` file. The words become that document before anything else
 happens and are read by the same decoder, so the command accepts exactly what the
-wire accepts. An error names the word that is wrong and what to write instead.
-A profile selects a server and a role; the server decides what the caller may do.
+wire accepts, with one exception below. An error names the word that is wrong and
+what to write instead. A profile selects a server and a role; the server decides what
+the caller may do.
 
-`fa doctor` alone is no request. It
+The exception is `fa doctor`. It is no request: it
 [checks the program itself](AGENT_GUIDE.md#what-fa-doctor-runs) and connects to nothing.
+The wire would carry `doctor` with an address, but no service answers it, so the command
+refuses the address and says so.
 
 An integrating host can call the same parser, `tower::request_from_words`.
 

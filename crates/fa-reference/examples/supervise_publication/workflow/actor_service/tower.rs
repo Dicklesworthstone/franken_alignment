@@ -9,11 +9,11 @@ use super::super::continuation::creation::topology::Selection as TopologySelecti
 use super::super::continuation::guarded::mediated::profile::Selection as RecoveryTopologySelection;
 use super::{
     ActorWire, BoundSocket, Config, ElapsedTick, FileSupervisedDriver, Intake, PeerProfile,
-    PeerRefusal, PeerSession, Port, Profile, PublicationProfile, debug, drive_budget, io,
-    serve_selected_ingress,
+    PeerSession, Port, Profile, PublicationProfile, debug, drive_budget, serve_selected_ingress,
 };
 use crate::recover_stop::guarded::SubmitProfile;
 use fa_reference::action::consequence::delivery::persistent::requests::actor::FileActorPrecheckPort;
+use fa_reference::action::consequence::oversight::actor_peer::PeerPolicy;
 use fa_reference::action::consequence::oversight::actor_wire::ChannelLimits;
 use fa_reference::action::consequence::oversight::evidence_source::EvidenceFile;
 use fa_reference::address_resolver::{Address, CallerScope, Noun, ResolverPlane};
@@ -718,9 +718,11 @@ impl SelectedIngress {
             Kind::Tower(TowerIntake {
                 socket,
                 session,
+                actor: actor.actor,
                 selected: actor.request,
                 attempted: 0,
                 maximum: actor.candidates,
+                turned_away: 0,
                 principal: actor.scope.principal,
                 withdrawn: Withdrawn::default(),
             })
@@ -738,6 +740,7 @@ impl SelectedIngress {
                 selected: actor.request,
                 attempted: 0,
                 maximum: actor.candidates,
+                turned_away: 0,
             })
         };
         Ok(Self { kind })
@@ -964,9 +967,12 @@ impl SelectedIngress {
 struct TowerIntake {
     socket: BoundSocket,
     session: PublicationPeerSession,
+    actor: PeerPolicy,
     selected: u64,
+    /// Connections of the actor itself. Those of others are only counted apart.
     attempted: u64,
     maximum: u64,
+    turned_away: u64,
     principal: u64,
     withdrawn: Withdrawn,
 }
@@ -986,33 +992,18 @@ impl TowerIntake {
         if self.session.status().active.is_some() {
             return Ok(());
         }
-        let stream = match self.socket.listener.accept() {
-            Ok((stream, _)) => stream,
-            Err(error)
-                if matches!(
-                    error.kind(),
-                    io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
-                ) =>
-            {
-                return Ok(());
-            }
-            Err(error) => return Err(debug(error)),
+        let Some(stream) = self
+            .socket
+            .next_from(self.actor, "actor", &mut self.turned_away)
+            .map_err(debug)?
+        else {
+            return Ok(());
         };
         if self.attempted == self.maximum {
             return Err("actor candidate quota exhausted".into());
         }
         self.attempted += 1;
-        match self.session.attach(stream) {
-            Ok(_) => Ok(()),
-            Err(PeerRefusal::CredentialsRejected) if self.attempted < self.maximum => {
-                eprintln!(
-                    "Rejected Tower actor process credentials; candidate={}",
-                    self.attempted
-                );
-                Ok(())
-            }
-            Err(error) => Err(debug(error)),
-        }
+        self.session.attach(stream).map(|_| ()).map_err(debug)
     }
 }
 

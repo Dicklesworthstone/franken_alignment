@@ -1,6 +1,7 @@
 //! Explicit terminal recovery when ordinary journal work is no longer admitted.
 //! Uses the original durable stop first, then its separate endpoint sweep.
 use super::super::super::FileStopSweep;
+use super::super::FileOversight;
 use super::{FileSupervisedDriver, JournalError};
 use crate::Error;
 use crate::action::ElapsedTick;
@@ -21,6 +22,56 @@ pub enum CapacityDrain {
 pub struct CapacityStop {
     pub stop: StopReceipt,
     pub drain: Result<CapacityDrain, JournalError>,
+}
+
+impl FileOversight {
+    /// The receipt if exactly this stop is already recorded, nothing if none is, and a
+    /// refusal of any other. A stop needs the explicitly installed recovery reserve.
+    fn recorded_stop(&self, request: StopRequest) -> Result<Option<StopReceipt>, JournalError> {
+        if self.journal_capacity()?.reserve().is_none() {
+            return Err(Error::Incomplete.into());
+        }
+        if request.operation == 0 {
+            return Err(Error::InvalidInput.into());
+        }
+        match self.inspect().stop {
+            Some(receipt) if receipt.request() == request => Ok(Some(receipt)),
+            Some(receipt) if receipt.request().operation == request.operation => {
+                Err(Error::Binding.into())
+            }
+            Some(_) => Err(Error::Duplicate.into()),
+            None => Ok(None),
+        }
+    }
+
+    /// The same terminal handling as the driver's, for an owner that has no driver yet:
+    /// one that was just recovered and still waits for its live source. It has no job and
+    /// no helper process to end. The stop is recorded before the fallible clock is read.
+    pub(in crate::action::consequence::delivery::persistent::observed) fn stop_with_recovery_reserve<
+        F,
+    >(
+        &mut self,
+        request: StopRequest,
+        clock: F,
+    ) -> Result<CapacityStop, JournalError>
+    where
+        F: FnOnce() -> ElapsedTick,
+    {
+        let stop = match self.recorded_stop(request)? {
+            Some(receipt) => receipt,
+            None => self.request_stop(self.revision(), request)?,
+        };
+        let drain = (|| {
+            let progress = self.stop_progress()?;
+            if progress.drained() {
+                return Ok(CapacityDrain::AlreadyDrained(progress));
+            }
+            let now = clock();
+            self.progress_stop(self.revision(), now)
+                .map(CapacityDrain::Advanced)
+        })();
+        Ok(CapacityStop { stop, drain })
+    }
 }
 
 impl FileSupervisedDriver {
@@ -46,24 +97,7 @@ impl FileSupervisedDriver {
             if let Some(job) = &self.job {
                 job.check_owner(&host)?;
             }
-            if host.journal_capacity()?.reserve().is_none() {
-                return Err(Error::Incomplete.into());
-            }
-            if request.operation == 0 {
-                return Err(Error::InvalidInput.into());
-            }
-            if let Some(receipt) = host.inspect().stop {
-                if receipt.request() != request {
-                    let error = if receipt.request().operation == request.operation {
-                        Error::Binding
-                    } else {
-                        Error::Duplicate
-                    };
-                    return Err(JournalError::Contract(error));
-                }
-                return Ok(Some(receipt));
-            }
-            Ok(None)
+            host.recorded_stop(request)
         })();
         let previous = match prepared {
             Ok(previous) => previous,

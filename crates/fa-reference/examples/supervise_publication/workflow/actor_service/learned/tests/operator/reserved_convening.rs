@@ -186,78 +186,113 @@ pub(super) fn arguments(
 #[test]
 fn original_learned_command_convenes_fresh_native_review_and_requires_its_human_key() {
     for choice in [ReviewDecision::Approve, ReviewDecision::Reject] {
-        let root = Root::new();
-        let config = configured(&root);
-        let path = recipe_with_successors(&root, b"allow", 1);
-        evidence(&root, &config, 1, true, false);
-        let generation = recipe::load(&path, &config, false).unwrap().generation;
-        let peers = fixture::peers(&root, &config);
-        let profile = actor_profile(&root, &config, 1);
-        let (operator_path, selected) = selected(&root, &profile, 1);
-        let args = arguments(&root, &config, &path, &profile, &operator_path);
-        let host_path = root.0.join("command-host.json");
-        let host_document = fs::read_to_string(&host_path)
-            .unwrap()
-            .replace("\"commit_ms\": 5000", "\"commit_ms\": 1")
-            .replace("\"reveal_ms\": 10000", "\"reveal_ms\": 2");
-        fs::write(host_path, host_document).unwrap();
-        let time = Arc::new(AtomicU64::new(1000));
-        let freeze_time = Arc::new(AtomicBool::new(false));
-        let held_time = Arc::clone(&freeze_time);
-        let permit_human = Arc::new(AtomicBool::new(false));
-        let after_successor = Arc::clone(&permit_human);
-        let helper_file = root.0.join("helper-weights.safetensors");
-        let original_helper = fs::read(&helper_file).unwrap();
-        let changed_file = helper_file.clone();
-        let observer = thread::spawn(move || {
-            let mut socket = connect(&selected);
-            let plan = held(&mut socket, selected.settings.scope, 501);
-            held_time.store(true, Ordering::Release);
-            // Replacing the on-disk helper after Hold cannot retune any reserved
-            // evaluator. Every actual owner was already constructed before Begin.
-            fs::write(&changed_file, b"unusable replacement helper bytes").unwrap();
-            let command = action(selected.settings.scope, &plan);
-            let opened = wait_outcome(&mut socket, &command, "opened");
-            for _ in 0..3 {
-                assert_eq!(exchange(&mut socket, &command), opened);
-            }
-            after_successor.store(true, Ordering::Release);
-        });
-        let mut peer = None;
-        let mut reviewer = None;
-        let result = command_with_clock(&args, None, || {
-            if peer.is_none() && profile.socket.exists() {
-                peer = Some(actor(
-                    profile.clone(),
-                    LearnedTextRelease::Message,
-                    ElapsedTick(50_000),
-                    Behavior::Observe,
-                ));
-            }
-            if reviewer.is_none()
-                && permit_human.load(Ordering::Acquire)
-                && peers.socket(1).exists()
-            {
-                reviewer = Some(human(peers.clone(), 1, choice));
-            }
-            // Advancing on every original callback expires the first short
-            // congress regardless of peer scheduling. After its actual Hold,
-            // the observer freezes time before selecting the fresh successor.
-            ElapsedTick(if freeze_time.load(Ordering::Acquire) {
-                time.load(Ordering::SeqCst)
-            } else {
-                time.fetch_add(1, Ordering::SeqCst)
+        second_native_review(false, None, choice);
+    }
+}
+
+#[test]
+fn a_fixed_second_review_keeps_the_one_required_prediction_and_still_needs_the_persons_yes() {
+    second_native_review(true, Some(false), ReviewDecision::Approve);
+    for choice in [ReviewDecision::Approve, ReviewDecision::Reject] {
+        second_native_review(true, Some(true), choice);
+    }
+}
+
+/// The first review ends without a result, and the operator asks for the second one. That
+/// is the next round of a fixed list, or one the service has kept room for.
+fn second_native_review(fixed: bool, predictor: Option<bool>, choice: ReviewDecision) {
+    let root = Root::new();
+    let config = configured(&root);
+    let (path, first, second) = if fixed {
+        (super::convening::two_rounds(&root), 101, 102)
+    } else {
+        (recipe_with_successors(&root, b"allow", 1), 1, 501)
+    };
+    if let Some(owned) = predictor {
+        super::super::forecast::install(&root, &path, owned, 60_000);
+    }
+    evidence(&root, &config, 1, true, false);
+    let generation = recipe::load(&path, &config, false).unwrap().generation;
+    let peers = fixture::peers(&root, &config);
+    let profile = actor_profile(&root, &config, 1);
+    let (operator_path, selected) = selected(&root, &profile, 1);
+    let args = arguments(&root, &config, &path, &profile, &operator_path);
+    let host_path = root.0.join("command-host.json");
+    let host_document = fs::read_to_string(&host_path)
+        .unwrap()
+        .replace("\"commit_ms\": 5000", "\"commit_ms\": 1")
+        .replace("\"reveal_ms\": 10000", "\"reveal_ms\": 2");
+    fs::write(host_path, host_document).unwrap();
+    let time = Arc::new(AtomicU64::new(1000));
+    let freeze_time = Arc::new(AtomicBool::new(false));
+    let held_time = Arc::clone(&freeze_time);
+    let permit_human = Arc::new(AtomicBool::new(false));
+    let after_successor = Arc::clone(&permit_human);
+    let helper_file = root.0.join("helper-weights.safetensors");
+    let original_helper = fs::read(&helper_file).unwrap();
+    let changed_file = helper_file.clone();
+    let observer = thread::spawn(move || {
+        let mut socket = connect(&selected);
+        let plan = held(&mut socket, selected.settings.scope, second);
+        held_time.store(true, Ordering::Release);
+        // Replacing the on-disk helper after Hold cannot retune any reserved
+        // evaluator. Every actual owner was already constructed before Begin.
+        fs::write(&changed_file, b"unusable replacement helper bytes").unwrap();
+        let command = action(selected.settings.scope, &plan);
+        let opened = wait_outcome(&mut socket, &command, "opened");
+        for _ in 0..3 {
+            assert_eq!(exchange(&mut socket, &command), opened);
+        }
+        after_successor.store(true, Ordering::Release);
+    });
+    let mut peer = None;
+    let mut reviewer = None;
+    let result = command_with_clock(&args, None, || {
+        if peer.is_none() && profile.socket.exists() {
+            peer = Some(actor(
+                profile.clone(),
+                LearnedTextRelease::Message,
+                ElapsedTick(50_000),
+                Behavior::Observe,
+            ));
+        }
+        if reviewer.is_none() && permit_human.load(Ordering::Acquire) && peers.socket(1).exists() {
+            reviewer = Some(human(peers.clone(), 1, choice));
+        }
+        // Advancing on every original callback expires the first short
+        // congress regardless of peer scheduling. After its actual Hold,
+        // the observer freezes time before selecting the fresh successor.
+        ElapsedTick(if freeze_time.load(Ordering::Acquire) {
+            time.load(Ordering::SeqCst)
+        } else {
+            time.fetch_add(1, Ordering::SeqCst)
+        })
+    });
+    let approved = choice == ReviewDecision::Approve;
+    assert_eq!(result.is_ok(), approved, "{result:?}");
+    observer.join().unwrap();
+    let response = peer.unwrap().join().unwrap();
+    let packet = reviewer
+        .expect("fresh native Continue still needs independent human custody")
+        .join()
+        .unwrap();
+    assert_eq!(packet.action().spec().deadline, ElapsedTick(50_000));
+    assert_eq!(
+        matches!(
+            response.result,
+            Ok(Knowledge::Known {
+                value: ActorOutcome::Executed,
+                ..
             })
-        });
-        let approved = choice == ReviewDecision::Approve;
-        assert_eq!(result.is_ok(), approved, "{result:?}");
-        observer.join().unwrap();
-        let response = peer.unwrap().join().unwrap();
-        let packet = reviewer
-            .expect("fresh native Continue still needs independent human custody")
-            .join()
-            .unwrap();
-        assert_eq!(packet.action().spec().deadline, ElapsedTick(50_000));
+        ),
+        approved
+    );
+    let rounds = [
+        (first, Consequence::HoldEffect),
+        (second, Consequence::Continue),
+    ];
+    if predictor.is_none() {
+        // Reading does not need the owner, and changes nothing.
         let state = FileOversight::read_publication_with_learned_generation(
             &config.store,
             &config.profile,
@@ -265,22 +300,8 @@ fn original_learned_command_convenes_fresh_native_review_and_requires_its_human_
         )
         .unwrap();
         assert_eq!(state.executions, u64::from(approved));
-        assert_eq!(
-            state.payload,
-            if approved { b"A".to_vec() } else { Vec::new() }
-        );
-        assert_eq!(
-            matches!(
-                response.result,
-                Ok(Knowledge::Known {
-                    value: ActorOutcome::Executed,
-                    ..
-                })
-            ),
-            approved
-        );
         assert_eq!(state.control.ledger.reserved, 0);
-        for (round, expected) in [(1, Consequence::HoldEffect), (501, Consequence::Continue)] {
+        for (round, expected) in rounds {
             let audited = FileOversight::read_review_replay_with_learned_generation(
                 &config.store,
                 &config.profile,
@@ -300,18 +321,31 @@ fn original_learned_command_convenes_fresh_native_review_and_requires_its_human_
                 expected
             );
         }
-        fs::write(&helper_file, original_helper).unwrap();
-        let loaded = recipe::load(&path, &config, false).unwrap();
-        let (host, _, _, _) = recovery::open_selected(&config, &loaded).unwrap();
-        assert_eq!(
-            host.learned_generation_inspection()
-                .unwrap()
-                .numerical
-                .sampled_draws,
-            2
-        );
-        assert_eq!(fs::read_dir(root.0.join("peers")).unwrap().count(), 0);
     }
+    fs::write(&helper_file, original_helper).unwrap();
+    let loaded = recipe::load(&path, &config, false).unwrap();
+    let (host, _, _, _) = recovery::open_selected(&config, &loaded).unwrap();
+    let state = host.inspect();
+    assert_eq!(state.executions, u64::from(approved));
+    assert_eq!(
+        state.payload,
+        if approved { b"A".to_vec() } else { Vec::new() }
+    );
+    assert_eq!(
+        state.control.ledger.charged,
+        if approved {
+            packet.action().spec().units
+        } else {
+            0
+        }
+    );
+    assert_eq!(state.control.ledger.reserved, 0);
+    for (round, expected) in rounds {
+        super::process_convening::assert_round(&host, round, expected);
+    }
+    // Two tokens were drawn and one prediction was made, however many reviews there were.
+    super::process_convening::assert_original_actor_and_prediction(&host, &loaded, predictor);
+    assert_eq!(fs::read_dir(root.0.join("peers")).unwrap().count(), 0);
 }
 
 #[test]

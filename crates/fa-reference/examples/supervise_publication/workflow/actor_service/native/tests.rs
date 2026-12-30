@@ -197,6 +197,53 @@ fn native_source_lease_is_checked_before_the_first_numerical_step() {
     }
 }
 
+/// Another process knocks more often than the actor may connect, and the text goes out.
+#[test]
+fn native_service_strangers_do_not_use_up_the_actors_connections() {
+    let root = Root::new();
+    let config = configured(&root);
+    let (actor, reviewer) = profiles(&root, &config);
+    let inputs = inputs(&root, &config);
+    let store = config.store.clone();
+    let bootstrap = config.profile.clone();
+    let (sender, receiver) = mpsc::channel();
+    let (profile, person) = (actor.clone(), reviewer.clone());
+    let (its_store, its_bootstrap) = (store.clone(), bootstrap.clone());
+    let peer = std::thread::spawn(move || {
+        crate::test_sockets::strangers(&profile.socket, profile.candidates + 1);
+        let human = reviewing(person, its_store, its_bootstrap, ReviewDecision::Approve);
+        let response = actor_thread(profile, receiver).join().unwrap();
+        human.join().unwrap();
+        response
+    });
+    let mut output = ReferenceOutput {
+        bytes: Vec::new(),
+        sender: Some(sender),
+    };
+    let result = serve(
+        config,
+        &actor,
+        &reviewer,
+        inputs,
+        || ElapsedTick(1000),
+        &mut output,
+    );
+    assert!(result.is_ok(), "{result:?}");
+    assert!(matches!(
+        peer.join().unwrap().result,
+        Ok(Knowledge::Known {
+            value: ActorOutcome::Executed,
+            ..
+        })
+    ));
+    let stored = FileOversight::read_publication(&store, &bootstrap).unwrap();
+    assert_eq!(
+        (stored.executions, stored.payload.as_slice()),
+        (1, &b"A"[..])
+    );
+    assert!(stored.stop.is_none());
+}
+
 #[test]
 fn native_service_computed_text_requires_original_helpers_and_separate_human_key() {
     for approve in [true, false] {

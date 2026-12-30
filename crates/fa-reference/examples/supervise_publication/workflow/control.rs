@@ -204,23 +204,89 @@ impl Control {
             let mut service = service
                 .try_borrow_mut()
                 .map_err(|_| "stop transport is already being driven")?;
-            return service.checkpoint(driver, reviewer, deadline, time);
+            return service.checkpoint(&mut Owner::Live(driver), reviewer, deadline, time);
         }
         let _ = (driver, reviewer, deadline, time);
         Ok(false)
     }
+
+    /// Record a stop that arrived after the recovery Fence and before the live source is
+    /// bound. There is no driver yet, so the recovered owner records it. The start ends
+    /// either way; the returned text says whether a stop is recorded.
+    #[cfg(target_os = "linux")]
+    pub(super) fn stop_before_live<F>(
+        &mut self,
+        host: &mut FileOversight,
+        reviewer: &FileHumanReviewer,
+        deadline: &Deadline,
+        time: &mut F,
+    ) -> String
+    where
+        F: FnMut() -> ElapsedTick,
+    {
+        let result = match self
+            .service
+            .as_ref()
+            .map(|service| service.try_borrow_mut())
+        {
+            None => Err("no authenticated stop service".into()),
+            Some(Err(_)) => Err("stop transport is already being driven".into()),
+            Some(Ok(mut service)) => {
+                service.checkpoint(&mut Owner::Starting(host), reviewer, deadline, time)
+            }
+        };
+        let mut message = if host.inspect().stop.is_some() {
+            format!(
+                "native Stop acknowledged at revision {}; startup terminated before live source binding; no effect was resent",
+                host.revision()
+            )
+        } else {
+            "startup interrupted before live source binding by an authenticated stop peer; no Stop is confirmed as recorded".to_owned()
+        };
+        if let Err(error) = result {
+            message.push_str("; ");
+            message.push_str(&error);
+        }
+        message
+    }
 }
 
 #[cfg(target_os = "linux")]
-use super::{Admission, BoundSocket, Duration, Instant, debug, io, nonce, pause};
+use super::{Admission, BoundSocket, Duration, FileOversight, Instant, debug, io, nonce, pause};
 #[cfg(target_os = "linux")]
 use crate::peers::ReviewStream;
 #[cfg(target_os = "linux")]
-use fa_reference::action::consequence::delivery::persistent::observed::reviewer::peer::control::{
-    StopControlConnection, StopControlPhase, StopControlProgress, StopRecoveryApplication,
+use fa_reference::action::consequence::delivery::persistent::observed::reviewer::{
+    ReviewerError,
+    peer::control::{
+        StopControlConnection, StopControlPhase, StopControlProgress, StopRecoveryApplication,
+    },
 };
 #[cfg(target_os = "linux")]
 use std::os::unix::net::UnixStream;
+
+/// Who records a stop: the running service, or a recovered owner that is not live yet.
+#[cfg(target_os = "linux")]
+enum Owner<'a> {
+    Live(&'a mut FileSupervisedDriver),
+    Starting(&'a mut FileOversight),
+}
+#[cfg(target_os = "linux")]
+impl Owner<'_> {
+    fn step<F>(
+        &mut self,
+        connection: &mut StopControlConnection<UnixStream>,
+        time: &mut F,
+    ) -> Result<StopControlProgress, ReviewerError>
+    where
+        F: FnMut() -> ElapsedTick,
+    {
+        match self {
+            Self::Live(driver) => connection.step(driver, time),
+            Self::Starting(host) => connection.step_owner(host, time),
+        }
+    }
+}
 
 #[cfg(target_os = "linux")]
 struct Service {
@@ -308,7 +374,7 @@ impl Service {
     }
     fn checkpoint<F>(
         &mut self,
-        driver: &mut FileSupervisedDriver,
+        owner: &mut Owner<'_>,
         reviewer: &FileHumanReviewer,
         deadline: &Deadline,
         time: &mut F,
@@ -333,13 +399,18 @@ impl Service {
             // becomes available. Its allowance began at kernel admission, not
             // at this handoff; an expired peer must not receive a new offer.
             self.check_session()?;
-            let mut connection = {
-                let host = driver.supervisor().host().map_err(debug)?;
-                verified
-                    .into_stop_connection(&host, reviewer, self.operation, nonce()?)
-                    .map_err(debug)?
-            };
-            let result = self.exchange(&mut connection, driver, deadline, time);
+            let session = nonce()?;
+            let mut connection = match owner {
+                Owner::Live(driver) => {
+                    let host = driver.supervisor().host().map_err(debug)?;
+                    verified.into_stop_connection(&host, reviewer, self.operation, session)
+                }
+                Owner::Starting(host) => {
+                    verified.into_stop_connection(host, reviewer, self.operation, session)
+                }
+            }
+            .map_err(debug)?;
+            let result = self.exchange(&mut connection, owner, deadline, time);
             // Even a failed sweep or receipt encode/write retains the one-use
             // native application. Earlier transport failures still require the
             // original automatic failure Stop, rather than leaving work live.
@@ -363,7 +434,7 @@ impl Service {
     fn exchange<F>(
         &self,
         connection: &mut StopControlConnection<UnixStream>,
-        driver: &mut FileSupervisedDriver,
+        owner: &mut Owner<'_>,
         deadline: &Deadline,
         time: &mut F,
     ) -> Result<bool, String>
@@ -374,9 +445,14 @@ impl Service {
             // Check both sides of the caller's clock observation: it may take
             // time, but it cannot extend the already admitted peer's lifetime.
             self.check_session()?;
-            deadline.check(time())?;
+            let now = time();
+            // A start that is not live yet ends either way, and only a Stop can come of
+            // this. A running service that is late records its own failure Stop instead.
+            if matches!(owner, Owner::Live(_)) {
+                deadline.check(now)?;
+            }
             self.check_session()?;
-            match connection.step(driver, &mut *time).map_err(debug)? {
+            match owner.step(connection, time).map_err(debug)? {
                 StopControlProgress::Applied => break,
                 StopControlProgress::Complete => {
                     return Err("stop channel completed without a native application".into());
@@ -392,7 +468,7 @@ impl Service {
         // a disconnected client must not erase it or cause another application.
         let started = Instant::now();
         while connection.phase() != StopControlPhase::Complete && started.elapsed() < self.cleanup {
-            match connection.step(driver, &mut *time) {
+            match owner.step(connection, time) {
                 Ok(StopControlProgress::Complete) => break,
                 Ok(StopControlProgress::Applied) => {
                     return Err("duplicate native stop application".into());

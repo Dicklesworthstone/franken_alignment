@@ -39,7 +39,7 @@ impl Schedule {
         governor: Option<&governor::Settings>,
         paths: &[&Path],
     ) -> Result<(), String> {
-        self.check_host(config, actor, reviewer, requests, operator, None)?;
+        self.check_host(config, actor, reviewer, requests, operator, None, None)?;
         let mut custody = paths.to_vec();
         custody.push(config.source.path());
         self.check_recovery_inputs(&custody)?;

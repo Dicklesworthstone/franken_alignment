@@ -11,7 +11,7 @@ pub(super) mod schedule;
 
 use super::{
     BoundSocket, Config, Deadline, Duration, ElapsedTick, FileOversight, FileSupervisedDriver,
-    Instant, PeerProfile, Profile, debug, io, plus,
+    Instant, PeerProfile, Profile, debug, plus,
 };
 use fa_reference::action::consequence::delivery::persistent::requests::actor::LearnedTextRelease;
 use fa_reference::action::consequence::delivery::persistent::requests::actor::precheck_wire::{
@@ -21,7 +21,6 @@ use fa_reference::action::consequence::delivery::persistent::requests::actor::{
     FileActorPrecheckPort, FilePrecheckDisclosure,
 };
 use fa_reference::action::consequence::oversight::actor::ActorProposal;
-use fa_reference::action::consequence::oversight::actor_peer::PeerRefusal;
 use fa_reference::action::consequence::oversight::actor_transport::DriveBudget;
 use fa_reference::action::consequence::oversight::actor_wire::{ChannelState, CloseReason};
 use fa_reference::action::consequence::oversight::policy_state::ObservationLease;
@@ -60,8 +59,10 @@ pub(super) struct Service {
     logical_end: ElapsedTick,
     started: Instant,
     wall: Duration,
+    /// Connections of the actor itself. Those of others are only counted apart.
     candidates: u64,
     candidate_limit: u64,
+    turned_away: u64,
     frames: usize,
     retirement: Option<Retirement>,
 }
@@ -93,8 +94,43 @@ pub(super) fn check_owner_epoch(settings: &Settings, host: &FileOversight) -> Re
     Ok(())
 }
 
+/// Before an activation, which advances the epoch by exactly one. The caller checks the
+/// actual epoch again afterwards.
+pub(super) fn check_successor_epoch(
+    settings: &Settings,
+    host: &FileOversight,
+) -> Result<(), String> {
+    let epoch = host
+        .inspect()
+        .control
+        .ledger
+        .epoch
+        .checked_add(1)
+        .ok_or("credibility activation policy epoch exhausted")?;
+    if settings.expected_policy_epoch != epoch {
+        return Err("precheck expected policy epoch must name the original owner's selected activation successor".into());
+    }
+    Ok(())
+}
+
+/// The operator reads this. The actor gets the ordinary answer to a check that is not there.
+fn not_offered(actor: &Profile, reason: &str) -> Result<Option<Service>, String> {
+    eprintln!(
+        "No precheck for request {}: {reason}. The request itself is not affected.",
+        actor.request
+    );
+    Ok(None)
+}
+
 impl Service {
     /// One source/time bootstrap, one native grant, one finite peer session.
+    ///
+    /// The check is only advice. `None` means that it cannot be offered for this request:
+    /// the evidence could not be read, or the check's own time was over before it was
+    /// ready. The operator is told and the request goes on without it. An error is what
+    /// also ends the run: a wrong profile, the owner, its journal, its clock or the run's
+    /// own deadline.
+    ///
     /// Call only for a new selected ordinary request after independent stop has
     /// been installed. Source/clock work belongs to bootstrap, never to a query.
     pub(super) fn start<F>(
@@ -105,7 +141,7 @@ impl Service {
         driver: &mut FileSupervisedDriver,
         deadline: &Deadline,
         time: &mut F,
-    ) -> Result<Self, String>
+    ) -> Result<Option<Self>, String>
     where
         F: FnMut() -> ElapsedTick,
     {
@@ -132,7 +168,7 @@ impl Service {
         deadline: &Deadline,
         time: &mut F,
         release: LearnedTextRelease,
-    ) -> Result<Self, String>
+    ) -> Result<Option<Self>, String>
     where
         F: FnMut() -> ElapsedTick,
     {
@@ -161,7 +197,7 @@ impl Service {
         deadline: &Deadline,
         time: &mut F,
         intent: &ActorProposal,
-    ) -> Result<Self, String>
+    ) -> Result<Option<Self>, String>
     where
         F: FnMut() -> ElapsedTick,
     {
@@ -187,7 +223,7 @@ impl Service {
         deadline: &Deadline,
         time: &mut F,
         selection: Selection<'_>,
-    ) -> Result<Self, String>
+    ) -> Result<Option<Self>, String>
     where
         F: FnMut() -> ElapsedTick,
     {
@@ -207,14 +243,26 @@ impl Service {
         }
         let requested_end = plus(start, runtime_ms)?.min(deadline.logical);
 
-        driver
-            .prepare_file_intake(&mut config.source, &mut *time)
-            .result
-            .map_err(|error| format!("precheck source reading failed: {error:?}"))?;
+        let report = driver.prepare_file_intake(&mut config.source, &mut *time);
         let now = time();
         deadline.check(now)?;
-        if now < start || now >= requested_end || started.elapsed() >= wall {
-            return Err("precheck bootstrap exceeded its original clock or elapsed bound".into());
+        if now < start {
+            return Err("precheck clock moved back during bootstrap".into());
+        }
+        if let Err(error) = report.result {
+            let owner = driver.supervisor().host().map_err(debug)?;
+            let sound = owner.storage_failure().is_none();
+            drop(owner);
+            return match report.observations.last() {
+                Some(Err(reason)) if sound => not_offered(
+                    actor,
+                    &format!("the evidence could not be used ({reason:?})"),
+                ),
+                _ => Err(format!("precheck source reading failed: {error:?}")),
+            };
+        }
+        if now >= requested_end || started.elapsed() >= wall {
+            return not_offered(actor, "its own time was over");
         }
         let (revision, lease) = {
             let host = driver.supervisor().host().map_err(debug)?;
@@ -236,9 +284,9 @@ impl Service {
                 .map_err(|error| format!("precheck source state is unavailable: {error:?}"))?
                 .lease()
                 .ok_or("precheck requires the original timed source observation")?;
-            lease
-                .validate_at(now)
-                .map_err(|error| format!("precheck source lease: {error:?}"))?;
+            if lease.validate_at(now).is_err() {
+                return not_offered(actor, "the evidence was too old by the time it was read");
+            }
             (host.revision(), lease)
         };
         // One owner-bound cache and one native grant for the selected lifetime.
@@ -329,10 +377,12 @@ impl Service {
         // named listener; nothing may extend the source read-start lease.
         let before_bind = time();
         deadline.check(before_bind)?;
-        if before_bind < now || before_bind >= logical_end || started.elapsed() >= wall {
-            return Err("precheck bootstrap expired before listener creation".into());
+        if before_bind < now {
+            return Err("precheck clock moved back before listener creation".into());
         }
-        lease.validate_at(before_bind).map_err(debug)?;
+        if before_bind >= logical_end || started.elapsed() >= wall {
+            return not_offered(actor, "its own time was over");
+        }
         let socket = settings.socket_profile(actor).bind()?;
         let mut service = Self {
             active: Some(Active {
@@ -349,6 +399,7 @@ impl Service {
             wall,
             candidates: 0,
             candidate_limit: settings.candidate_limit,
+            turned_away: 0,
             frames: 0,
             retirement: None,
         };
@@ -357,14 +408,18 @@ impl Service {
         let after_bind = time();
         if let Some(reason) = service.invalid(driver, after_bind) {
             service.retire_with(reason);
-            return Err("precheck listener setup exceeded its original bound".into());
+            deadline.check(after_bind)?;
+            return match reason {
+                Retirement::Expired => not_offered(actor, "its own time was over"),
+                _ => Err("precheck owner or clock changed during listener setup".into()),
+            };
         }
         service.last_tick = after_bind;
         eprintln!(
             "Exact precheck endpoint ready: {:?}; original disclosure={}",
             settings.socket, settings.disclosure_id
         );
-        Ok(service)
+        Ok(Some(service))
     }
 
     /// Bounded sidecar-only scheduling. A rejected peer, truncated frame or lost
@@ -389,34 +444,22 @@ impl Service {
                 self.retire_with(Retirement::ConnectionLimit);
                 return;
             }
-            let socket = match active.socket.listener.accept() {
-                Ok((socket, _)) => socket,
-                Err(error)
-                    if matches!(
-                        error.kind(),
-                        io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
-                    ) =>
-                {
-                    return;
-                }
+            let next =
+                active
+                    .socket
+                    .next_from(active.session.policy(), "actor", &mut self.turned_away);
+            let socket = match next {
+                Ok(Some(socket)) => socket,
+                Ok(None) => return,
                 Err(_) => {
                     self.retire_with(Retirement::TransportFailure);
                     return;
                 }
             };
             self.candidates += 1;
-            match active.session.attach(socket) {
-                Ok(_) => {}
-                Err(PeerRefusal::CredentialsRejected) => {
-                    if self.candidates == self.candidate_limit {
-                        self.retire_with(Retirement::CandidateLimit);
-                    }
-                    return;
-                }
-                Err(_) => {
-                    self.retire_with(Retirement::TransportFailure);
-                    return;
-                }
+            if active.session.attach(socket).is_err() {
+                self.retire_with(Retirement::TransportFailure);
+                return;
             }
         }
         let report = match active.session.drive(DriveBudget {
@@ -486,8 +529,9 @@ impl Service {
         self.retirement = Some(reason);
         // Aggregate operator diagnostics only: no proposal, predicate or reply.
         eprintln!(
-            "Exact precheck ingress retired: {reason:?}; candidates={}; frames={}; remaining_queries={}",
+            "Exact precheck ingress retired: {reason:?}; candidates={}; turned_away={}; frames={}; remaining_queries={}",
             self.candidates,
+            self.turned_away,
             self.frames,
             active.disclosure.remaining_queries()
         );

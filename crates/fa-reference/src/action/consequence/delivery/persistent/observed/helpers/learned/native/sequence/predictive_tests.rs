@@ -589,3 +589,74 @@ fn reserved_successor_rechecks_after_consuming_owners_without_refunding_or_reviv
         }
     }
 }
+
+/// Drive the final Begin of both kinds of successor while another prediction is installed
+/// than the one the message was sampled under. Only the original one lets a round start.
+#[test]
+fn neither_successor_begins_while_another_prediction_is_installed() {
+    for owned in [false, true] {
+        for reserved in [false, true] {
+            for changed in 0..3 {
+                let (mut case, mut run, attempt) = held(owned, reserved);
+                let basis = case.host.native_convene_status(REQUEST).unwrap().0;
+                let selected = reserved.then(|| {
+                    run.take_reserved_successor(&case.host, &basis, NEXT)
+                        .unwrap()
+                });
+                let original = forecast_state(&case.host, attempt);
+                let (reservation, polls) = (run.reservation(), run.polls());
+                let canonical = bytes(&case);
+                let revision = case.host.revision();
+                // No public role can install these; they stand for a wrong start.
+                let raw = case.host.machine.consistency.clone();
+                let learned = case.host.machine.learned_consistency.clone();
+                match changed {
+                    0 => case.host.machine.consistency = None,
+                    1 => case.host.machine.consistency = Some(Rc::new(prediction(owned, 101))),
+                    _ => {
+                        case.host.machine.learned_consistency =
+                            Some(Rc::new(owned_prediction(101)));
+                    }
+                }
+                let refused = match selected {
+                    Some(selected) => run.begin_reserved_successor(
+                        &mut case.host,
+                        selected,
+                        round(NEXT),
+                        snapshot(),
+                    ),
+                    None => {
+                        let at = run.revision();
+                        run.convene_held(&mut case.host, at, ElapsedTick(1), snapshot())
+                            .map(|_| ())
+                    }
+                };
+                assert_eq!(refused, Err(Error::Binding.into()), "changed: {changed}");
+                assert!(!run.records()[&NEXT].started);
+                assert_eq!((run.reservation(), run.polls()), (reservation, polls));
+                assert_eq!(bytes(&case), canonical);
+                case.host.machine.consistency = raw;
+                case.host.machine.learned_consistency = learned;
+                assert_eq!(forecast_state(&case.host, attempt), original);
+                if reserved {
+                    // Its judges were spent on the refused Begin and do not come back.
+                    assert_eq!(run.status(), NativeReviewStatus::Failed);
+                    assert!(
+                        run.take_reserved_successor(&case.host, &basis, NEXT + 1)
+                            .is_err()
+                    );
+                } else {
+                    // Nothing was spent, so the same round begins under the original.
+                    let at = run.revision();
+                    assert_eq!(
+                        run.convene_held(&mut case.host, at, ElapsedTick(1), snapshot()),
+                        Ok(NativeReviewStatus::Running)
+                    );
+                    assert!(run.records()[&NEXT].started);
+                    assert_eq!(case.host.revision(), revision + 1);
+                }
+                assert_eq!(case.host.inspect().executions, 0);
+            }
+        }
+    }
+}

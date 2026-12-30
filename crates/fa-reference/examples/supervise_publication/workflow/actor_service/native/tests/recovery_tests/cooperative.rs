@@ -135,7 +135,12 @@ fn native_replay_deadline_at_initial_middle_and_ready_cuts_preserves_exact_histo
 
 #[test]
 fn native_recovery_authenticated_stop_wins_at_first_middle_and_ready_cuts() {
-    for boundary in [0, 1, 2] {
+    // Late: the start runs out of time in the boundary in which the Stop arrives. Without
+    // that peer it would write nothing at all, as the test above shows.
+    for (boundary, late) in [0, 1, 2]
+        .into_iter()
+        .flat_map(|at| [(at, false), (at, true)])
+    {
         let root = Root::new();
         let mut config = configured(&root);
         let native = inputs(&root, &config);
@@ -166,10 +171,15 @@ fn native_recovery_authenticated_stop_wins_at_first_middle_and_ready_cuts() {
                     client = Some(stopping(&peers, 91));
                 }
                 calls += 1;
-                ElapsedTick(1001)
+                ElapsedTick(if late && calls > cut { 20_000 } else { 1001 })
             },
         )
         .expect_err("authenticated recovery Stop issued live custody");
+        assert_eq!(
+            error.contains("after native recovery Stop application"),
+            late,
+            "{error}"
+        );
         assert!(
             error.starts_with("native admission Stop acknowledged at revision"),
             "{error}"
@@ -204,7 +214,11 @@ fn native_recovery_authenticated_stop_wins_at_first_middle_and_ready_cuts() {
             91
         );
         let acknowledged = std::fs::read(config.store.join("delivery.bin")).unwrap();
-        assert!(control.recovery_pending_peer().is_err());
+        assert!(
+            control
+                .recovery_boundary(&limit(), &mut || ElapsedTick(1001))
+                .is_err()
+        );
         assert_eq!(
             std::fs::read(config.store.join("delivery.bin")).unwrap(),
             acknowledged
@@ -236,13 +250,21 @@ fn native_recovery_a_connection_without_a_stop_request_never_mutates_or_falls_th
             ElapsedTick(if calls > total + 4 { 20_000 } else { 1001 })
         },
     );
-    assert!(result.is_err());
+    // The start is out of time as well, but it is the silent peer's own allowance that ends.
+    assert_eq!(
+        result.err().as_deref(),
+        Some("authenticated stop session timed out")
+    );
     drop(silent);
     assert_eq!(
         std::fs::read(config.store.join("delivery.bin")).unwrap(),
         canonical
     );
-    assert!(control.recovery_pending_peer().is_err());
+    assert!(
+        control
+            .recovery_boundary(&limit(), &mut || ElapsedTick(1001))
+            .is_err()
+    );
     assert_eq!(
         std::fs::read(config.store.join("delivery.bin")).unwrap(),
         canonical

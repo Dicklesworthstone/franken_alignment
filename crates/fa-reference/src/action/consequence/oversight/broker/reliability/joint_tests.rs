@@ -289,6 +289,49 @@ fn calibrate(host: &mut OversightBroker, evaluator: &IndependentEvaluator) {
     assert!(host.credibility_report().unwrap().qualified());
 }
 
+/// Changing the policy cancels the waiting actions, so no public call gets here with a round
+/// under another policy. If one ever did, it would not answer the old round's question.
+#[test]
+fn a_round_under_another_policy_does_not_answer_what_an_earlier_one_asked() {
+    for (policy_generation, answered) in [(1, true), (2, false)] {
+        let (mut host, _, _) = setup(3, None);
+        let state = host.credibility.as_mut().unwrap();
+        state.started(101, 1);
+        state.refined.insert(1, vec![(101, 7)]);
+        state.started(102, policy_generation);
+        let verdicts = ["a", "b"].map(|name| {
+            (
+                name.to_owned(),
+                crate::round::MemberOutcome::Revealed(Verdict::Allow),
+            )
+        });
+        let later = state
+            .ledger
+            .prepare(EvaluationCase {
+                round: 102,
+                attempt: 1,
+                policy_generation,
+                congress_generation: 1,
+                evidence_root: [1; 32],
+                verdicts: BTreeMap::from(verdicts),
+                stopped: false,
+            })
+            .unwrap();
+        state.applied(
+            AppliedRound {
+                round: 102,
+                attempt: 1,
+                revision: 8,
+                policy_generation,
+            },
+            later,
+        );
+        assert_eq!(state.superseded.contains(&101), answered);
+        assert_eq!(state.unfinished.get(&101), (!answered).then_some(&1));
+        assert!(!state.unfinished.contains_key(&102));
+    }
+}
+
 #[test]
 fn joint_regression_blocks_the_original_promotion_before_any_control_mutation() {
     let (mut host, evaluator, endpoint) = setup(5, Some(guard(JointReplayBudget::default())));

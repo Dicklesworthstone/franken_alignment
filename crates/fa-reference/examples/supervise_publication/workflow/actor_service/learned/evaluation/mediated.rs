@@ -239,8 +239,9 @@ impl Selection {
             loaded,
             selection,
             history,
-            &mut host,
+            (&mut host, &roles.oversight.human),
             Some(roles.topology_observer),
+            &mut retention,
             control,
             deadline,
             time,
@@ -282,8 +283,7 @@ impl Selection {
         let mut pending = false;
         let recovery = {
             let mut checkpoint = |_| {
-                deadline.check(time())?;
-                pending |= control.recovery_pending_peer()?;
+                pending |= control.recovery_boundary(deadline, time)?;
                 Ok(())
             };
             checkpoint(None)?;
@@ -321,8 +321,7 @@ impl Selection {
                 };
                 // Selection can traverse the original request book. Stop and
                 // the finite deadline retain priority before the sole Fence.
-                deadline.check(time())?;
-                pending = control.recovery_pending_peer()?;
+                pending = control.recovery_boundary(deadline, time)?;
             }
         }
         if pending {

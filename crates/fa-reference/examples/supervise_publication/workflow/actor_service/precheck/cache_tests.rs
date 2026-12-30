@@ -164,6 +164,7 @@ impl Fixture {
             &mut || ElapsedTick(1_000),
         )
         .unwrap()
+        .expect("the check is offered")
     }
     fn files(&self) -> BTreeMap<PathBuf, Vec<u8>> {
         fs::read_dir(&self.config.store)

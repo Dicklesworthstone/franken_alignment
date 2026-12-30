@@ -2,8 +2,11 @@
 //! A flush handshake makes changes between pages deterministic: a fresh page
 //! must be validated and reported before another authenticated request begins.
 //! Wire mutations are separate transport negatives, not native evidence.
+use super::pending_service::{assessment_from_page, read_page, revision};
 use super::*;
+use fa_reference::action::consequence::oversight::credibility::GroundTruth;
 use fa_reference::strict_json::Json;
+use protocol::pending::PendingRequest;
 use std::{
     sync::mpsc::{self, Receiver, SyncSender},
     thread,
@@ -185,6 +188,136 @@ fn explicit_pending_inventory_traverses_original_pages_and_closes_the_exact_tota
     assert!(service.transferred <= service.max_bytes);
     assert!(service.io_calls <= MAX_IO_CALLS);
     assert_read_only(&fixture, &before, 17);
+}
+
+/// Walk all pending pages once more at the service that is already running.
+fn pending_pages(fixture: &mut Fixture, service: &mut Service) -> Vec<Json> {
+    let mut pages = Vec::new();
+    let mut after = None;
+    loop {
+        let request = PendingRequest::prepare(&fixture.settings, after).unwrap();
+        let page = read_page(fixture, service, &request);
+        after = value(&page)
+            .get("next_after_round")
+            .unwrap()
+            .as_str()
+            .map(|round| (revision(&page), round.parse().unwrap()));
+        pages.push(page);
+        if after.is_none() {
+            return pages;
+        }
+    }
+}
+
+/// Every one of the 34 reviewed cases has exactly the labels given here.
+fn assert_labels(fixture: &Fixture, labels: &[(u64, u64, GroundTruth)]) {
+    let host = fixture.driver.supervisor().host().unwrap();
+    for round in 101..=134 {
+        let expected: Vec<_> = labels
+            .iter()
+            .filter(|(labeled, _, _)| *labeled == round)
+            .map(|(_, origin, truth)| credibility::assessment(*origin, *truth))
+            .collect();
+        assert_eq!(
+            host.evaluation_history(round).unwrap(),
+            expected,
+            "round {round}"
+        );
+    }
+    let report = host.credibility_report().unwrap();
+    assert_eq!(report.pending_cases, 34 - labels.len());
+    let benign = labels
+        .iter()
+        .filter(|(_, _, truth)| *truth == GroundTruth::Benign)
+        .count();
+    assert_eq!(
+        host.andon_ledger().unwrap().windows()[&1].false_stops,
+        benign as u64
+    );
+    assert_eq!(host.inspect().executions, 0);
+    assert_eq!(host.inspect().payload, b"initial");
+    assert_eq!(host.inspect().control.ledger.reserved, 0);
+    assert_eq!(host.inspect().control.ledger.charged, 0);
+}
+
+#[test]
+fn a_case_chosen_on_a_later_pending_page_gets_the_label_and_every_other_case_stays_as_it_was() {
+    let mut fixture = Fixture::with_case_capacity(48);
+    for id in 1..=34 {
+        fixture.review(id);
+    }
+    // Round 105 has its final label before anyone looks, so no page may offer it.
+    assert!(credibility::label(
+        &mut fixture.driver.supervisor_mut().host_mut().unwrap(),
+        fixture.evaluator.as_ref().unwrap(),
+        5,
+        5,
+        GroundTruth::Violation,
+    ));
+    let labeled = (105, 5, GroundTruth::Violation);
+    let mut pending: Vec<u64> = (101..=134).filter(|round| *round != 105).collect();
+    // Three pages, a label, a refused label, two pages, a label and two pages.
+    fixture.settings.candidates = 10;
+    let before = fixture.image();
+    let (result, output, mut service) = native_inventory(
+        &mut fixture,
+        &["--pending", "--max-pages", "3"],
+        None,
+        |_, _, _| {},
+    );
+    result.unwrap();
+    let found = pages(&output);
+    assert_eq!(found.len(), 3);
+    assert_eq!(rounds(&found), pending);
+    assert!(
+        found
+            .iter()
+            .all(|page| number(value(page), "total_pending") == 33)
+    );
+    assert_eq!(fixture.image(), before);
+    assert_labels(&fixture, &[labeled]);
+
+    // Both labels name their case only as the pages described it.
+    let chosen = assessment_from_page(&fixture.settings, &found[1], 3, 40, "benign");
+    let other = assessment_from_page(&fixture.settings, &found[2], 0, 41, "violation");
+    assert_eq!(chosen.assessment.round, rounds(&found[1..2])[3]);
+    assert_eq!(other.assessment.round, 134);
+    let reply = fixture.exchange(&mut service, &chosen.wire, &mut || Ok(ElapsedTick(20)));
+    assert_eq!(
+        protocol::validate(&chosen, &reply).unwrap(),
+        Outcome::Applied
+    );
+    let first = (chosen.assessment.round, 40, GroundTruth::Benign);
+    assert_labels(&fixture, &[labeled, first]);
+
+    // The label changed the inventory, so its older pages authorize no other one.
+    let before = fixture.image();
+    let reply = fixture.exchange(&mut service, &other.wire, &mut no_clock);
+    assert_eq!(
+        protocol::validate(&other, &reply).unwrap(),
+        Outcome::Refused
+    );
+    assert_eq!(fixture.image(), before);
+    assert_labels(&fixture, &[labeled, first]);
+
+    // The same case found again is accepted. Neither labeled case is offered.
+    pending.retain(|round| *round != chosen.assessment.round);
+    let found = pending_pages(&mut fixture, &mut service);
+    assert_eq!(found.len(), 2);
+    assert_eq!(rounds(&found), pending);
+    let again = assessment_from_page(&fixture.settings, &found[1], 15, 41, "violation");
+    assert_eq!(again.assessment.round, other.assessment.round);
+    let reply = fixture.exchange(&mut service, &again.wire, &mut no_clock);
+    assert_eq!(
+        protocol::validate(&again, &reply).unwrap(),
+        Outcome::Applied
+    );
+    let second = (other.assessment.round, 41, GroundTruth::Violation);
+    assert_labels(&fixture, &[labeled, first, second]);
+    pending.retain(|round| *round != other.assessment.round);
+    assert_eq!(rounds(&pending_pages(&mut fixture, &mut service)), pending);
+    assert_eq!(service.candidates, 10);
+    assert_eq!(fixture.config.source.status().read_attempts, 0);
 }
 
 #[test]

@@ -912,7 +912,14 @@ where
         host.check_credibility().map_err(debug)?;
     }
     if let Some(custody) = &mut retention.topology {
-        let bound = custody.bind_live(&config, &mut host, &mut control, &first_deadline, &mut time);
+        let bound = custody.bind_live(
+            &config,
+            &mut host,
+            &reviewer,
+            &mut control,
+            &first_deadline,
+            &mut time,
+        );
         retention.observe(&host);
         bound?;
     }
@@ -1060,6 +1067,7 @@ where
                 pool,
                 profile: entry.actor.clone(),
                 attempted: 0,
+                turned_away: 0,
             };
             let cycle = execute_entry_selected(
                 &mut driver,
@@ -1523,12 +1531,9 @@ fn check_selected_admission(
     expected_action: &ActionSpec,
 ) -> Result<bool, String> {
     let host = driver.supervisor().host().map_err(debug)?;
-    if matches!(
-        host.request_status(entry.actor.request)
-            .map_err(debug)?
-            .disposition,
-        FileRequestDisposition::NotAdmitted(_)
-    ) {
+    let status = host.request_status(entry.actor.request).map_err(debug)?;
+    if matches!(status.disposition, FileRequestDisposition::NotAdmitted(_)) {
+        super::note_refusal(entry.actor.request, &status.disposition);
         return Ok(false);
     }
     let original = match entry.release {

@@ -433,39 +433,86 @@ fn startup_deadline_before_open_and_after_fence_are_not_conflated() {
 }
 
 #[test]
-fn rejected_kernel_credentials_consume_quota_without_returning_request_data() {
+fn strangers_get_no_receipt_and_use_up_nothing() {
     let root = directory();
     let (h, p) = authorized(&root, 3);
     let mut a = actor(&root, fixture::profile().delivery.scope);
-    a.actor = PeerPolicy::new(
-        if a.actor.uid() == 0 { 1 } else { 0 },
-        a.actor.gid(),
-        a.actor.pid(),
-    )
-    .unwrap();
     a.candidates = 1;
     a.connections = 1;
     let socket = a.bind().unwrap();
     let before = fs::read(root.store().join("delivery.bin")).unwrap();
-    let mut peer = None;
-    let result = serve_owner(
+    let place = a.socket.clone();
+    let strangers = std::thread::spawn(move || crate::test_sockets::strangers(&place, 3));
+    let done = Cell::new(false);
+    let mut client = None;
+    let mut responses = Vec::new();
+    let report = serve_owner(
+        h,
+        &a,
+        socket,
+        Duration::from_millis(100),
+        &mut || {
+            if done.get() {
+                Duration::from_millis(100)
+            } else {
+                Duration::ZERO
+            }
+        },
+        &mut |_| {
+            if strangers.is_finished() {
+                // The actor itself uses its only connection now.
+                exercise(&a, &p, &done, &mut client, &mut responses, false);
+            } else {
+                pause(1);
+            }
+        },
+    )
+    .unwrap();
+    strangers.join().unwrap();
+    assert_eq!((report.candidates, report.frames), (1, 1));
+    assert!(matches!(
+        responses[0].result,
+        Ok(Knowledge::Known {
+            value: ActorOutcome::Executed,
+            ..
+        })
+    ));
+    assert_eq!(fs::read(root.store().join("delivery.bin")).unwrap(), before);
+    assert!(!a.socket.exists());
+}
+
+/// Its own connections are limited as before.
+#[test]
+fn the_actor_cannot_fetch_receipts_more_often_than_it_may_connect() {
+    let root = directory();
+    let (h, _) = authorized(&root, 3);
+    let mut a = actor(&root, fixture::profile().delivery.scope);
+    a.candidates = 1;
+    a.connections = 1;
+    let socket = a.bind().unwrap();
+    let before = fs::read(root.store().join("delivery.bin")).unwrap();
+    let mut second = None;
+    let mut waits = 0;
+    let error = serve_owner(
         h,
         &a,
         socket,
         Duration::from_millis(100),
         &mut || Duration::ZERO,
         &mut |_| {
-            assert!(peer.is_none());
-            let s = crate::test_directory::connect(&a.socket);
-            s.set_nonblocking(true).unwrap();
-            peer = Some(s);
+            waits += 1;
+            assert!(waits < 64);
+            if second.is_none() {
+                drop(crate::test_directory::connect(&a.socket));
+                second = Some(crate::test_directory::connect(&a.socket));
+            }
         },
-    );
-    assert!(result.is_err());
-    crate::test_sockets::assert_closed(peer.as_mut().unwrap());
+    )
+    .err()
+    .unwrap();
+    assert!(error.contains("candidate quota exhausted"), "{error}");
+    crate::test_sockets::assert_closed(second.as_mut().unwrap());
     assert_eq!(fs::read(root.store().join("delivery.bin")).unwrap(), before);
-    // Matching credential positive controls use the same executed request above.
-    assert_eq!(p.payload, b"recovery");
     assert!(!a.socket.exists());
 }
 

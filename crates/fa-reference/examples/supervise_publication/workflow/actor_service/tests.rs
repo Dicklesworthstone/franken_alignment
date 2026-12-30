@@ -296,6 +296,46 @@ fn live_actor_runs_both_keys_and_native_publication_without_operator_submit_file
 }
 
 #[test]
+fn an_unfunded_request_ends_the_single_service_without_a_review() {
+    let root = Directory::new();
+    let mut c = configured(&root);
+    c.profile.delivery.total = 6;
+    evidence(&root, &c);
+    let (actor, reviewer) = profiles(&root, &c);
+    let bootstrap = c.profile.clone();
+    let store = c.store.clone();
+    let path = root.0.join("actor-submit.json");
+    fs::write(&path, encode_command(&proposal(&c)).unwrap()).unwrap();
+    let peer = actor_submit(actor.clone(), path);
+    serve(c, &actor, &reviewer, None, false, || ElapsedTick(1000)).unwrap();
+    assert!(matches!(
+        peer.join().unwrap().result,
+        Ok(Knowledge::Known {
+            value: ActorOutcome::NotAdmitted,
+            ..
+        })
+    ));
+    let disk = FileOversight::read_publication(&store, &bootstrap).unwrap();
+    assert_eq!(disk.executions, 0);
+    assert_eq!(disk.control.ledger.charged, 0);
+}
+
+#[test]
+fn the_single_services_screen_says_why_the_request_was_refused() {
+    let screen = crate::tests::screen_of(
+        module_path!(),
+        "an_unfunded_request_ends_the_single_service_without_a_review",
+    );
+    let told = |words: &str| screen.matches(words).count();
+    assert_eq!(told("Request 7 was not admitted: Limit"), 1, "{screen}");
+    let screen = crate::tests::screen_of(
+        module_path!(),
+        "live_actor_runs_both_keys_and_native_publication_without_operator_submit_file",
+    );
+    assert!(!screen.contains("was not admitted"), "{screen}");
+}
+
+#[test]
 fn actor_can_cancel_while_human_is_absent_without_stopping_other_authority() {
     let root = Directory::new();
     let c = configured(&root);
@@ -398,6 +438,64 @@ fn actor_profile_requires_exact_roles_bounded_work_and_explicit_pid_policy() {
     }
 }
 
+/// Another process of the same person knocks more often than the actor may connect.
+/// The actor still gets in and publishes.
+#[test]
+fn strangers_do_not_use_up_the_actors_connections() {
+    let root = Directory::new();
+    let c = configured(&root);
+    evidence(&root, &c);
+    let (actor, reviewer) = profiles(&root, &c);
+    let path = root.0.join("actor-submit.json");
+    fs::write(&path, encode_command(&proposal(&c)).unwrap()).unwrap();
+    let (profile, person) = (actor.clone(), reviewer.clone());
+    let peer = std::thread::spawn(move || {
+        crate::test_sockets::strangers(&profile.socket, profile.candidates + 1);
+        let human = human(person);
+        let response = actor_submit(profile, path).join().unwrap();
+        human.join().unwrap();
+        response
+    });
+    serve(c, &actor, &reviewer, None, false, || ElapsedTick(1000)).unwrap();
+    assert!(matches!(
+        peer.join().unwrap().result,
+        Ok(Knowledge::Known {
+            value: ActorOutcome::Executed,
+            ..
+        })
+    ));
+    let c = configured(&root);
+    let disk = FileOversight::read_publication(&c.store, &c.profile).unwrap();
+    assert_eq!(
+        (disk.executions, disk.payload.as_slice()),
+        (1, &b"network"[..])
+    );
+    assert!(disk.stop.is_none());
+}
+
+/// Its own connections are limited as before: the one too many ends the service.
+#[test]
+fn the_actor_itself_cannot_connect_more_often_than_it_may() {
+    let root = Directory::new();
+    let c = configured(&root);
+    let (mut actor, reviewer) = profiles(&root, &c);
+    actor.candidates = 2;
+    actor.connections = 2;
+    let profile = actor.clone();
+    let peer = std::thread::spawn(move || {
+        for _ in 0..3 {
+            drop(connect(&profile));
+        }
+    });
+    let error = serve(c, &actor, &reviewer, None, false, || ElapsedTick(1000)).unwrap_err();
+    peer.join().unwrap();
+    assert!(error.contains("actor candidate quota exhausted"), "{error}");
+    let c = configured(&root);
+    let disk = FileOversight::read_publication(&c.store, &c.profile).unwrap();
+    assert!(disk.control.ledger.stages.is_empty());
+    assert_eq!(disk.executions, 0);
+}
+
 #[test]
 fn wrong_actor_process_policy_receives_no_protocol_bytes_or_admission() {
     use fa_reference::action::consequence::oversight::actor_peer::PeerPolicy;
@@ -423,7 +521,12 @@ fn wrong_actor_process_policy_receives_no_protocol_bytes_or_admission() {
             other => panic!("unexpected disclosure: {other:?}"),
         }
     });
-    assert!(serve(c, &actor, &reviewer, None, false, || ElapsedTick(1000)).is_err());
+    // It uses up nothing, so the service goes on waiting for its actor until time is up.
+    let error = serve(c, &actor, &reviewer, None, false, || {
+        ElapsedTick(if peer.is_finished() { 1_000_000 } else { 1000 })
+    })
+    .unwrap_err();
+    assert!(error.contains("deadline reached"), "{error}");
     peer.join().unwrap();
     let c = configured(&root);
     let disk = FileOversight::read_publication(&c.store, &c.profile).unwrap();
