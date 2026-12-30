@@ -610,13 +610,13 @@ fn waiting_does_not_use_up_the_governors_calls() {
     for (left, enough) in [(40, true), (2, false)] {
         let mut fixture = Fixture::new();
         fixture.service.io_calls = MAX_IO_CALLS - left;
-        for _ in 0..100 {
+        for _ in 0..500 {
             fixture.turn();
         }
         assert_eq!(fixture.service.io_calls, MAX_IO_CALLS - left);
         // The governor connects and thinks about it.
         let mut socket = fixture.connect();
-        for _ in 0..100 {
+        for _ in 0..500 {
             fixture.turn();
         }
         assert_eq!(fixture.service.connections, 1);

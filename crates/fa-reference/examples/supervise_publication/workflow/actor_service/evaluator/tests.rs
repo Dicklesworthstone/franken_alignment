@@ -567,7 +567,7 @@ fn waiting_does_not_use_up_the_evaluators_calls() {
         let before = fixture.image();
         service.io_calls = MAX_IO_CALLS - left;
         let mut wait = |service: &mut Service| {
-            for _ in 0..100 {
+            for _ in 0..500 {
                 service.checkpoint_with_clock(fixture.driver.supervisor_mut(), &mut || {
                     panic!("waiting acquired time")
                 });
