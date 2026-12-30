@@ -699,6 +699,76 @@ fn a_changed_history_or_result_is_never_taken_for_the_original() {
     assert!(result.unwrap_err().contains("was changed"));
 }
 
+/// The judges and the person approved one command. Then somebody writes another one
+/// of the same length into the record and leaves everything else in it as it was.
+#[test]
+fn a_command_that_was_changed_after_its_approval_is_not_carried_out() {
+    use crate::tests::{Directory, configured, evidence, expected, proposal, reviewer};
+    use fa_reference::action::ElapsedTick;
+    use fa_reference::action::consequence::delivery::persistent::observed::reviewer::wire::ReviewDecision;
+
+    const APPROVED: &[u8] = b"echo note-4711 >> effects";
+    const OTHER: &[u8] = b"echo note-4712 >> effects";
+    let root = Directory::new();
+    let config = configured(&root);
+    evidence(&root, config.profile.delivery.scope);
+    let document = proposal(&config, 1, APPROVED);
+    let person = reviewer(config.socket(1), expected(&config), ReviewDecision::Approve);
+    let result = crate::workflow::run(config, &document, false, || ElapsedTick(1000)).unwrap();
+    assert_eq!(person.join().unwrap().action().spec().payload, APPROVED);
+    assert!(result.failure.is_none(), "{:?}", result.failure);
+
+    let config = configured(&root);
+    let journal = config.store.join(JOURNAL);
+    let original = fs::read(&journal).unwrap();
+    let places: Vec<_> = original
+        .windows(APPROVED.len())
+        .enumerate()
+        .filter_map(|(at, bytes)| (bytes == APPROVED).then_some(at))
+        .collect();
+    assert!(!places.is_empty());
+    // The runner came before the command was published, and then reads the real record.
+    let carry_out = || {
+        let place = Place::new();
+        let mut record = Record {
+            config: &config,
+            seen: None,
+        };
+        let mut before = true;
+        let (lines, result) = place.watch(&place.profile(1), || {
+            if std::mem::take(&mut before) {
+                return Ok(None);
+            }
+            record.changed()
+        });
+        (lines, result, place.effects())
+    };
+
+    let mut changed = original.clone();
+    for &at in &places {
+        changed[at..at + OTHER.len()].copy_from_slice(OTHER);
+    }
+    fs::write(&journal, &changed).unwrap();
+    let (lines, result, effects) = carry_out();
+    assert_eq!(lines, ["ready"]);
+    assert!(result.unwrap_err().contains("the record cannot be read"));
+    assert_eq!(effects, "");
+    // Nor does any single changed byte of the command get through.
+    for at in places.iter().flat_map(|&at| at..at + APPROVED.len()) {
+        let mut changed = original.clone();
+        changed[at] ^= 1;
+        fs::write(&journal, &changed).unwrap();
+        let read = FileOversight::read_publication(&config.store, &config.profile);
+        assert!(read.is_err(), "byte {at}");
+    }
+
+    fs::write(&journal, &original).unwrap();
+    let (lines, result, effects) = carry_out();
+    assert_eq!(result, Ok(()));
+    assert_eq!(lines, ["ready", "command 1: exited 0", "finished"]);
+    assert_eq!(effects, "note-4711\n");
+}
+
 #[test]
 fn the_largest_result_fits_and_the_profile_is_closed() {
     let full = Captured {

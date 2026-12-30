@@ -63,7 +63,12 @@
         "crates/fa-reference/tests/perimeter_inventory_boundaries.rs",
         "crates/fa-reference/tests/perimeter_inventory_limits.rs",
         "crates/fa-reference/tests/perimeter_inventory_costs.rs",
-        "artifacts/execution/2026-09-08-algebra-inventory-receipt.json"
+        "artifacts/execution/2026-09-08-algebra-inventory-receipt.json",
+        "crates/fa-reference/src/perimeter/coverage.rs",
+        "crates/fa-reference/src/perimeter/reach.rs",
+        "crates/fa-reference/examples/supervise_publication/workflow/actor_service/perimeter.rs",
+        "docs/PERIMETER_CHECK.md",
+        "artifacts/execution/2026-12-30-official-check-receipt.json"
       ]
     },
     {

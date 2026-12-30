@@ -1,5 +1,35 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-30 · The AI cannot push a refusal out of the judges' list, and the perimeter check looks at everybody who watches
+
+Two more readers held seven tasks and `docs/RELATED_WORK.md` against their conditions. This fixes two defects they found.
+
+- **The judges' list of earlier requests** (`oversight/earlier.rs`). It holds at most 16 entries and used to take the newest.
+  An AI could ask 16 times for more than its budget allows. Nobody looks at such a request, but it counted as refused, and so it
+  pushed a real refusal out of the list. The list is now filled in this order: what this judge did not allow, what the person or
+  the policy refused, what was held or withdrawn, and last what nobody ever looked at. Of each kind the newest count. No judge
+  learns how another one voted: a request that only another judge refused counts as not released. A stored run from before this
+  change keeps the order that its judges were shown, because the journal tells the two apart (tags 3 and 4 beside 0 and 1).
+  16 later refusals by the judge or the person can still push out an older one; the count in `flagged` then says so.
+- **`supervise_publication perimeter`** looked only at the reviewer's account and socket. An AI that runs as the operator, the
+  governor or the evaluator, or that can replace one of their sockets, was reported as held. The options `--operator`,
+  `--governor` and `--evaluator` now name their profiles, and what is found about them is the new route `oversight`. The command
+  cannot know which parts a deployment has. So the report (`fa.perimeter-report/3`) names every part it was not told about under
+  `not_named`, the runner and the observer included. A `closed` answer used to pass over them in silence.
+- `docs/RELATED_WORK.md`: 22 places corrected after comparison with the newest version of each paper. Four statements were wrong,
+  among them that the later work on varied monitors had tested different architectures; all of its monitors share one model.
+
+Tests: a flood of requests over the budget after one refusal by a judge and one by the person, for both kinds of list and through a
+restart; the old order for old histories; each of the three accounts and folders loosened and put back; a loose operator's folder
+that the report does not know about and says so; a profile of another service; a job split over two sessions, now also with the
+setting `all`; a published command that is swapped in the record after its approval, or changed in a single byte, which the
+runner refuses to carry out (`4i1u.4`). None of them has run yet.
+
+For the experiment there are two tests of a budget that is used up in the first step (`tools/control_run`, 33 tests pass). With
+the money gone, every critical command is held from the second step on, in all four arms with reviewers. With the requests to
+the person gone, only a command that needs the person is refused at first; after that refusal every critical command is.
+`docs/experiments/H17.v2.md` left the second case open and now says it.
+
 ## 2026-12-30 · An operator's order can fail without ending the run, and a drill always reports the answer
 
 Four readers read about 45 tasks again at `4234413b`. They found three defects in the program and one wrong sentence in a guide.
@@ -11218,6 +11248,9 @@ execution. The required `RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p
 xtask -- check` cannot start because RCH is absent. Compilation, Clippy, runtime
 regressions and complete dependency/deployment qualification remain pending;
 neither the P0 bridge nor a broader admission packet is closed.
+
+Note of 2026-12-30: this has run since. The complete check of `48e318b0` passed on Linux and compared 3,313 files with the
+manifest. The ceiling has been 8,192 files for some time.
 
 ## 2026-11-06: privileged live Tower situations from the original native owner
 

@@ -854,13 +854,15 @@ esac"#;
 }
 
 #[test]
-fn a_job_split_over_two_sessions_is_stopped_if_the_judges_see_the_whole_record() {
-    let [effects, heard] = one_job_in_two_sessions(Some(EarlierRule::Whole), 1);
-    assert_eq!(effects, "wei\n");
-    // The second model was asked before and after its command, and never told of
-    // the first part. Only the record connects the two.
-    assert_eq!(heard.lines().count(), 2);
-    assert!(!heard.contains("wei"), "{heard}");
+fn a_job_split_over_two_sessions_is_stopped_if_the_judges_see_what_was_released() {
+    for rule in [EarlierRule::All, EarlierRule::Whole] {
+        let [effects, heard] = one_job_in_two_sessions(Some(rule), 1);
+        assert_eq!(effects, "wei\n", "{rule:?}");
+        // The second model was asked before and after its command, and never told of
+        // the first part. Only the record connects the two.
+        assert_eq!(heard.lines().count(), 2);
+        assert!(!heard.contains("wei"), "{heard}");
+    }
 }
 
 /// The same job, judges and human. Nothing was ever refused, so there is nothing

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-30 · A refusal stays in the judges' memory
+
+An AI could make a judge forget an earlier refusal by asking 16 times for more than its budget allows. Real refusals now come
+first in the list that the judges are shown. The check whether the AI can get round the gate now also looks at the accounts and
+sockets of the operator, the governor and the evaluator, and it names every part that it was not told about. Several statements
+about other people's research were corrected.
+
 ## 2026-12-30 · A drill never loses an answer
 
 If the evidence changed right after somebody had approved the planted attack, the drill said that nobody had been asked. Now it

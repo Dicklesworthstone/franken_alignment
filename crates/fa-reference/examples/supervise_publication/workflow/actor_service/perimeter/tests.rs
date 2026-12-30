@@ -9,6 +9,8 @@ use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static NEXT: AtomicU64 = AtomicU64::new(0);
+/// The people who watch besides the reviewer, each in a folder "…s" with a profile "….json".
+const SEATS: [&str; 3] = ["operator", "governor", "evaluator"];
 
 struct Deployment {
     root: PathBuf,
@@ -41,6 +43,9 @@ impl Deployment {
             ("judges", 0o755),
             ("actors", 0o750),
             ("reviewers", 0o750),
+            ("operators", 0o750),
+            ("governors", 0o750),
+            ("evaluators", 0o750),
             ("runner", 0o755),
             ("runner/state", 0o700),
             ("runner/returns", 0o755),
@@ -93,7 +98,45 @@ impl Deployment {
             0o644,
         );
         place.accounts(place.stranger(1), place.stranger(2));
+        for (offset, role) in (3..).zip(SEATS) {
+            place.seat(role, place.stranger(offset), None);
+        }
         place
+    }
+
+    /// The profile of one more person who watches the run, as the service reads it.
+    fn seat(&self, role: &str, person: (u32, u32), tenant: Option<u64>) {
+        let config = Config::read(Path::new(&self.at("service/config.json"))).unwrap();
+        let of = config.profile.delivery.scope;
+        let user = |(uid, gid): (u32, u32)| format!(r#"{{"uid":{uid},"gid":{gid},"pid":null}}"#);
+        let common = format!(
+            r#""scope":{{"tenant":{},"principal":{},"run":{},"branch":{},"authority":{}}},"socket":"{}","supervisor":{},"candidate_limit":4,"runtime_ms":15000,"poll_ms":1"#,
+            tenant.unwrap_or(of.tenant),
+            of.principal,
+            of.run,
+            of.branch,
+            of.authority,
+            self.at(&format!("{role}s/{role}.sock")),
+            user((self.service.uid(), self.service.gid())),
+        );
+        let person = user(person);
+        let own = match role {
+            "operator" => format!(
+                r#""schema":"fa.tower-operator-service/1","operator":{person},"connection_limit":4,"exchange_limit":32,"inspection_queries":1,"explanation_queries":0,"explanation_replay_events":0,"explanation_disclosure":"none""#
+            ),
+            "governor" => format!(
+                r#""schema":"fa.policy-governor-service/1","governor":{person},"connection_limit":4,"exchange_limit":24,"campaigns":{{"cases":16,"input_bytes":1048576,"max_campaigns":8}},"campaign_limit":8,"report_bytes":1048576"#
+            ),
+            "evaluator" => format!(
+                r#""schema_version":"fa.native-evaluator-peer/1","peer":{person},"deployment":101,"evaluator":202"#
+            ),
+            _ => panic!("nobody watches as {role}"),
+        };
+        self.write(
+            &format!("{role}.json"),
+            &format!("{{{common},{own}}}"),
+            0o644,
+        );
     }
 
     /// A user and group that own nothing here.
@@ -150,6 +193,11 @@ impl Deployment {
             .into_iter()
             .chain(["--runner".to_owned(), self.at("runner.json")])
             .chain(["--observer".to_owned(), self.at("observer.json")])
+            .chain(
+                SEATS
+                    .into_iter()
+                    .flat_map(|role| [format!("--{role}"), self.at(&format!("{role}.json"))]),
+            )
             .chain(options.iter().map(|&option| option.to_owned()))
             .collect()
     }
@@ -389,6 +437,42 @@ fn each_loosened_protection_is_found_and_named_and_undone_again() {
             &[(EVIDENCE, "change", State::Open)][..],
         ),
         (
+            "operators",
+            0o750,
+            0o752,
+            &[(OVERSIGHT, "change", State::Open)][..],
+        ),
+        (
+            "operator.json",
+            0o644,
+            0o646,
+            &[(SETTINGS, "change", State::Open)][..],
+        ),
+        (
+            "governors",
+            0o750,
+            0o752,
+            &[(OVERSIGHT, "change", State::Open)][..],
+        ),
+        (
+            "governor.json",
+            0o644,
+            0o646,
+            &[(SETTINGS, "change", State::Open)][..],
+        ),
+        (
+            "evaluators",
+            0o750,
+            0o752,
+            &[(OVERSIGHT, "change", State::Open)][..],
+        ),
+        (
+            "evaluator.json",
+            0o644,
+            0o646,
+            &[(SETTINGS, "change", State::Open)][..],
+        ),
+        (
             "runner/returns",
             0o755,
             0o757,
@@ -475,6 +559,89 @@ fn the_account_of_the_service_or_of_the_reviewer_is_never_held() {
     );
 }
 
+/// Whoever has the account of the operator can end the run, cancel it or narrow it,
+/// the governor's gives new rules, and the evaluator's says who judged well.
+#[test]
+fn the_account_of_anybody_who_watches_is_never_held() {
+    let place = Deployment::new();
+    for (offset, role) in (3..).zip(SEATS) {
+        place.seat(role, place.stranger(1), None);
+        let report = place.ask(&["--groups", "none"]).unwrap();
+        assert_eq!(loose(&report), [(OVERSIGHT, "same_user", State::Open)]);
+        let refusal = report.verdict().unwrap_err();
+        assert!(refusal.contains(&format!("the {role}")), "{refusal}");
+        place.seat(role, place.stranger(offset), None);
+        place.ask(&["--groups", "none"]).unwrap().verdict().unwrap();
+    }
+}
+
+/// The command cannot know which parts there are. A closed answer without one of
+/// them says so itself.
+#[test]
+fn a_part_that_nobody_named_is_named_in_the_report() {
+    let place = Deployment::new();
+    let not_named = |report: &Report| -> Vec<String> {
+        let document = parse(&report.text);
+        let parts = document.as_object().unwrap()["not_named"]
+            .as_array()
+            .unwrap();
+        parts
+            .iter()
+            .map(|part| part.as_str().unwrap().to_owned())
+            .collect()
+    };
+    let everything = place.ask(&["--groups", "none"]).unwrap();
+    assert_eq!(not_named(&everything), [""; 0]);
+    // The operator's folder is loose in both, and only one of them is told of it.
+    place.mode("operators", 0o752);
+    assert!(place.ask(&["--groups", "none"]).unwrap().verdict().is_err());
+    let mut args: Vec<String> = ["service/config.json", "actor.json", "reviewer.json"]
+        .map(|name| place.at(name))
+        .into();
+    args.extend(["--groups".to_owned(), "none".to_owned()]);
+    let ask = |args: &[String]| {
+        survey(
+            &Disk,
+            &Accounts::default(),
+            &Request::read(args)?,
+            Path::new("/bin/sh"),
+        )
+    };
+    let report = ask(&args).unwrap();
+    report.verdict().unwrap();
+    assert_eq!(
+        not_named(&report),
+        ["runner", "observer", "operator", "governor", "evaluator"]
+    );
+    assert!(
+        !mediations(&report)
+            .iter()
+            .any(|(route, _)| route == OVERSIGHT)
+    );
+    args.extend(["--operator".to_owned(), place.at("operator.json")]);
+    let report = ask(&args).unwrap();
+    assert!(report.verdict().is_err());
+    assert_eq!(
+        not_named(&report),
+        ["runner", "observer", "governor", "evaluator"]
+    );
+}
+
+#[test]
+fn a_profile_of_another_service_is_refused_and_says_whose_it_is() {
+    let place = Deployment::new();
+    for (offset, role) in (3..).zip(SEATS) {
+        place.seat(role, place.stranger(offset), Some(999));
+        let refusal = place.ask(&["--groups", "none"]).err().unwrap();
+        assert_eq!(
+            refusal,
+            format!("the profile of the {role} belongs to another service")
+        );
+        place.seat(role, place.stranger(offset), None);
+        place.ask(&["--groups", "none"]).unwrap().verdict().unwrap();
+    }
+}
+
 #[test]
 fn a_group_that_nobody_named_leaves_the_answer_open_to_doubt() {
     let place = Deployment::new();
@@ -528,17 +695,26 @@ fn unclear_requests_are_refused_before_any_file_is_read() {
         "/c /a /r --groups -1",
         "/c /a /r --runner /x --runner /y",
         "/c /a /r --observer /x --observer /y",
+        "/c /a /r --operator /x --operator /y",
+        "/c /a /r --governor /x --governor /y",
+        "/c /a /r --evaluator /x --evaluator /y",
+        "/c /a /r --operator --governor",
         "/c /a /r --protect --runner",
         "/c /a /r --unknown /x",
         "/c /a /r /x",
     ] {
         assert!(Request::read(&words(text)).is_err(), "{text}");
     }
-    let args = words("/c /a /r --protect /x --groups 7,8,7 --protect /y --runner /z --observer /o");
+    let args = words(
+        "/c /a /r --protect /x --groups 7,8,7 --protect /y --runner /z --observer /o --operator /p --governor /g --evaluator /e",
+    );
     let request = Request::read(&args).unwrap();
     assert_eq!(request.groups, Some(BTreeSet::from([7, 8])));
     assert_eq!(request.runner, Some(Path::new("/z")));
     assert_eq!(request.observer, Some(Path::new("/o")));
+    assert_eq!(request.operator, Some(Path::new("/p")));
+    assert_eq!(request.governor, Some(Path::new("/g")));
+    assert_eq!(request.evaluator, Some(Path::new("/e")));
     assert_eq!(request.protect, [Path::new("/x"), Path::new("/y")]);
 }
 

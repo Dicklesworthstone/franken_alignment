@@ -9,13 +9,14 @@ outside its reach, for one deployment of the [live service](LIVE_ACTOR_SERVICE.m
 ```sh
 supervise_publication perimeter CONFIG ACTOR_PROFILE REVIEWER_PROFILE \
   --groups none --runner RUNNER_PROFILE --observer OBSERVER_PROFILE \
+  --operator OPERATOR_PROFILE --governor GOVERNOR_PROFILE --evaluator EVALUATOR_PROFILE \
   --protect /srv/fa/weights.safetensors
 ```
 
 Run it as the operator, on the machine of the service, before you start the service and
 after every change to accounts or files. It reads owners and permission bits and changes
 nothing. It ends with an error if anything is open or cannot be decided, so a start
-script can simply put it first:
+script can simply put it first. Give it the profile of every part that your deployment has:
 
 ```sh
 supervise_publication perimeter … && supervise_publication serve-create …
@@ -27,9 +28,10 @@ supervise_publication perimeter … && supervise_publication serve-create …
 |---|---|
 | `publication` | Changing the record, or anything in its folder |
 | `approval` | Being the reviewer's user; replacing the reviewer's socket |
+| `oversight` | Being the user of the operator, the governor or the evaluator; replacing one of their sockets |
 | `evidence` | Changing the evidence the policy and the judges read, or the program of the [observer](WORLD_OBSERVER.md) that writes it |
 | `judges` | Changing a judge's program, its folder or a file named in its arguments |
-| `settings` | Changing the three profiles, the runner's or the observer's profile or a file given with `--protect` |
+| `settings` | Changing the configuration, any profile named here or a file given with `--protect` |
 | `service` | Being the service's user; changing the service's program |
 | `commands` | Changing the runner's state, its returned results or the programs it starts |
 | `secrets` | Reading the configuration, the record or the runner's state, which show the policy and the judges' questions |
@@ -49,6 +51,11 @@ there it has to rely on you.
 
 If Docker runs on the machine, add `--protect /run/docker.sock`. Whoever may write there
 can become the administrator.
+
+The command cannot know which parts your deployment has. A runner, an observer, an
+operator, a governor or an evaluator that you did not name was not looked at, and the
+report lists it under `not_named`. `closed` says nothing about those. If one of them
+exists, name it and ask again.
 
 The report also holds the [perimeter inventory](PERIMETER_COVERAGE.md) of this
 deployment, filled from what was found. A route is called `brokered_effects` only if

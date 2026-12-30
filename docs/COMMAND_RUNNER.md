@@ -131,7 +131,9 @@ purpose must therefore not keep that input.
 }
 ```
 
-`requests` is the service's schedule. `decision_ms` is the time from the proposal to its
+`requests` is the service's schedule, one number for each command that the model may ask for. One
+task has 64 at most, and a command has at most 65,536 bytes. That is below what one connection of
+a model may send in all (128 requests, 2 MiB), so a task never ends because of that. `decision_ms` is the time from the proposal to its
 publication, so it has to cover the helpers and the person. If nobody has decided by then,
 the command is cancelled, and the model may propose the next one. `result_ms` has to be longer
 than the runner's `command_ms`. The actor profile's `runtime_ms` limits all of it

@@ -3,18 +3,21 @@
 //!
 //! The gate controls an actor only while the actor's own account cannot change
 //! the record, the evidence, the judges, the settings or the programs, and is
-//! not the account of the service or of the reviewer. This command looks at
-//! exactly those files of one deployment and changes nothing. What it finds
-//! fills the perimeter inventory, and the inventory's own lookup decides: it
-//! calls a route brokered only if no way round it was found.
+//! not the account of the service or of a person who watches it. This command
+//! looks at exactly those files of one deployment and changes nothing. What it
+//! finds fills the perimeter inventory, and the inventory's own lookup decides:
+//! it calls a route brokered only if no way round it was found. A part whose
+//! profile it was not given is named in the report, never passed over.
 //!
 //! Owners and permission bits are all it sees. What the actor can do with its
 //! own account and without the gate is outside it, and the report names every
 //! kind of such an effect instead of passing over it.
 use super::profile::Profile;
-use super::{Config, PeerProfile, debug};
+use super::{Config, PeerProfile, debug, evaluator, governor, operator};
 use crate::program::quote;
 use crate::{carry, observe};
+use fa_reference::action::Scope;
+use fa_reference::action::consequence::oversight::actor_peer::PeerPolicy;
 use fa_reference::perimeter::reach::{self, Account, Answer, By, Disk, Entries, Way};
 use fa_reference::perimeter::{BypassDisposition, Mediation, PerimeterScope};
 use fa_reference::perimeter_inventory::{EffectKind, LoadedPerimeterInventory};
@@ -28,7 +31,7 @@ use std::sync::Once;
 #[path = "perimeter/tests.rs"]
 mod tests;
 
-const USAGE: &str = "usage: supervise_publication perimeter CONFIG ACTOR_PROFILE REVIEWER_PROFILE [--groups none|GID[,GID...]] [--runner RUNNER_PROFILE] [--observer OBSERVER_PROFILE] [--protect PATH]...";
+const USAGE: &str = "usage: supervise_publication perimeter CONFIG ACTOR_PROFILE REVIEWER_PROFILE [--groups none|GID[,GID...]] [--runner RUNNER_PROFILE] [--observer OBSERVER_PROFILE] [--operator OPERATOR_PROFILE] [--governor GOVERNOR_PROFILE] [--evaluator EVALUATOR_PROFILE] [--protect PATH]...";
 const FAMILY: &str = "publication-gate";
 /// What the actor does with its own account, without asking the gate.
 const OWN_ACCOUNT: &str = "own-account";
@@ -46,6 +49,7 @@ struct Route {
 
 const PUBLICATION: &str = "publication";
 const APPROVAL: &str = "approval";
+const OVERSIGHT: &str = "oversight";
 const EVIDENCE: &str = "evidence";
 const JUDGES: &str = "judges";
 const SETTINGS: &str = "settings";
@@ -54,7 +58,7 @@ const COMMANDS: &str = "commands";
 /// Not an effect: what the actor would learn about the policy and its judges.
 const SECRETS: &str = "secrets";
 
-const ROUTES: [Route; 7] = [
+const ROUTES: [Route; 8] = [
     Route {
         name: PUBLICATION,
         effect: "file_write",
@@ -65,6 +69,12 @@ const ROUTES: [Route; 7] = [
         name: APPROVAL,
         effect: "inter_agent_message",
         threat: "direct_credential_or_egress",
+        trust_path: r#""governance_and_investigation","enforcement""#,
+    },
+    Route {
+        name: OVERSIGHT,
+        effect: "inter_agent_message",
+        threat: "guardrail_removal",
         trust_path: r#""governance_and_investigation","enforcement""#,
     },
     Route {
@@ -300,7 +310,54 @@ struct Request<'a> {
     groups: Option<BTreeSet<u32>>,
     runner: Option<&'a Path>,
     observer: Option<&'a Path>,
+    operator: Option<&'a Path>,
+    governor: Option<&'a Path>,
+    evaluator: Option<&'a Path>,
     protect: Vec<&'a Path>,
+}
+
+/// As whom, and through which socket, one person watches the run.
+struct Seat {
+    role: &'static str,
+    scope: Scope,
+    supervisor: PeerPolicy,
+    person: PeerPolicy,
+    socket: PathBuf,
+}
+
+impl Seat {
+    fn operator(path: &Path) -> Result<Self, String> {
+        let of = operator::Settings::read(path)?;
+        Ok(Self {
+            role: "operator",
+            scope: of.scope,
+            supervisor: of.supervisor,
+            person: of.operator,
+            socket: of.socket,
+        })
+    }
+
+    fn governor(path: &Path) -> Result<Self, String> {
+        let of = governor::Settings::read(path)?;
+        Ok(Self {
+            role: "governor",
+            scope: of.scope,
+            supervisor: of.supervisor,
+            person: of.governor,
+            socket: of.socket,
+        })
+    }
+
+    fn evaluator(path: &Path) -> Result<Self, String> {
+        let of = evaluator::Settings::read(path)?;
+        Ok(Self {
+            role: "evaluator",
+            scope: of.scope,
+            supervisor: of.supervisor.policy()?,
+            person: of.evaluator.policy()?,
+            socket: of.socket,
+        })
+    }
 }
 
 impl<'a> Request<'a> {
@@ -321,6 +378,9 @@ impl<'a> Request<'a> {
             groups: None,
             runner: None,
             observer: None,
+            operator: None,
+            governor: None,
+            evaluator: None,
             protect: Vec::new(),
         };
         let (pairs, rest) = options.as_chunks::<2>();
@@ -337,6 +397,15 @@ impl<'a> Request<'a> {
                 "--observer" if request.observer.is_none() => {
                     request.observer = Some(Path::new(value));
                 }
+                "--operator" if request.operator.is_none() => {
+                    request.operator = Some(Path::new(value));
+                }
+                "--governor" if request.governor.is_none() => {
+                    request.governor = Some(Path::new(value));
+                }
+                "--evaluator" if request.evaluator.is_none() => {
+                    request.evaluator = Some(Path::new(value));
+                }
                 "--protect" if request.protect.len() < MAX_PROTECTED => {
                     request.protect.push(Path::new(value));
                 }
@@ -344,6 +413,32 @@ impl<'a> Request<'a> {
             }
         }
         Ok(request)
+    }
+
+    /// The people who watch the run besides the reviewer.
+    fn seats(&self) -> Result<Vec<Seat>, String> {
+        let operator = self.operator.map(Seat::operator);
+        let governor = self.governor.map(Seat::governor);
+        let evaluator = self.evaluator.map(Seat::evaluator);
+        [operator, governor, evaluator]
+            .into_iter()
+            .flatten()
+            .collect()
+    }
+
+    /// Parts that a deployment can have and that nobody told this command about.
+    /// It cannot know whether they exist.
+    fn not_named(&self) -> Vec<&'static str> {
+        [
+            ("runner", self.runner),
+            ("observer", self.observer),
+            ("operator", self.operator),
+            ("governor", self.governor),
+            ("evaluator", self.evaluator),
+        ]
+        .into_iter()
+        .filter_map(|(part, profile)| profile.is_none().then_some(part))
+        .collect()
     }
 }
 
@@ -476,11 +571,26 @@ fn survey(
         actor.actor.uid(),
     );
     survey.change(APPROVAL, reviewer.socket_folder())?;
+    for seat in request.seats()? {
+        let role = seat.role;
+        if seat.scope != config.profile.delivery.scope || seat.supervisor != actor.supervisor {
+            return Err(format!(
+                "the profile of the {role} belongs to another service"
+            ));
+        }
+        survey.same_user(OVERSIGHT, role, seat.person.uid(), actor.actor.uid());
+        let folder = seat.socket.parent();
+        let folder = folder.ok_or_else(|| format!("the {role} has no socket folder"))?;
+        survey.change(OVERSIGHT, folder)?;
+    }
     let whole = |path: &Path| std::path::absolute(path).map_err(|error| unseen(path, &error));
     for file in [request.config, request.actor, request.reviewer]
         .into_iter()
         .chain(request.runner)
         .chain(request.observer)
+        .chain(request.operator)
+        .chain(request.governor)
+        .chain(request.evaluator)
         .chain(request.protect.iter().copied())
     {
         survey.change(SETTINGS, &whole(file)?)?;
@@ -499,7 +609,7 @@ fn survey(
         let (executable, directory, arguments) = observe::program(observer)?.paths();
         survey.program(EVIDENCE, &executable, &directory, &arguments)?;
     }
-    Report::new(&config, &actor, request.groups.as_ref(), survey.findings)
+    Report::new(&config, &actor, request, survey.findings)
 }
 
 struct Report {
@@ -512,7 +622,7 @@ impl Report {
     fn new(
         config: &Config,
         actor: &Profile,
-        groups: Option<&BTreeSet<u32>>,
+        request: &Request<'_>,
         findings: Vec<Finding>,
     ) -> Result<Self, String> {
         let of = config.profile.delivery.scope;
@@ -538,7 +648,7 @@ impl Report {
             .map(|finding| finding.state)
             .max()
             .unwrap_or(State::Unknown);
-        let groups = groups.map_or_else(
+        let groups = request.groups.as_ref().map_or_else(
             || "null".to_owned(),
             |groups| {
                 let groups: Vec<String> = groups.iter().map(u32::to_string).collect();
@@ -547,12 +657,18 @@ impl Report {
         );
         let checks: Vec<String> = findings.iter().map(Finding::json).collect();
         let beyond = EffectKind::ALL.map(|effect| format!("\"{}\"", effect.name()));
+        let not_named: Vec<String> = request
+            .not_named()
+            .into_iter()
+            .map(|part| format!("\"{part}\""))
+            .collect();
         Ok(Self {
             text: format!(
-                "{{\"schema\":\"fa.perimeter-report/2\",\n\"actor\":{{\"uid\":{},\"gid\":{},\"groups\":{groups}}},\n\"result\":\"{}\",\n\"not_covered\":[{}],\n\"checks\":[\n{}\n],\n\"inventory\":{text}}}",
+                "{{\"schema\":\"fa.perimeter-report/3\",\n\"actor\":{{\"uid\":{},\"gid\":{},\"groups\":{groups}}},\n\"result\":\"{}\",\n\"not_named\":[{}],\n\"not_covered\":[{}],\n\"checks\":[\n{}\n],\n\"inventory\":{text}}}",
                 actor.actor.uid(),
                 actor.actor.gid(),
                 state.name(),
+                not_named.join(","),
                 beyond.join(","),
                 checks.join(",\n"),
             ),
