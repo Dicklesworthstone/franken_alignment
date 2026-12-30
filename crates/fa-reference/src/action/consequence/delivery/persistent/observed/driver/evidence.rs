@@ -296,6 +296,7 @@ fn evidence_error(error: EvidenceError) -> Error {
     match error {
         EvidenceError::Data(error) => error,
         EvidenceError::Io(_) => Error::Incomplete,
+        EvidenceError::Silent => Error::Stale,
     }
 }
 fn record_capture(

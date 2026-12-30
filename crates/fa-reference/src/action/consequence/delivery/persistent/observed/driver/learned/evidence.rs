@@ -222,5 +222,6 @@ pub(in super::super) fn policy_snapshot<S: EvidenceFile + ?Sized>(
         .map_err(|error| match error {
             EvidenceError::Data(error) => error,
             EvidenceError::Io(_) => Error::Incomplete,
+            EvidenceError::Silent => Error::Stale,
         })
 }

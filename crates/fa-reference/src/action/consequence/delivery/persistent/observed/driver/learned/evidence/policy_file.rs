@@ -131,6 +131,7 @@ impl<S: EvidenceFile + ?Sized> EvidenceProvider for PolicyFile<'_, S> {
                     None => Ok(Err(match error {
                         EvidenceError::Data(error) => error,
                         EvidenceError::Io(_) => Error::Incomplete,
+                        EvidenceError::Silent => Error::Stale,
                     })),
                 };
             }

@@ -135,6 +135,7 @@ impl<S: EvidenceFile + ?Sized> CompletionEvidence for FileCompletionEvidence<'_,
                 let error = match error {
                     EvidenceError::Data(error) => error,
                     EvidenceError::Io(_) => Error::Incomplete,
+                    EvidenceError::Silent => Error::Stale,
                 };
                 self.updates.push(Err(error));
                 return Ok(Err(error));

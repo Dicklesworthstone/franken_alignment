@@ -593,3 +593,152 @@ mod tower_service;
 
 #[path = "tests/work.rs"]
 mod work;
+
+/// As if nobody had written the evidence for an hour.
+fn grow_old(path: &Path) {
+    let hour_ago = std::time::SystemTime::now() - Duration::from_secs(3600);
+    fs::File::options()
+        .write(true)
+        .open(path)
+        .unwrap()
+        .set_modified(hour_ago)
+        .unwrap();
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Producer {
+    /// Writes the same evidence again while the person decides and after the dispatch.
+    Alive,
+    DiesBeforeThePersonAnswers,
+    DiesAfterTheDispatch,
+}
+
+#[test]
+fn a_service_that_expects_signs_of_life_sends_nothing_once_the_producer_is_dead() {
+    for producer in [
+        Producer::Alive,
+        Producer::DiesBeforeThePersonAnswers,
+        Producer::DiesAfterTheDispatch,
+    ] {
+        let root = Directory::new();
+        let mut c = configured(&root);
+        evidence(&root, &c);
+        let file = root.0.join("evidence.json");
+        c.source = c.source.with_max_silence(Duration::from_secs(60)).unwrap();
+        let (actor, reviewer) = profiles(&root, &c);
+        let path = root.0.join("actor-submit.json");
+        fs::write(&path, encode_command(&proposal(&c)).unwrap()).unwrap();
+        // If the service gives up, the AI may be left without an answer. So neither
+        // the AI nor the person insists on one here.
+        let client = actor.clone();
+        let peer = std::thread::spawn(move || {
+            wait(&client.socket);
+            let mut out = Vec::new();
+            let _ = client::submit(&client, &path, &mut out);
+            out.strip_suffix(b"\n")
+                .map(|answer| decode_response(answer).unwrap())
+        });
+        let same_again = fs::read(&file).unwrap();
+        let sign = {
+            let file = file.clone();
+            let next = root.0.join("evidence.next");
+            move || {
+                fs::write(&next, &same_again).unwrap();
+                fs::rename(&next, &file).unwrap();
+            }
+        };
+        let (evidence_file, give_sign, client) = (file.clone(), sign.clone(), reviewer.clone());
+        let person = std::thread::spawn(move || {
+            wait(&client.socket(7));
+            let mut client = client
+                .connect_client_waiting(7, Duration::from_secs(10))
+                .unwrap();
+            let start = Instant::now();
+            while start.elapsed() < Duration::from_secs(10) {
+                match client.step() {
+                    Ok(ReviewClientProgress::NeedsDecision) => {
+                        match producer {
+                            Producer::Alive => give_sign(),
+                            Producer::DiesBeforeThePersonAnswers => grow_old(&evidence_file),
+                            Producer::DiesAfterTheDispatch => {}
+                        }
+                        client.respond(ReviewDecision::Approve).unwrap();
+                    }
+                    Ok(ReviewClientProgress::Complete) | Err(_) => return,
+                    Ok(_) => pause(1),
+                }
+            }
+        });
+        let store = c.store.clone();
+        let bootstrap = c.profile.clone();
+        let mut sent = false;
+        let result = serve(c, &actor, &reviewer, None, false, || {
+            if !sent
+                && let Ok(disk) = FileOversight::read_publication(&store, &bootstrap)
+                && disk.control.ledger.charged != 0
+                && disk.executions == 0
+            {
+                grow_old(&file);
+                if producer == Producer::Alive {
+                    sign();
+                }
+                sent = true;
+            }
+            ElapsedTick(1000)
+        });
+        person.join().unwrap();
+        let answer = peer.join().unwrap();
+        let executed = answer.is_some_and(|response| {
+            matches!(
+                response.result,
+                Ok(Knowledge::Known {
+                    value: ActorOutcome::Executed,
+                    ..
+                })
+            )
+        });
+        assert_eq!(executed, producer == Producer::Alive, "{producer:?}");
+        assert_eq!(
+            sent,
+            producer != Producer::DiesBeforeThePersonAnswers,
+            "{producer:?}"
+        );
+        if producer == Producer::Alive {
+            result.unwrap();
+        } else if producer == Producer::DiesBeforeThePersonAnswers {
+            assert!(result.unwrap_err().contains("Stale"));
+        }
+        let disk = FileOversight::read_publication(&store, &bootstrap).unwrap();
+        let alive = producer == Producer::Alive;
+        assert_eq!(disk.executions, u64::from(alive), "{producer:?}");
+        assert_eq!(disk.control.ledger.reserved, 0, "{producer:?}");
+        assert_eq!(
+            disk.control.ledger.charged,
+            if alive { 7 } else { 0 },
+            "{producer:?}"
+        );
+    }
+}
+
+#[test]
+fn the_operator_says_in_the_config_how_long_the_producer_may_be_silent() {
+    let document = include_str!("../../../../fixtures/supervised_publication.json");
+    let with = |field: &str| {
+        document.replacen(
+            "\"read_bytes\": 1048576",
+            &format!("\"read_bytes\": 1048576{field}"),
+            1,
+        )
+    };
+    let config = Config::decode(with(", \"max_silence_ms\": 5000").as_bytes()).unwrap();
+    assert_eq!(config.source.max_silence(), Some(Duration::from_secs(5)));
+    let config = Config::decode(with("").as_bytes()).unwrap();
+    assert_eq!(config.source.max_silence(), None);
+    for wrong in [
+        ", \"max_silence_ms\": 0",
+        ", \"max_silence_ms\": \"5000\"",
+        ", \"max_silence\": 5000",
+    ] {
+        assert!(Config::decode(with(wrong).as_bytes()).is_err(), "{wrong}");
+    }
+}

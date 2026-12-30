@@ -442,11 +442,17 @@ impl Config {
             freshness: StateFreshness::new(source.u64("max_age_ms")?).map_err(debug)?,
         };
         let read_bytes = source.usize("read_bytes")?;
+        let max_silence = source.optional_u64("max_silence_ms")?;
         if read_bytes > MAX_EVIDENCE_FILE_BYTES {
             return Err("evidence read limit too large".into());
         }
-        let source_reader =
+        let mut source_reader =
             FileEvidenceSource::new(evidence_path, source_id, scope, read_bytes).map_err(debug)?;
+        if let Some(longest) = max_silence {
+            source_reader = source_reader
+                .with_max_silence(std::time::Duration::from_millis(longest))
+                .map_err(debug)?;
+        }
         source.end()?;
         let mut timing = root.object("timing")?;
         let timing_value = Timing {

@@ -55,6 +55,22 @@ private inherited stdin sockets; each program must implement the existing
 returns Allow. The fixture's `/operator/...` paths describe deployment choices and
 must be replaced with actual configured programs and paths.
 
+**Say how long the evidence producer may be silent.** `max_age_ms` limits how old a *reading* of
+the evidence file is. It says nothing about the age of the evidence. If the producer crashes or
+somebody switches it off, the file stays, every reading of it is new, and the judges go on
+deciding with a picture of the world that nobody updates. Add this to `source`:
+
+```json
+"max_silence_ms": 5000
+```
+
+The producer then has to give a sign of life at least that often: it writes the file again (new
+file, then rename), with the same bytes if nothing has changed, or simply touches it. It must
+NOT count the generation up for that, because a new generation is new evidence and throws out
+every running review. After more silence than allowed the evidence counts as unavailable, and
+nothing is approved or sent. Choose several times the producer's interval. The field is optional.
+Without it, nobody notices a dead producer. [How it is measured](FILE_SOURCE_GATE.md#a-producer-that-has-died).
+
 Actor metadata is supplied explicitly and accepted only with `audit_only` grade.
 It is not fabricated tensor state or a claim of numerical checkpoint continuation.
 The command enables the native file-source gate, first-publication guard and

@@ -332,7 +332,10 @@ fn full_roster_and_closed_profile_admission_precede_every_connection() {
         original.replace("\"id\":\"2\"", "\"id\":\"1\""),
         original.replace("\"operation\":\"1001\"", "\"operation\":\"0\""),
         original.replace("\"members\":[", "\"unknown\":true,\"members\":["),
-        original.replace("peer-2.json", "missing-profile.json"),
+        // A mistake in the fleet file comes before any profile, also before a broken one.
+        original
+            .replace("\"id\":\"2\"", "\"id\":\"1\"")
+            .replace("peer-2.json", "missing-profile.json"),
     ] {
         private(&f.manifest(), invalid.as_bytes());
         let mut out = Vec::new();
@@ -342,37 +345,165 @@ fn full_roster_and_closed_profile_admission_precede_every_connection() {
         assert!(f.servers.borrow().iter().all(|server| server.accepted == 0));
     }
     private(&f.manifest(), original.as_bytes());
-    let peer_path = f.servers.borrow()[1].peer_path.clone();
-    let saved = fs::read_to_string(&peer_path).unwrap();
-    private(
-        &peer_path,
-        saved
-            .replace("\"run\":2", "\"run\":1")
-            .replace("\"authority\":102", "\"authority\":101")
-            .as_bytes(),
+    f.command(&mut Vec::new()).unwrap();
+}
+
+/// What the report says about a member that was left out.
+fn assert_left_out(record: &Json, id: &str, reason: &str) {
+    assert_eq!(record.get("id").unwrap().as_str(), Some(id));
+    assert_eq!(
+        record.get("status").unwrap().as_str(),
+        Some("not_attempted")
     );
-    assert!(
-        f.command(&mut Vec::new())
-            .unwrap_err()
-            .contains("duplicate fleet authority")
-    );
-    private(&peer_path, saved.replace("/p2\"", "/p1\"").as_bytes());
-    private(
-        &f.manifest(),
-        original
-            .replace("\"operation\":\"1002\"", "\"operation\":\"1001\"")
-            .as_bytes(),
-    );
-    assert!(
-        f.command(&mut Vec::new())
-            .unwrap_err()
-            .contains("duplicate fleet stop endpoint")
-    );
+    assert_eq!(record.get("reason").unwrap().as_str(), Some(reason));
+    assert!(matches!(record.get("scope"), Some(Json::Null)));
+    for flag in [
+        "connection_attempted",
+        "request_may_have_been_sent",
+        "acknowledged",
+        "drained",
+    ] {
+        assert_eq!(
+            record.get(flag).unwrap().as_bool(),
+            Some(false),
+            "{flag} of {id}"
+        );
+    }
+}
+
+#[test]
+fn one_broken_profile_costs_only_its_own_member_and_nobody_else_keeps_running() {
+    // Which member is broken decides where it stands in the report.
+    for broken in 0..3 {
+        for (fault, reason) in [
+            ("missing", "profile"),
+            ("damaged", "profile"),
+            ("double", "duplicate"),
+        ] {
+            let f = Fixture::new(&[
+                (Behavior::Normal, Seed::Reserved),
+                (Behavior::Normal, Seed::Sent),
+                (Behavior::Normal, Seed::None),
+            ]);
+            let id = broken + 1;
+            let path = f.servers.borrow()[broken].peer_path.clone();
+            // A double comes after the member that it repeats, so the first cannot be one.
+            let original = (broken + 2) % 3;
+            match fault {
+                "missing" => fs::remove_file(&path).unwrap(),
+                "damaged" => private(&path, b"{\"version\":1"),
+                _ if original > broken => continue,
+                _ => {
+                    let other = f.servers.borrow()[original].peer_path.clone();
+                    private(&path, &fs::read(other).unwrap());
+                    private(
+                        &f.manifest(),
+                        f.document()
+                            .replace(
+                                &format!("\"operation\":\"{}\"", 1001 + broken),
+                                &format!("\"operation\":\"{}\"", 1001 + original),
+                            )
+                            .as_bytes(),
+                    );
+                }
+            }
+            let mut out = Vec::new();
+            let error = f.command(&mut out).unwrap_err();
+            assert!(error.contains(&format!("member {id} (")), "{error}");
+            let json = parsed(&out);
+            assert_eq!(json.get("acknowledged").unwrap().as_bool(), Some(false));
+            assert_eq!(json.get("drained").unwrap().as_bool(), Some(false));
+            assert_eq!(records(&json).len(), 3);
+            for (index, server) in f.servers.borrow().iter().enumerate() {
+                let record = &records(&json)[index];
+                if index == broken {
+                    assert_left_out(record, &id.to_string(), reason);
+                    assert_eq!((server.accepted, server.applied), (0, 0));
+                    assert_eq!(server.image(), server.before);
+                } else {
+                    assert_eq!(
+                        record.get("status").unwrap().as_str(),
+                        Some("stopped_drained"),
+                        "member {} while {id} is {fault}",
+                        index + 1
+                    );
+                    assert_eq!((server.accepted, server.applied), (1, 1));
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_fleet_without_any_usable_profile_connects_to_nobody_and_says_so() {
+    let f = Fixture::new(&[
+        (Behavior::Normal, Seed::None),
+        (Behavior::Normal, Seed::None),
+    ]);
+    for server in f.servers.borrow().iter() {
+        private(&server.peer_path, b"[]");
+    }
+    let mut out = Vec::new();
+    let error = f.command(&mut out).unwrap_err();
+    assert!(error.contains("member 1 (") && error.contains("member 2 ("));
+    let json = parsed(&out);
+    for flag in ["acknowledged", "drained"] {
+        assert_eq!(json.get(flag).unwrap().as_bool(), Some(false));
+    }
+    assert_eq!(records(&json).len(), 2);
+    assert_left_out(&records(&json)[0], "1", "profile");
+    assert_left_out(&records(&json)[1], "2", "profile");
     assert_untouched(&f);
     assert!(f.servers.borrow().iter().all(|server| server.accepted == 0));
-    private(&peer_path, saved.as_bytes());
-    private(&f.manifest(), original.as_bytes());
-    f.command(&mut Vec::new()).unwrap();
+}
+
+#[test]
+fn a_wrong_copy_that_comes_first_does_not_push_out_the_right_profile() {
+    for shared_socket in [false, true] {
+        let f = Fixture::new(&[
+            (Behavior::Normal, Seed::None),
+            (Behavior::Again, Seed::Reserved),
+        ]);
+        let first = f.servers.borrow()[0].peer_path.clone();
+        let saved = fs::read_to_string(&first).unwrap();
+        if shared_socket {
+            // The first member points to the socket of the second, but names its own AI.
+            private(&first, saved.replace("/p1\"", "/p2\"").as_bytes());
+            private(
+                &f.manifest(),
+                f.document()
+                    .replace("\"operation\":\"1001\"", "\"operation\":\"1002\"")
+                    .as_bytes(),
+            );
+        } else {
+            // The first member names the AI of the second, but points to its own socket.
+            private(
+                &first,
+                saved
+                    .replace("\"run\":1", "\"run\":2")
+                    .replace("\"authority\":101", "\"authority\":102")
+                    .as_bytes(),
+            );
+        }
+        let mut out = Vec::new();
+        f.command(&mut out).unwrap_err();
+        let json = parsed(&out);
+        assert_eq!(records(&json).len(), 2);
+        assert_eq!(
+            records(&json)[0].get("status").unwrap().as_str(),
+            Some("unconfirmed")
+        );
+        let servers = f.servers.borrow();
+        assert_eq!(servers[0].applied, 0);
+        assert_eq!(servers[0].image(), servers[0].before);
+        assert_eq!(
+            records(&json)[1].get("status").unwrap().as_str(),
+            Some("stopped_drained"),
+            "shared socket: {shared_socket}"
+        );
+        assert_eq!(servers[1].applied, 1);
+        assert_eq!(servers[1].accepted, 1 + usize::from(shared_socket));
+    }
 }
 
 #[test]

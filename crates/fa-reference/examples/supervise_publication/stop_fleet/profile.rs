@@ -1,4 +1,6 @@
-//! Complete bounded operator intake before ANY connection. A member profile is
+//! Complete bounded operator intake before ANY connection. A mistake in the fleet file
+//! refuses the whole command. A mistake in the profile of one member only costs that
+//! member: in an emergency the others are stopped all the same. A member profile is
 //! the original independent peer profile, never the supervisor CONFIG or a
 //! claimed audience learned from a socket offer.
 use super::super::{MAX_PROFILE_BYTES, PeerProfile};
@@ -18,12 +20,36 @@ pub(super) struct Member {
     pub operation: u64,
     pub peer: PeerProfile,
 }
+/// Why a member of the fleet file is not even tried.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Fault {
+    /// Its profile is missing, unreadable or invalid.
+    Profile,
+    /// An earlier member already has this operation and exactly this profile.
+    Duplicate,
+}
+impl Fault {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Profile => "profile",
+            Self::Duplicate => "duplicate",
+        }
+    }
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct LeftOut {
+    pub id: u64,
+    pub operation: u64,
+    pub fault: Fault,
+    pub detail: String,
+}
 #[derive(Clone, Debug)]
 pub(super) struct Plan {
     pub runtime: Duration,
     pub poll: Duration,
     pub steps_per_peer: usize,
     pub members: Vec<Member>,
+    pub left_out: Vec<LeftOut>,
 }
 impl Plan {
     pub fn read<T: FnMut() -> Duration>(
@@ -78,35 +104,52 @@ impl Plan {
         members
             .try_reserve_exact(entries.len())
             .map_err(|_| "fleet roster capacity refused")?;
+        // Every entry of the fleet file itself is checked first. Only then is a fault of
+        // one member's profile that member's own.
+        let mut roster = Vec::new();
         let mut ids = BTreeSet::new();
-        let mut audiences = BTreeSet::new();
-        let mut endpoints = BTreeSet::new();
         for entry in entries {
-            if elapsed() >= runtime {
-                return Err("fleet deadline reached during intake; no connection attempted".into());
-            }
             let fields = object(entry, &["id", "operation", "peer_profile"])?;
             let id = identifier(&fields["id"])?;
             let operation = identifier(&fields["operation"])?;
             if !ids.insert(id) {
                 return Err("duplicate fleet member identifier".into());
             }
-            let path = path(&fields["peer_profile"])?;
+            roster.push((id, operation, path(&fields["peer_profile"])?));
+        }
+        let mut left_out = Vec::new();
+        let mut known = BTreeSet::new();
+        for (id, operation, path) in roster {
+            if elapsed() >= runtime {
+                return Err("fleet deadline reached during intake; no connection attempted".into());
+            }
             // Every file is individually bounded; at most 64 original 16-KiB
             // profiles plus the 128-KiB manifest are read. No live source opens.
-            let peer = PeerProfile::decode(&read_regular(&path, MAX_PROFILE_BYTES)?)?;
-            let scope = peer.expected.scope;
-            if !audiences.insert((
-                scope.tenant,
-                scope.principal,
-                scope.run,
-                scope.branch,
-                scope.authority,
-            )) {
-                return Err("duplicate fleet authority audience".into());
-            }
-            if !endpoints.insert(crate::workflow::control::socket_path(&peer, operation)) {
-                return Err("duplicate fleet stop endpoint".into());
+            let read = read_regular(&path, MAX_PROFILE_BYTES)
+                .and_then(|bytes| Ok((PeerProfile::decode(&bytes)?, bytes)));
+            let (peer, bytes) = match read {
+                Ok(read) => read,
+                Err(error) => {
+                    left_out.push(LeftOut {
+                        id,
+                        operation,
+                        fault: Fault::Profile,
+                        detail: format!("{}: {error}", path.display()),
+                    });
+                    continue;
+                }
+            };
+            // Only an exact double is dropped. If two members share the AI or the socket and
+            // differ in anything else, one of them is wrong, and nobody here can tell which.
+            // Both are tried: a supervisor stops only for a profile that names it exactly.
+            if !known.insert((operation, bytes)) {
+                left_out.push(LeftOut {
+                    id,
+                    operation,
+                    fault: Fault::Duplicate,
+                    detail: format!("{}: an earlier member has the same profile", path.display()),
+                });
+                continue;
             }
             members.push(Member {
                 id,
@@ -118,11 +161,13 @@ impl Plan {
             return Err("fleet deadline reached during intake; no connection attempted".into());
         }
         members.sort_by_key(|member| member.id);
+        left_out.sort_by_key(|member: &LeftOut| member.id);
         Ok(Self {
             runtime,
             poll: Duration::from_millis(poll_ms),
             steps_per_peer,
             members,
+            left_out,
         })
     }
 }

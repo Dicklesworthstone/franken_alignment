@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-30 · A dead observer no longer looks like a quiet world
+
+The judges decide with evidence that another program collects. If that program died, its last file stayed where it was,
+and the judges went on trusting it: no news looked like good news. Now an operator can ask for signs of life
+(`max_silence_ms`). If they stop, nothing is approved and nothing goes out.
+
+## 2026-12-30 · One broken file no longer keeps the stop from the fleet
+
+The command that stops many AIs at once first reads a small file about each of them. If a single one was missing or
+damaged, it stopped nobody. Now it stops all the others and says which one it could not reach.
+
 ## 2026-12-29 · One hung member no longer keeps the stop from the fleet
 
 A person can stop many AIs with one command. The command first connected to all of them, one by one, and only then sent the

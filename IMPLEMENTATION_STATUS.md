@@ -1,5 +1,28 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-30 · A dead evidence producer no longer looks like a quiet world
+
+**Written, not yet tested.** The service reads its evidence file again before every decision, and each reading starts a new
+lease. That limits the age of the reading, not the age of the evidence. If the producer died, the file stayed, and the
+judges went on deciding with an old picture of the world (`franken_alignment-control-proof-4i1u.29`,
+[contract](docs/FILE_SOURCE_GATE.md#a-producer-that-has-died), FA-014, FA-062).
+
+Now the operator can say how long the producer may be silent (`source.max_silence_ms`). The producer gives a sign of life
+when it writes the same file again or touches it. This is no new evidence, so running reviews stay. After too much silence
+nothing is approved, and a message that was already on its way is sealed. The service measures the silence with two clocks,
+one of which nobody can set back. `FileEvidencePublisher::renew` gives the sign from Rust.
+
+The setting is optional. Without it, a dead producer goes unnoticed as before. Whoever may write to the evidence folder can
+give the sign, and a producer that is alive and wrong is not found by this.
+
+## 2026-12-30 · One broken profile no longer keeps the stop from the fleet
+
+**Written, not yet tested.** `stop-fleet` refused as a whole if the profile of a single member was missing or invalid, and
+nobody was stopped (`franken_alignment-control-proof-4i1u.30`, [contract](docs/LIVE_FLEET_STOP.md)). Now only this member
+is left out, all others are stopped, and the command ends with an error that names it. A mistake in the fleet file itself
+still refuses everything. Two members that contradict each other are both tried, because only the right one can get through.
+The result has the new schema `fa.live-fleet-stop-result/2`: the audience of a member that was left out is `null`.
+
 ## 2026-12-29 · One hung member no longer keeps the stop from the fleet
 
 **The tests pass on Linux.** `stop-fleet` connected to every member, one after the other, and sent the

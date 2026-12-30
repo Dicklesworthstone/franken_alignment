@@ -61,9 +61,8 @@ The same number, the first of `--requests`, stops an ordinary series at any time
 
 All fields are required and the parser rejects unknown fields. Member IDs and
 operations are nonzero canonical decimal **strings**, including values above
-JavaScript's exact integer range. Paths are absolute and normalized. IDs,
-complete authority audiences and concrete stop endpoint paths must be unique.
-Different profiles cannot count the same original endpoint twice.
+JavaScript's exact integer range. Paths are absolute and normalized. IDs must be
+unique.
 
 | Bound | Admitted values |
 | --- | --- |
@@ -74,9 +73,19 @@ Different profiles cannot count the same original endpoint twice.
 | Manifest | At most 128 KiB |
 | Each independent peer profile | At most 16 KiB |
 
-The entire manifest and every independent profile are admitted before any
-connection is attempted. A malformed, missing or duplicate selected
-configuration refuses the invocation before any Stop request. File intake is
+**A mistake in the fleet file stops the command, a mistake in one profile does not.** The fleet file
+is checked completely before anything else, and if it is wrong, nobody is connected. After that
+all profiles are read, before the first connection. If the profile of one member is missing or
+invalid, only this member is left out (reason `profile`). All others are stopped. In an emergency
+one broken file must not keep 63 AIs running.
+
+A member that repeats an earlier one exactly (same operation, same profile) is left out too
+(reason `duplicate`). If two members share only the AI or only the socket, one of them is wrong,
+and the command cannot tell which. It tries both. A supervisor stops only for a profile that
+names it exactly, so the wrong one gets no answer.
+
+If any member was left out, `acknowledged` and `drained` are false for the whole fleet, and the
+command ends with an error that names the member and the reason. File intake is
 bounded by the manifest and profile limits; it does not inspect model assets,
 policy evidence or journals.
 
@@ -119,8 +128,8 @@ connection. Keep them on a disk of the operator's machine.
 
 ## Read every member's result
 
-The command emits one `fa.live-fleet-stop-result/1` JSON object containing the
-entire admitted roster, even when later members could not be reached. It
+The command emits one `fa.live-fleet-stop-result/2` JSON object containing every
+member of the fleet file in the order of their IDs, even when later members could not be reached. It
 includes aggregate `acknowledged` and `drained` flags, plus
 `deadline_reached` for the overall deadline.
 Each member retains its ID, operation, independently selected audience,
@@ -129,7 +138,7 @@ possible-transmission flag and its own deadline flag.
 
 | Member status | Meaning |
 | --- | --- |
-| `not_attempted` | The overall deadline prevented a connection attempt. No acknowledgement exists. |
+| `not_attempted` | Nobody was asked to stop. Reason `deadline`: the overall deadline came first. Reason `profile` or `duplicate`: the member was left out, and its `scope`, `reviewer_id` and `clock_domain` are `null`. |
 | `unconfirmed` | Connection/protocol/deadline/step-budget failure or native refusal. The possible-transmission flag remains material. |
 | `stopped_drain_refused` | The original Stop is acknowledged, but reserved drain refused. |
 | `stopped_pending` | The original Stop is acknowledged; unresolved work or cleanup remains. |
@@ -158,13 +167,12 @@ with bounded manifest admission in
 The existing `stop-peer` command and this fleet command use the same
 `PeerProfile::connect_stop_client` authentication path.
 
-The eleven tests exercise real file-backed live drivers, authenticated named
+The fourteen tests exercise real file-backed live drivers, authenticated named
 sockets and the original reserved stop/drain path, alongside protocol faults,
 lost receipts, partial drain, full-roster admission, deadline/step limits,
-output failure and a member whose queue is full. Ten of them passed on Linux at
-revision `e994c346` on 2026-12-28, in a run of all examples in which one test
-elsewhere failed. The one with the full queue is new and has not run yet, and the
-command has changed since then. They run on one machine,
+output failure, broken and double profiles, and a member whose queue is full. Eleven
+of them passed on Linux at revision `c6ce0592` on 2026-12-29. The ones about broken
+and double profiles are new and have not run yet. They run on one machine,
 and nothing here has been qualified for production. The full FA-120 distributed
 fence, leases and durable frontier acceptance conditions remain open.
 

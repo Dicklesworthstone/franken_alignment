@@ -156,6 +156,7 @@ impl FileNativeSupervisedDriver {
                     return Err(withdrawal.unwrap_or_else(|| match error {
                         EvidenceError::Data(error) => error.into(),
                         EvidenceError::Io(_) => Error::Incomplete.into(),
+                        EvidenceError::Silent => Error::Stale.into(),
                     }));
                 }
                 Err(FileSourceError::Journal(error)) => return Err(error),

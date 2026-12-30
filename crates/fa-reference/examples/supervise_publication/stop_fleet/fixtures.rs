@@ -56,6 +56,8 @@ pub(super) enum Behavior {
     Silent,
     Malformed,
     LostReceipt,
+    /// Takes the next connection when one has failed, as the real service does.
+    Again,
     /// Its queue is full, and it takes no connection.
     Hung(usize),
 }
@@ -188,7 +190,7 @@ impl Server {
         if matches!(self.behavior, Behavior::Hung(_)) {
             return;
         }
-        if self.accepted == 0 {
+        if self.accepted == 0 || (self.behavior == Behavior::Again && self.connection.is_none()) {
             let stream = match self.listener.accept() {
                 Ok((stream, _)) => stream,
                 Err(error) if error.kind() == io::ErrorKind::WouldBlock => return,
@@ -207,7 +209,7 @@ impl Server {
                     self.silent = Some(stream);
                     return;
                 }
-                Behavior::Normal | Behavior::LostReceipt | Behavior::Hung(_) => {}
+                Behavior::Normal | Behavior::LostReceipt | Behavior::Again | Behavior::Hung(_) => {}
             }
             // The independently provisioned client identity is fixed before
             // the listener accepts. Incoming credentials cannot choose policy.
@@ -219,7 +221,8 @@ impl Server {
                         &host,
                         &self.reviewer,
                         self.operation,
-                        [self.id as u8; 32],
+                        // Every connection has a session of its own.
+                        [self.id as u8 + 64 * (self.accepted as u8 - 1); 32],
                     )
                     .unwrap(),
             );
@@ -246,6 +249,9 @@ impl Server {
             Err(_) => {
                 // A closed client can lose either an offer or a receipt. The
                 // native connection retains any original application separately.
+                if self.behavior == Behavior::Again && self.applied == 0 {
+                    self.connection = None;
+                }
             }
         }
     }

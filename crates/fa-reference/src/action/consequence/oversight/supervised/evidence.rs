@@ -162,6 +162,7 @@ impl SupervisedDriver {
                         Err(match error {
                             EvidenceError::Data(error) => error,
                             EvidenceError::Io(_) => Error::Incomplete,
+                            EvidenceError::Silent => Error::Stale,
                         })
                     }
                 }

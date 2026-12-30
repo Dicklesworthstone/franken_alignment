@@ -10,6 +10,7 @@ use crate::action::consequence::delivery::persistent::{
 use crate::action::consequence::delivery::{EndpointOutcome, NonExecutionReason};
 use crate::action::consequence::gate::containment::session::policy::{Policy, Predicate};
 use crate::action::consequence::gate::containment::{ActorState, RestartGrade, RestartProfile};
+use crate::action::consequence::oversight::evidence_source::EvidenceError;
 use crate::action::consequence::oversight::human::HumanReviewPolicy;
 use crate::action::consequence::oversight::policy_state::{
     StateFreshness, StateLimits, StateSource,
@@ -617,4 +618,60 @@ fn published_incomplete_image_withdraws_gate_until_a_new_complete_version_arrive
     let status = host.file_source_status().unwrap();
     assert_eq!(status.producer.unwrap().generation, 3);
     assert!(status.capture.closed.is_some());
+}
+
+/// As if nobody had written the file for an hour.
+fn grow_old(path: &Path) {
+    let hour_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+    std::fs::File::options()
+        .write(true)
+        .open(path)
+        .unwrap()
+        .set_modified(hour_ago)
+        .unwrap();
+}
+
+#[test]
+fn a_silent_producer_is_noticed_and_one_that_writes_the_same_again_is_not() {
+    let root = Directory::new();
+    let first = snapshot(1, b"first");
+    let (mut owner, _) =
+        FileEvidencePublisher::create(root.source(), profile(), first.clone()).unwrap();
+    let path = root.source().join(storage::CANONICAL);
+    let bytes = std::fs::read(&path).unwrap();
+    let mut trusting = owner.reader().unwrap();
+    assert_eq!(trusting.max_silence(), None);
+    let minute = std::time::Duration::from_secs(60);
+    let mut watching = owner.reader().unwrap().with_max_silence(minute).unwrap();
+    assert_eq!(watching.max_silence(), Some(minute));
+    assert_eq!(watching.read().unwrap().as_ref(), &first);
+
+    grow_old(&path);
+    assert_eq!(watching.read().unwrap_err(), EvidenceError::Silent);
+    assert_eq!(watching.status().failure, Some(EvidenceError::Silent));
+    assert!(watching.current().is_none());
+    // Whoever did not ask for signs of life goes on reading for ever.
+    assert_eq!(trusting.read().unwrap().as_ref(), &first);
+
+    let renewed = owner.renew().unwrap();
+    assert_eq!(renewed.kind, EvidencePublicationKind::Renewed);
+    assert_eq!(renewed.identity, first.identity());
+    assert_eq!(std::fs::read(&path).unwrap(), bytes);
+    assert_eq!(watching.read().unwrap().as_ref(), &first);
+
+    // A new version of a producer that is gone is not used, but nothing older counts either.
+    let second = snapshot(2, b"second");
+    owner.publish(1, second.clone()).unwrap();
+    grow_old(&path);
+    assert_eq!(watching.read().unwrap_err(), EvidenceError::Silent);
+    assert_eq!(watching.status().retained_generation, Some(2));
+    std::fs::write(&path, first.encode()).unwrap();
+    assert_eq!(
+        watching.read().unwrap_err(),
+        EvidenceError::Data(Error::Stale)
+    );
+    // The producer sees that somebody else has written, and gives no sign over that.
+    assert!(owner.renew().is_err());
+    assert!(matches!(owner.renew(), Err(JournalError::Unavailable)));
+    assert_eq!(std::fs::read(&path).unwrap(), first.encode());
 }

@@ -20,7 +20,7 @@ use fa_reference::action::consequence::delivery::persistent::observed::reviewer:
     StopClient, StopClientProgress, StopControlReceipt, StopStatus,
 };
 #[cfg(target_os = "linux")]
-use profile::{Member, Plan};
+use profile::{LeftOut, Member, Plan};
 #[cfg(target_os = "linux")]
 use std::io::Read;
 #[cfg(target_os = "linux")]
@@ -67,6 +67,16 @@ where
     ))?;
     if complete {
         Ok(())
+    } else if !report.left_out.is_empty() {
+        let named = report
+            .left_out
+            .iter()
+            .map(|member| format!("member {} ({})", member.id, member.detail))
+            .collect::<Vec<_>>()
+            .join("; ");
+        Err(format!(
+            "stop-fleet asked nobody to stop for {named}; every other member was tried, inspect its outcome"
+        ))
     } else {
         Err("stop-fleet did not finish within its bounds with every member drained; inspect each member outcome and original recovery state before any retry".into())
     }
@@ -121,12 +131,13 @@ struct MemberReport {
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Report {
     members: Vec<MemberReport>,
+    left_out: Vec<LeftOut>,
     expired: bool,
 }
 #[cfg(target_os = "linux")]
 impl Report {
     fn acknowledged(&self) -> bool {
-        !self.members.is_empty() && self.members.iter().all(|member|
+        self.left_out.is_empty() && !self.members.is_empty() && self.members.iter().all(|member|
             matches!(member.outcome, Outcome::Native(receipt) if receipt.acknowledged()))
     }
     fn drained(&self) -> bool {
@@ -210,6 +221,7 @@ where
     }
     let mut report = Report {
         members,
+        left_out: plan.left_out.clone(),
         expired: false,
     };
     for ((member, result), active) in plan
@@ -365,15 +377,22 @@ where
 fn write_report(report: &Report, out: &mut impl Write) -> std::io::Result<()> {
     write!(
         out,
-        "{{\"schema_version\":\"fa.live-fleet-stop-result/1\",\"acknowledged\":{},\"drained\":{},\"deadline_reached\":{},\"members\":[",
+        "{{\"schema_version\":\"fa.live-fleet-stop-result/2\",\"acknowledged\":{},\"drained\":{},\"deadline_reached\":{},\"members\":[",
         report.acknowledged(),
         report.drained(),
         report.expired
     )?;
-    for (index, member) in report.members.iter().enumerate() {
-        if index != 0 {
-            write!(out, ",")?;
+    // Both lists are in the order of the member IDs, and so is the report.
+    let mut left_out = report.left_out.iter().peekable();
+    let mut separator = "";
+    for member in &report.members {
+        while let Some(other) = left_out.next_if(|other| other.id < member.id) {
+            write!(out, "{separator}")?;
+            write_left_out(other, out)?;
+            separator = ",";
         }
+        write!(out, "{separator}")?;
+        separator = ",";
         let (status, reason, sent, receipt) = match member.outcome {
             Outcome::NotAttempted => ("not_attempted", "deadline", false, None),
             Outcome::Unconfirmed {
@@ -427,8 +446,25 @@ fn write_report(report: &Report, out: &mut impl Write) -> std::io::Result<()> {
         }
         write!(out, "}}")?;
     }
+    for other in left_out {
+        write!(out, "{separator}")?;
+        write_left_out(other, out)?;
+        separator = ",";
+    }
     writeln!(out, "]}}")?;
     out.flush()
+}
+
+/// Nobody knows which AI this was meant to be, so its audience is `null`.
+#[cfg(target_os = "linux")]
+fn write_left_out(member: &LeftOut, out: &mut impl Write) -> std::io::Result<()> {
+    write!(
+        out,
+        "{{\"id\":\"{}\",\"operation\":\"{}\",\"scope\":null,\"reviewer_id\":null,\"clock_domain\":null,\"connection_attempted\":false,\"deadline_reached\":false,\"steps\":0,\"status\":\"not_attempted\",\"reason\":\"{}\",\"request_may_have_been_sent\":false,\"acknowledged\":false,\"drained\":false}}",
+        member.id,
+        member.operation,
+        member.fault.label()
+    )
 }
 
 #[cfg(all(test, target_os = "linux"))]

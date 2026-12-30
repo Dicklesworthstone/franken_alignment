@@ -5,6 +5,7 @@
 //! Scope, generation and exact input bytes are checked; authentication is not.
 
 mod policy_stream;
+mod silence;
 pub use policy_stream::{PolicyFileSource, PolicyFileStatus};
 
 use super::earlier::EarlierReading;
@@ -22,6 +23,7 @@ use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::time::{Duration, Instant, SystemTime};
 
 pub const MAX_EVIDENCE_FILE_BYTES: usize = 4 * 1_048_576;
 pub const MAX_EVIDENCE_VALUES: usize = 256;
@@ -334,6 +336,9 @@ impl EvidenceSnapshot {
 pub enum EvidenceError {
     Data(Error),
     Io(io::ErrorKind),
+    /// The file is readable, but its producer has given no sign of life for longer
+    /// than the operator allows ([`FileEvidenceSource::with_max_silence`]).
+    Silent,
 }
 impl From<Error> for EvidenceError {
     fn from(error: Error) -> Self {
@@ -365,6 +370,7 @@ pub struct FileEvidenceSource {
     max_bytes: usize,
     retained: Option<Rc<EvidenceSnapshot>>,
     status: EvidenceSourceStatus,
+    silence: Option<silence::Silence>,
 }
 
 impl std::fmt::Debug for FileEvidenceSource {
@@ -401,7 +407,24 @@ impl FileEvidenceSource {
                 read_attempts: 0,
                 failure: None,
             },
+            silence: None,
         })
+    }
+    /// Ask the producer for signs of life. Without this, a producer that died looks
+    /// like a world in which nothing happens.
+    ///
+    /// The producer gives the sign when it writes the file again, with the same bytes if
+    /// nothing has changed, or touches it. This is not a new generation, so running
+    /// reviews stay. After more than `longest` without a sign every read fails with
+    /// [`EvidenceError::Silent`]. The time of the file has to come from a clock that
+    /// agrees with the one of this machine.
+    pub fn with_max_silence(mut self, longest: Duration) -> Result<Self, Error> {
+        self.silence = Some(silence::Silence::at_most(longest)?);
+        Ok(self)
+    }
+    /// `None`: nobody would notice if the producer died.
+    pub fn max_silence(&self) -> Option<Duration> {
+        self.silence.map(silence::Silence::longest)
     }
     /// The selected source pathname, for host-side resource collision checks.
     /// Inspecting it performs no read and changes no source observation or floor.
@@ -461,6 +484,14 @@ impl FileEvidenceSource {
         if bytes.len() > self.max_bytes {
             return Err(Error::Limit.into());
         }
+        // Looked at after the whole file was read, so that a slow read counts too.
+        let silent = match &mut self.silence {
+            None => false,
+            Some(silence) => {
+                let given = meta.modified().map_err(|e| EvidenceError::Io(e.kind()))?;
+                !silence.is_broken(given, SystemTime::now(), Instant::now())
+            }
+        };
         let next = EvidenceSnapshot::decode(&bytes)?;
         if next.identity.source != self.source || next.identity.scope != self.scope {
             return Err(Error::Binding.into());
@@ -475,12 +506,19 @@ impl FileEvidenceSource {
                 if &next != previous.as_ref() {
                     return Err(Error::Binding.into());
                 }
+                if silent {
+                    return Err(EvidenceError::Silent);
+                }
                 return Ok(Rc::clone(previous));
             }
         }
+        // A newer version stays the floor, also if it came from a producer that is gone.
         self.status.retained_generation = Some(next.identity.generation);
         let next = Rc::new(next);
         self.retained = Some(Rc::clone(&next));
+        if silent {
+            return Err(EvidenceError::Silent);
+        }
         Ok(next)
     }
 }

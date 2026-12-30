@@ -65,6 +65,8 @@ pub enum EvidencePublicationKind {
     Created,
     Replaced,
     AlreadyCurrent,
+    /// The same version was written again, as a sign of life.
+    Renewed,
 }
 
 /// Acknowledged local storage result, never an effect permit, observation lease,
@@ -198,6 +200,31 @@ impl FileEvidencePublisher {
             return Err(Error::Stale.into());
         }
         let bytes = self.profile.encode(&next)?;
+        self.check_visible()?;
+        if retry {
+            return Ok(self.publication(EvidencePublicationKind::AlreadyCurrent));
+        }
+        if let Err(error) = self.store.replace(&bytes) {
+            return self.fail(error);
+        }
+        self.current = next;
+        self.current_bytes = bytes;
+        Ok(self.publication(EvidencePublicationKind::Replaced))
+    }
+
+    /// Give a sign of life: write the current version once more, byte for byte. It is
+    /// no new generation, so no running review is thrown out. A reader that asks for
+    /// signs ([`FileEvidenceSource::with_max_silence`]) refuses the file without them.
+    pub fn renew(&mut self) -> Result<EvidencePublication, JournalError> {
+        self.ensure_live()?;
+        self.check_visible()?;
+        if let Err(error) = self.store.replace(&self.current_bytes) {
+            return self.fail(error);
+        }
+        Ok(self.publication(EvidencePublicationKind::Renewed))
+    }
+
+    fn check_visible(&mut self) -> Result<(), JournalError> {
         // Detect observed out-of-band replacement instead of overwriting it or
         // acknowledging a retry from our stale in-memory image. This read is not
         // a defense against a hostile writer racing inside a private directory.
@@ -208,15 +235,7 @@ impl FileEvidencePublisher {
         if observed != self.current_bytes {
             return self.fail(Error::Binding.into());
         }
-        if retry {
-            return Ok(self.publication(EvidencePublicationKind::AlreadyCurrent));
-        }
-        if let Err(error) = self.store.replace(&bytes) {
-            return self.fail(error);
-        }
-        self.current = next;
-        self.current_bytes = bytes;
-        Ok(self.publication(EvidencePublicationKind::Replaced))
+        Ok(())
     }
 
     fn ensure_live(&self) -> Result<(), JournalError> {

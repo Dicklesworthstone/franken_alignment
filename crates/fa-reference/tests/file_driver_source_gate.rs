@@ -355,3 +355,118 @@ fn time_after_a_committed_capture_cannot_extend_its_read_start_lease() {
         );
     }
 }
+
+/// As if nobody had written the evidence for an hour.
+fn grow_old(path: &std::path::Path) {
+    let hour_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+    fs::File::options()
+        .write(true)
+        .open(path)
+        .unwrap()
+        .set_modified(hour_ago)
+        .unwrap();
+}
+fn watched() -> fixture::FileRig {
+    let mut file = configured(1, 10, StateLimits::default());
+    file.source = FileEvidenceSource::new(
+        &file.path,
+        fixture::SOURCE,
+        file.source.scope(),
+        MAX_EVIDENCE_FILE_BYTES,
+    )
+    .unwrap()
+    .with_max_silence(std::time::Duration::from_secs(60))
+    .unwrap();
+    reviewed(&mut file);
+    file
+}
+
+#[test]
+fn a_dead_producer_authorizes_nothing_and_a_sign_of_life_keeps_the_review_and_the_key() {
+    for alive in [true, false] {
+        let mut file = watched();
+        let key = human(&mut file, 1);
+        grow_old(&file.path);
+        if alive {
+            // The same bytes once more: no new generation, only a sign of life.
+            replace(&file.path, &document(1));
+        }
+        let report =
+            file.rig
+                .driver
+                .step_from_file(&mut file.source, || ElapsedTick(1), Some(&key));
+        let host = file.rig.driver.supervisor().host().unwrap();
+        assert_eq!(host.inspect().executions, 0);
+        if alive {
+            assert!(matches!(
+                report.result,
+                Ok(FileDriverEvent::Dispatched { .. })
+            ));
+            continue;
+        }
+        assert!(matches!(
+            report.result,
+            Err(JournalError::Contract(Error::Stale))
+        ));
+        assert_eq!(
+            report.source_updates,
+            vec![Err(FileSourceError::Read {
+                error: EvidenceError::Silent,
+                withdrawal: None,
+            })]
+        );
+        assert_eq!(host.inspect().control.ledger.reserved, 0);
+        assert_eq!(host.inspect().control.ledger.charged, 0);
+        assert_eq!(host.file_source_status().unwrap().capture.closed, None);
+        assert_eq!(
+            host.human_status(1001).unwrap().disposition,
+            HumanDisposition::Revoked
+        );
+    }
+}
+
+#[test]
+fn a_producer_that_dies_after_the_dispatch_stops_the_first_publication() {
+    for alive in [true, false] {
+        let mut file = watched();
+        let key = human(&mut file, 1);
+        file.dispatch(&key);
+        grow_old(&file.path);
+        if alive {
+            replace(&file.path, &document(1));
+        }
+        let report = file
+            .rig
+            .driver
+            .step_from_file(&mut file.source, || ElapsedTick(1), None);
+        let Ok(FileDriverEvent::PublicationChecked { publication, .. }) = report.result else {
+            panic!("unexpected {:?}", report.result);
+        };
+        assert_eq!(
+            publication.basis == PublicationBasis::Revalidated,
+            alive,
+            "{publication:?}"
+        );
+        assert_eq!(
+            matches!(publication.basis, PublicationBasis::Rejected(_)),
+            !alive
+        );
+        let reconciled = file
+            .rig
+            .driver
+            .step_from_file(&mut file.source, || ElapsedTick(2), None);
+        assert!(matches!(
+            reconciled.result,
+            Ok(FileDriverEvent::Reconciled {
+                outcome: Reconciliation::Resolved(_),
+                ..
+            })
+        ));
+        let host = file.rig.driver.supervisor().host().unwrap();
+        assert_eq!(host.inspect().executions, u64::from(alive));
+        assert_eq!(
+            host.inspect().control.ledger.available,
+            if alive { 84 } else { 100 }
+        );
+    }
+}

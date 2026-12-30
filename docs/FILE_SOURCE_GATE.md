@@ -35,6 +35,29 @@ builder's output for the retained source. Manually supplying a different context
 with otherwise valid policy keys cannot bypass the source binding. Original
 full-input/congress and human two-key checks remain mandatory.
 
+## A producer that has died
+
+A file that nobody writes any more can be read for ever, and each reading renews the lease. So a
+quiet world and a dead observer look the same. `FileEvidenceSource::with_max_silence(longest)`
+(`source.max_silence_ms` in the service config) asks the producer for signs of life. The sign is
+the modification time of the file: the producer replaces it with the same bytes or touches it.
+The generation stays, so running reviews and an approval that was already given stay valid.
+
+Every read compares two clocks. The wall clock tells how old the sign is, also if it is seen
+late. A clock that cannot be set back counts on from the first time this sign was seen, so an
+old file does not become young when somebody changes the time. The older of both ages counts. A
+sign from the future counts as none. A read after too much silence fails with
+`EvidenceError::Silent`, and the rule for every failed read applies: the source is withdrawn, a
+person's approval is revoked, nothing is authorized, and a publication that was already
+dispatched is sealed. A newer version that a dead producer left behind stays the lowest
+generation that this reader accepts.
+
+Limits. Whoever may write to the folder can give the sign. A producer that is alive and wrong
+is not found. The clock that stamps the file must agree with the clock of the service, so keep
+both on one machine. The setting belongs to the config of a running service; it is not part of
+the journal, and reopening with another config changes it. The rule is checked when the evidence
+is read, so a silence between two reads costs nothing and is found at the next one.
+
 ## Durable floors and failure
 
 Producer generation and semantic epoch cannot move backward, including after all
