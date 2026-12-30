@@ -322,7 +322,15 @@ fn check_runtime(
             exact_string_set(
                 runtime,
                 "operator_tools",
-                &["cargo", "java", "lake", "rustc", "sha256sum", "shasum"],
+                &[
+                    "cargo",
+                    "java",
+                    "lake",
+                    "rustc",
+                    "sha256sum",
+                    "shasum",
+                    "tar",
+                ],
                 path,
             )?;
             exact_string_set(
@@ -748,8 +756,8 @@ mod tests {
         object_mut(runtime).insert("operator_tools".to_string(), Json::Array(Vec::new()));
         assert_refusal(&empty_xtask_tools, "operator_tools");
 
-        // The tools of the formal checks count as much as Cargo.
-        for tool in ["cargo", "java", "lake"] {
+        // Tools that only one check starts count as much as Cargo.
+        for tool in ["cargo", "java", "lake", "tar"] {
             let mut unnamed = policy();
             let runtime = row_mut(&mut unnamed, 1)
                 .get_mut("runtime_closure")

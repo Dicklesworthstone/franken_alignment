@@ -384,7 +384,7 @@ fn the_real_code_matches_the_real_policy_and_one_change_does_not() {
     assert_eq!(programs, 23, "{roots:?}");
     let summary = verdict(LIBRARY, "").expect("the policy names what the code reaches");
     assert!(
-        summary.ends_with("changes_files 27, opens_sockets 13, starts_programs 6, reads_files 51"),
+        summary.ends_with("changes_files 28, opens_sockets 13, starts_programs 7, reads_files 52"),
         "{summary}"
     );
 

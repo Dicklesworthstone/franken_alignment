@@ -1,5 +1,19 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-30 · A package that was changed after its download no longer passes
+
+`FA-054` asks the admission compiler to verify the sources themselves, and [the dependency constitution](docs/DEPENDENCY_CONSTITUTION.md)
+said openly that it did not: Cargo compares a download with its checksum once, while unpacking. Whoever changed the unpacked copy
+on a build machine changed the build, and every check stayed green. An added `build.rs` would even have run.
+
+`xtask/src/unpacked_packages.rs` now takes the archive that Cargo keeps, compares it with the checksum of the approved row, unpacks
+it anew into a folder of its own and compares every file. A changed, added or missing file, a link, a changed archive and a missing
+one are refused. This runs before the build, so a change between the two is not found. The check starts `tar`, which the policy
+names now.
+
+On the Mac, a separate Python program compared the nine approved packages with their archives: 653 files, all the same, and only
+Cargo's own mark `.cargo-ok` was extra. **The Rust check and its three tests have not been compiled yet.**
+
 ## 2026-12-30 · Every foundation has an inventory
 
 `FA-053` asks for an exact inventory per target before any foundation enters the workspace. Until today there were only notes from

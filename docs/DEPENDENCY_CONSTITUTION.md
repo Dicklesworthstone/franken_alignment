@@ -82,8 +82,10 @@ a build script on every platform.
 
 What this does not show:
 
-- Cargo compares a download with its checksum when it unpacks it. A copy that is changed on the
-  build machine afterwards is not found.
+- Cargo compares a download with its checksum only when it unpacks it. The official check therefore
+  unpacks every archive again, after comparing it with the approved checksum, and compares each file
+  with the copy that Cargo builds from. Somebody who changes a file between this check and the build
+  is not found, and neither is a changed Cargo, compiler or `tar`.
 - Reading the unsafe code found no fault. That does not prove there is none.
 - The approval covers these nine packages in these versions. No package of Asupersync or the
   FrankenSuite is admitted by it. [What each would bring along](FOUNDATION_CLOSURES.md) is listed.
@@ -99,9 +101,9 @@ The first review, at `5e947702bb68c1852d1237895ebd069d88e58c1e`, covered seven `
 | Unsafe code, foreign functions, inline assembly, build scripts | None in any package, tests included |
 | TCP, UDP, name lookup | None. `std::net` appears only for `Shutdown`, the argument that closes a Unix socket |
 | Unix sockets | The library uses sockets the host hands it, and checks the peer's user and process on Linux. It never binds or connects one. The example programs do, at paths given in their profiles |
-| Other programs | One place in the library: `helper_processes.rs` starts a reviewed helper by absolute path, with a cleared environment and one end of a socket pair as input. The examples start programs only through it. `xtask` runs Cargo, rustc and the host's SHA-256 tool. For the formal checks it also runs Lean's `lake` and Java with TLC, where they are installed |
-| File writes | Four `fa-journal` files, which hold the append-only journal, and six in `fa-reference`: the publication endpoint, the publication journal, two generation archives, probe training output and evaluation output. `xtask` writes TLC's settings into a temporary folder of its own and removes the folder afterwards |
-| File reads | Four files of `fa-journal` and fifteen of `fa-reference`. The journals, the two generation archives and the publication endpoint read back what they wrote. The rest reads what the operator names: model settings, tokenizers and weights, training and evaluation plans, probe files, evidence, a helper's profile, a perimeter inventory. The perimeter check lists folders and follows links. The examples read their settings, checkpoints and `/dev/urandom`. `xtask` reads the workspace and the paths on its command line |
+| Other programs | One place in the library: `helper_processes.rs` starts a reviewed helper by absolute path, with a cleared environment and one end of a socket pair as input. The examples start programs only through it. `xtask` runs Cargo, rustc, `tar` and the host's SHA-256 tool. For the formal checks it also runs Lean's `lake` and Java with TLC, where they are installed |
+| File writes | Four `fa-journal` files, which hold the append-only journal, and six in `fa-reference`: the publication endpoint, the publication journal, two generation archives, probe training output and evaluation output. `xtask` writes TLC's settings and the unpacked archives into temporary folders of its own and removes them afterwards |
+| File reads | Four files of `fa-journal` and fifteen of `fa-reference`. The journals, the two generation archives and the publication endpoint read back what they wrote. The rest reads what the operator names: model settings, tokenizers and weights, training and evaluation plans, probe files, evidence, a helper's profile, a perimeter inventory. The perimeter check lists folders and follows links. The examples read their settings, checkpoints and `/dev/urandom`. `xtask` reads the workspace, Cargo's store and the paths on its command line |
 | Environment variables | None read by either library. The helper program and `xtask` read their command lines. `xtask` also reads where Lean and TLC are installed: `ELAN_HOME`, `HOME`, `PATH` and `TLA2TOOLS_JAR`. `toolchain-record` also copies the variables that can change a build, such as `RUSTFLAGS`, into its record |
 | Clock | One place in the library, the deadline of a native helper process. Every other time is supplied by the host |
 | Randomness | None in either library; seeds and salts are supplied by the host. The example programs read `/dev/urandom` for review codes and salts |
@@ -109,7 +111,7 @@ The first review, at `5e947702bb68c1852d1237895ebd069d88e58c1e`, covered seven `
 
 The official check compares five of these rows with the code: the internet, sockets, other programs,
 file changes and file reads. The policy names every file that opens a socket, starts a program, changes
-files or reads them, 13, 6, 27 and 51 of them, examples included. A file that is missing from a list is refused, and so is one that no
+files or reads them, 13, 7, 28 and 52 of them, examples included. A file that is missing from a list is refused, and so is one that no
 longer belongs there. The check ([`os_reach.rs`](../xtask/src/os_reach.rs)) begins at the targets that
 Cargo reports and follows every `mod`, as the compiler does, so a file's name does not decide whether it
 counts as a test. It also refuses a Rust file that nothing compiles, because tests in it would never
@@ -118,14 +120,14 @@ long been wrong, and nothing compared it with the code.
 
 Reading means contents. Who owns a file and whether it exists is asked in more places, and none of them is
 on the list. The names of the tools that `xtask` starts are compared only with a fixed list in the
-code, `cargo`, `rustc`, `sha256sum`, `shasum`, `lake` and `java`. Nothing looks for a further one, but
+code, `cargo`, `rustc`, `sha256sum`, `shasum`, `tar`, `lake` and `java`. Nothing looks for a further one, but
 the file that starts it has to be on the list of those that start programs.
 
 It reads words. A name that a macro puts together from pieces is not seen, and a program that is started
 may use the internet itself. The other rows come from a pattern scan of 2026-12-25, which can miss an
 unusual spelling. None of this replaces reading the source.
 
-The reviewed xtask paths intentionally read workspace/operator files and invoke Cargo, rustc and SHA-256 utilities, and for the formal checks `lake` and `java`. Its non-test Rust entry points contain no direct networking or dynamic-loader calls and download no artifacts themselves. These executables and their effects remain trusted operator infrastructure; `std`, OS and toolchain are explicit trust boundaries. Tests create and remove owned temporary sandboxes, run real Cargo/hash subprocesses and an intentionally refusing operator command. These facts describe the inspected local code, not the hidden behavior or authenticity of operator binaries. New source must be reviewed and rebound before it receives the same scope of admission.
+The reviewed xtask paths intentionally read workspace/operator files and invoke Cargo, rustc, `tar` and SHA-256 utilities, and for the formal checks `lake` and `java`. Its non-test Rust entry points contain no direct networking or dynamic-loader calls and download no artifacts themselves. These executables and their effects remain trusted operator infrastructure; `std`, OS and toolchain are explicit trust boundaries. Tests create and remove owned temporary sandboxes, run real Cargo/hash subprocesses and an intentionally refusing operator command. These facts describe the inspected local code, not the hidden behavior or authenticity of operator binaries. New source must be reviewed and rebound before it receives the same scope of admission.
 
 The policy records what each local package depends on: `fa-reference` on `sha2`, `fa-journal` on `fa-reference`, `xtask` on nothing. Their build-dependency, build-script, proc-macro and native-link sets are empty, and the metadata checker enforces that independently. xtask's operator tools are named rather than calling its runtime closure empty. The fields a row for an outside package must have are checked too, and a missing one refuses. Foundation admissions remain empty, and donor feature audits remain pending.
 

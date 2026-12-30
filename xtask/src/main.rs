@@ -47,6 +47,9 @@ mod system_map_tests;
 mod toolchain_agreement;
 mod toolchain_identity;
 mod tracker_readiness;
+mod unpacked_packages;
+#[cfg(test)]
+mod unpacked_packages_tests;
 mod verify_command;
 #[cfg(test)]
 mod workspace_root_tests;
@@ -414,6 +417,7 @@ fn check_admission(root: &Path, snapshot: &source_snapshot::Manifest) -> Result<
     let policy = admission::parse_policy(&bytes)?;
     fetch_packages(root)?;
     let mut roots = BTreeMap::new();
+    let mut outside = BTreeMap::new();
     for profile in &policy.profiles {
         let target = profile.target.as_str();
         let metadata = collect_metadata(root, target)?;
@@ -424,11 +428,14 @@ fn check_admission(root: &Path, snapshot: &source_snapshot::Manifest) -> Result<
         }
         check_metadata_paths(root, &metadata, snapshot)?;
         roots.extend(os_reach::roots(&metadata)?);
+        outside.extend(unpacked_packages::folders(&metadata)?);
         print!("{}", report.render());
         println!(
             "PASS collected_metadata_paths[{target}]: workspace manifests and target sources bound to the verified snapshot, outside sources inside their own packages"
         );
     }
+    let unpacked = unpacked_packages::check(&outside, &policy.external)?;
+    println!("PASS unpacked_packages: {unpacked}");
     let policy = json::parse(&bytes, json::Limits::default())
         .map_err(|error| format!("Invalid dependency policy: {error}"))?;
     let reach = os_reach::check(&policy, &roots, &rust_sources(root, snapshot)?)?;

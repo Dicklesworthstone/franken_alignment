@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-30 · A package that was changed after its download no longer passes
+
+Cargo checks a downloaded package once, when it unpacks it. Somebody who changed the copy on a build machine later went unnoticed.
+The official check now unpacks each approved archive again and compares every file with the copy that is built. Not compiled yet.
+
 ## 2026-12-30 · What the foundations would bring along
 
 The project is to grow on Asupersync and the FrankenSuite. A new page says what each of their packages would bring into the build:

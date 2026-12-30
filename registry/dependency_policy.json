@@ -239,17 +239,20 @@
             "lake",
             "rustc",
             "sha256sum",
-            "shasum"
+            "shasum",
+            "tar"
           ],
           "changes_files": [
-            "xtask/src/races.rs"
+            "xtask/src/races.rs",
+            "xtask/src/unpacked_packages.rs"
           ],
           "opens_sockets": [],
           "starts_programs": [
             "xtask/src/formal.rs",
             "xtask/src/main.rs",
             "xtask/src/races.rs",
-            "xtask/src/source_snapshot.rs"
+            "xtask/src/source_snapshot.rs",
+            "xtask/src/unpacked_packages.rs"
           ],
           "reads_files": [
             "xtask/src/experiments_ledger.rs",
@@ -258,6 +261,7 @@
             "xtask/src/races.rs",
             "xtask/src/registry_checks.rs",
             "xtask/src/source_snapshot.rs",
+            "xtask/src/unpacked_packages.rs",
             "xtask/src/verify_command.rs"
           ],
           "trust_boundary": [
@@ -777,7 +781,7 @@
       "id": "initial-reviewed-workspace",
       "schema": "fa.source_snapshot/1",
       "manifest_path": "registry/source_snapshot.json",
-      "sha256": "4092da6e77582e321af79ce39d07b867fd5c40f0fe814804946a4d47b6c8eb0d",
+      "sha256": "67d27fee85756b5903544de44b74c2070273e4beaaa6beff3d9a328e6912b3ea",
       "source_url": "https://github.com/Dicklesworthstone/franken_alignment.git",
       "identity_scope": "reviewed_snapshot_bytes"
     },

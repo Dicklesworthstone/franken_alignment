@@ -7,9 +7,9 @@
 //! `admission.rs` compares them with the graph.
 //!
 //! A row records a person's decision. It does not show that a package is free
-//! of faults. Cargo compares a download with the checksum when it unpacks it;
-//! an unpacked copy that somebody changed later on the build machine is not
-//! found here, just as a changed Cargo or compiler is not.
+//! of faults. Cargo compares a download with the checksum when it unpacks it.
+//! `unpacked_packages.rs` finds a copy that somebody changed later. A changed
+//! Cargo or compiler is not found.
 
 use std::collections::{BTreeMap, BTreeSet};
 
