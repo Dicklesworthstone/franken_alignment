@@ -384,7 +384,8 @@ fn an_operator_reads_of_every_drift_and_the_agent_of_none() {
         PublicationResult::Refused(Knowledge::Withheld { .. })
     ));
     let refused = refused.to_json().unwrap();
-    for word in ["drift", "incident", "let_through", "102"] {
+    // The round as this document writes its numbers. One of the limits is 1024.
+    for word in ["drift", "incident", "let_through", "\"102\""] {
         assert!(!refused.contains(word), "{refused}");
     }
     assert_eq!(grant.remaining_queries(), 1);

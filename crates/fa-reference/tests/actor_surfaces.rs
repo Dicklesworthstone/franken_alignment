@@ -588,7 +588,9 @@ fn nothing_unlisted_leaves_even_if_a_handler_answers_it() {
         (answer, tower.dispatch(&nobody, call))
     })
     .collect();
-    assert!(format!("{:?}", secret[0].0).contains("alpha"));
+    // There is something to hide: the operator reads a judge's name.
+    let why = secret[0].0.to_json().unwrap();
+    assert!(why.contains("alpha"), "{why}");
 
     let foreign = tower.request_address(8).unwrap();
     let get = |address| call("my question", address, Verb::Get, ReadArguments::None);

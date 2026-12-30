@@ -484,13 +484,21 @@ impl Service {
 
     /// Find out what became of it. Until then nothing that was sent is paid back.
     fn settle(&mut self, id: u64) {
+        let now = ElapsedTick(self.world.now);
         let host = self.host();
         let ledger = host.inspect().control.ledger;
         match ledger.stages[&id] {
             ActionState::Dispatching | ActionState::Unknown => {
                 assert_eq!(ledger.charged, 16, "paid back before anybody knows");
                 let known = host.reconcile(host.revision(), id);
-                if !matches!(known, Ok(Reconciliation::Resolved(_))) {
+                if matches!(known, Ok(Reconciliation::Resolved(_))) {
+                    return;
+                }
+                if host.inspect().stop.is_some() {
+                    // A stopped run has its own way to settle what was sent.
+                    let swept = host.progress_stop(host.revision(), now).unwrap();
+                    assert!(swept.progress.drained(), "{swept:?}");
+                } else {
                     host.seal_unexecuted(host.revision(), id).unwrap();
                 }
             }

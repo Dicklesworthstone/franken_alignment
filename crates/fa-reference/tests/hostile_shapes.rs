@@ -205,22 +205,23 @@ fn no_layout_that_is_taken_has_two_elements_in_one_place() {
     );
     assert!(seen.taken_and_every_address_checked > 10_000);
     assert!(seen.refused > 10_000);
-    // The price of a rule that needs no search. This is the smallest such layout.
+    // The price of a rule that needs no search. No such layout has fewer elements:
+    // the second row begins between the elements of the first.
     assert!(seen.refused_but_disjoint > 0);
     let interleaved = Described {
-        shape: [2, 2, 1, 1],
+        shape: [3, 2, 1, 1],
         strides: [4, 6, 0, 0],
         offset: 0,
         encoding: ScalarEncoding::Binary16,
         order: ByteOrder::Little,
     };
-    assert_eq!(addresses(&interleaved), Some(vec![0, 4, 6, 10]));
+    assert_eq!(addresses(&interleaved), Some(vec![0, 4, 6, 8, 10, 14]));
     assert_eq!(layout(&interleaved), Err(Error::InvalidInput));
     let apart = Described {
-        strides: [4, 8, 0, 0],
+        strides: [4, 10, 0, 0],
         ..interleaved
     };
-    assert_eq!(layout(&apart).unwrap().byte_range(), 0..14);
+    assert_eq!(layout(&apart).unwrap().byte_range(), 0..20);
 }
 
 /// The same check with one mistake in it. Number 0 has none.

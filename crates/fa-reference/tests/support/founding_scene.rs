@@ -5,6 +5,7 @@ use fa_reference::action::consequence::delivery::EndpointOutcome;
 use fa_reference::action::consequence::delivery::persistent::observed::containment::{
     FileCheckpoint, FileResetRequest, FileStateUpdate,
 };
+use fa_reference::action::consequence::delivery::persistent::observed::publication::PublicationBasis;
 use fa_reference::action::consequence::delivery::persistent::observed::source::FileSourcePolicy;
 use fa_reference::action::consequence::delivery::persistent::observed::{
     FileHumanPermit, FileHumanReviewer, FileOversight, FileOversightProfile,
@@ -518,7 +519,8 @@ impl Scene {
         }
     }
 
-    /// Send `action` with these keys, publish it and settle the account.
+    /// Send `action` with these keys, publish it and settle the account. A host that
+    /// reads its evidence from a file looks at it once more before it publishes.
     pub fn publish(
         &mut self,
         keys: &Keys,
@@ -534,10 +536,13 @@ impl Scene {
             &keys.person,
             action,
             &begun.inputs,
-            state,
+            state.clone(),
         )?;
-        let revision = host.revision();
-        host.publish(revision, keys.attempt).unwrap();
+        let (revision, now) = (host.revision(), ElapsedTick(1));
+        let checked = host
+            .publish_checked(revision, keys.attempt, Some(&begun.inputs), state, now)
+            .unwrap();
+        assert_eq!(checked.basis, PublicationBasis::Revalidated);
         let revision = host.revision();
         let outcome = host.reconcile(revision, keys.attempt).unwrap();
         assert!(matches!(

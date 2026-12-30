@@ -401,6 +401,16 @@ impl Source {
         BaseFact { fact_id, kind }
     }
 
+    /// Everything up to the next cut is here.
+    fn close(&mut self) -> u64 {
+        let cut = self.now.required_frontier.through + 1;
+        for stage in [FrontierStage::Captured, FrontierStage::Authenticated] {
+            self.now.frontiers.accept(PROJECTION, stage, cut).unwrap();
+        }
+        self.now.required_frontier.through = cut;
+        cut
+    }
+
     /// The facts change, and the source says how.
     fn next(&mut self) -> Message {
         let first = self.now.facts.is_empty();
@@ -429,11 +439,7 @@ impl Source {
                 (Some((fact, _)), _) => change(self, fact, 1),
             }
         }
-        let cut = self.now.required_frontier.through + 1;
-        for stage in [FrontierStage::Captured, FrontierStage::Authenticated] {
-            self.now.frontiers.accept(PROJECTION, stage, cut).unwrap();
-        }
-        self.now.required_frontier.through = cut;
+        let cut = self.close();
         Message {
             rules: self.now.generations,
             changes: sent,
@@ -842,6 +848,12 @@ fn after_every_fault_the_engine_says_what_the_batch_evaluator_says() {
 fn nothing_and_a_way_of_three_steps_are_no_findings_and_two_steps_are_one() {
     for query in QUERIES {
         let mut empty = Source::new(query, SEED);
+        // Without a closed cut nobody knows that there is nothing.
+        assert_eq!(
+            batch_oracle::evaluate_batch_query(&empty.now, query, 1),
+            Err(StandingOversightError::IncompleteProductFrontier)
+        );
+        empty.close();
         assert!(empty.batch().findings.is_empty());
         empty.now.negative_domain_closed = false;
         let open = batch_oracle::evaluate_batch_query(&empty.now, query, 1);
@@ -862,6 +874,7 @@ fn nothing_and_a_way_of_three_steps_are_no_findings_and_two_steps_are_one() {
     for change in [edge(1, 1, 2), edge(2, 2, 3), edge(3, 3, 4)] {
         source.now.apply_fact_delta(change).unwrap();
     }
+    source.close();
     let found: Vec<_> = totals(&source.batch()).into_keys().collect();
     assert_eq!(found, [(1, 3), (2, 4)]);
 }
