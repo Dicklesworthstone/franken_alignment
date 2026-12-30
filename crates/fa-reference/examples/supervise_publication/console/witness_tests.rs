@@ -366,6 +366,49 @@ fn witness_embedded_instructions_and_incomplete_or_wrong_offer_choices_are_not_c
 }
 
 #[test]
+fn a_typing_mistake_sends_nothing_and_the_right_line_still_counts_after_it() {
+    let packet = packet(true);
+    let mistakes = [
+        b"\n".to_vec(),
+        b"yes\n".to_vec(),
+        b"APPROVE 999 fake\n".to_vec(),
+        b"\xff\xfe\n".to_vec(),
+        UNTRUSTED.to_vec(),
+        b"\n".to_vec(),
+    ]
+    .concat();
+    // Mistakes alone, however many of them, are no answer.
+    assert!(decide(&packet, &mut Cursor::new(&mistakes), &mut Vec::new()).is_err());
+    let mut typed = mistakes;
+    typed.extend(approval(&packet));
+    // What follows the answer is not read.
+    let answered = typed.len() as u64;
+    typed.extend(b"REJECT\n");
+    let mut input = Cursor::new(typed);
+    let mut output = Vec::new();
+    let decision = decide(&packet, &mut input, &mut output).unwrap();
+    assert_eq!(decision, ReviewDecision::Approve);
+    assert_eq!(input.position(), answered);
+    let text = String::from_utf8(output).unwrap();
+    assert_eq!(text.matches("nothing was sent").count(), 7, "{text}");
+}
+
+#[test]
+fn a_yes_has_an_end_and_a_no_has_none() {
+    let packet = packet(true);
+    let end = packet.expires_at().0;
+    for decision in [
+        ReviewDecision::Approve,
+        ReviewDecision::Reject,
+        ReviewDecision::Revoke,
+    ] {
+        assert!(still_counts(decision, &packet, ElapsedTick(end - 1)));
+        let late = still_counts(decision, &packet, ElapsedTick(end));
+        assert_eq!(late, decision != ReviewDecision::Approve);
+    }
+}
+
+#[test]
 fn legacy_empty_witnesses_are_explicit_without_asserting_a_complete_current_snapshot() {
     let packet = packet(false);
     assert_eq!(&packet.encode().unwrap()[..8], b"FAHRVW\0\x01");

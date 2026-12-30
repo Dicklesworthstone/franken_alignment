@@ -144,11 +144,22 @@ names nothing. An action that differs in one byte counts as a new one.
 
 The terminal requires an explicit `APPROVE`, `REJECT` or `REVOKE` line containing
 both the original request ID and this offer's complete session nonce. Blank input,
-EOF, a wrong offer, an oversized line or `yes` sends no decision. The command
-requires interactive input/output terminals and has no `--approve` option. The
-original client still enforces legal decisions for the offered disposition.
-Human typing itself is blocking; the host independently enforces its action and
-workflow deadlines. A response typed after expiry is not sent.
+EOF, a wrong offer, an oversized line or `yes` sends no decision. After a typing mistake
+the command says so and asks again. It requires interactive input/output terminals and
+has no `--approve` option. The original client still enforces legal decisions for the
+offered disposition. Human typing itself is blocking; the host independently enforces its
+action and workflow deadlines.
+
+If the connection breaks before an answer, or the terminal is closed, the question stays
+open. Start `review` again: it shows the same question with a new session nonce. Such
+connections count against the reviewer's `candidate_limit`.
+
+An approval counts for `human.max_validity_ms` from the moment the question was first asked,
+and the prompt says how much of that is left. Set it to as long as somebody needs to read a
+whole offer. An approval that comes later is not taken, and the request is cancelled. The
+same happens once the time is over and nobody is connected. A REJECT or REVOKE is taken as
+long as the request is open. Whoever is asked about the same action later sees the rejection.
+None of this ends the AI's run.
 
 Only the original durable reviewer operation can produce the host's second key.
 A receipt lost after that operation commits is reported as receipt loss, not a

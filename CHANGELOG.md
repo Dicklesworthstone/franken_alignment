@@ -9,10 +9,13 @@ and keep the picture up to date. If the program dies, nothing goes out until it 
 The world may also change while a request is being judged. That used to stop the AI's whole run. Now the judges look again
 and the person is asked again, because what they said was about the old world. After four looks the request is dropped.
 
-## 2026-12-30 · A person who is away no longer ends the AI's run
+## 2026-12-30 · A person who is away or slips no longer ends the AI's run
 
 An AI's request is only good for a certain time. If nobody decided on it in time, the whole run was over, for good. Now only
 that request is dropped, nothing of it goes out, and the AI may ask for something else.
+
+The person who approves types a long line. One wrong character, or a closed window, used to end the run as well. Now the
+program asks again, and after a lost connection the same question is still there. A "no" now counts even if it comes late.
 
 ## 2026-12-30 · A dead observer no longer looks like a quiet world
 

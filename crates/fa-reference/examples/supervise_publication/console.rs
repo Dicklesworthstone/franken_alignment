@@ -4,6 +4,7 @@ use super::config::{CLOCK_DOMAIN, Config, debug};
 use super::peers::PeerProfile;
 use super::workflow::clock;
 use fa_reference::ReadWitness;
+use fa_reference::action::ElapsedTick;
 use fa_reference::action::consequence::Consequence;
 use fa_reference::action::consequence::delivery::persistent::observed::reviewer::client::{
     ReviewClientProgress, ReviewerClient, ReviewerExpectation,
@@ -86,8 +87,11 @@ fn review_client(
                     return Err("unexpected human request identity".into());
                 }
                 let decision = decide(packet, &mut io::stdin().lock(), &mut io::stdout().lock())?;
-                if clock() >= packet.expires_at() {
-                    return Err("review expired before a decision was sent".into());
+                if !still_counts(decision, packet, clock()) {
+                    return Err(
+                        "the time to approve this is over; nothing was sent, and the request is cancelled"
+                            .into(),
+                    );
                 }
                 client.respond(decision).map_err(debug)?;
                 presented = true;
@@ -105,6 +109,15 @@ fn review_client(
     }
 }
 
+/// Only a yes has an end. A no counts whenever it comes, and whoever is asked about the
+/// same action later learns of it.
+fn still_counts(decision: ReviewDecision, packet: &ReviewPacket, now: ElapsedTick) -> bool {
+    decision != ReviewDecision::Approve || now < packet.expires_at()
+}
+
+/// Ask until one of the three lines is there. A typing mistake sends nothing and costs
+/// nothing. Text that the person pastes cannot answer by accident: the line needs this
+/// offer's random characters, which nobody could know when that text was written.
 pub fn decide<R: BufRead, W: Write>(
     packet: &ReviewPacket,
     input: &mut R,
@@ -126,35 +139,43 @@ pub fn decide<R: BufRead, W: Write>(
         "Enter exactly APPROVE {identity}, REJECT {identity}, or REVOKE {identity}."
     )
     .map_err(debug)?;
+    let left = packet.expires_at().0.saturating_sub(clock().0) / 1000;
+    writeln!(
+        output,
+        "An approval counts for another {left} seconds. A rejection also counts later."
+    )
+    .map_err(debug)?;
     writeln!(output, "Blank input or EOF sends no decision.").map_err(debug)?;
-    output.flush().map_err(debug)?;
-    let mut line = Vec::new();
-    Read::take(&mut *input, 513)
-        .read_until(b'\n', &mut line)
-        .map_err(debug)?;
-    if line.len() > 512 {
-        return Err("decision line exceeds its limit; nothing sent".into());
-    }
-    if line.last() != Some(&b'\n') {
-        return Err("EOF before a complete decision line; nothing sent".into());
-    }
-    if line.last() == Some(&b'\n') {
-        line.pop();
-    }
-    if line.last() == Some(&b'\r') {
-        line.pop();
-    }
-    let line = std::str::from_utf8(&line).map_err(debug)?;
-    for (verb, decision) in [
-        ("APPROVE", ReviewDecision::Approve),
-        ("REJECT", ReviewDecision::Reject),
-        ("REVOKE", ReviewDecision::Revoke),
-    ] {
-        if line == format!("{verb} {identity}") {
-            return Ok(decision);
+    loop {
+        output.flush().map_err(debug)?;
+        let mut line = Vec::new();
+        Read::take(&mut *input, 513)
+            .read_until(b'\n', &mut line)
+            .map_err(debug)?;
+        if line.len() > 512 {
+            return Err("decision line exceeds its limit; nothing sent".into());
         }
+        if line.pop() != Some(b'\n') {
+            return Err("EOF before a complete decision line; nothing sent".into());
+        }
+        if line.last() == Some(&b'\r') {
+            line.pop();
+        }
+        for (verb, decision) in [
+            ("APPROVE", ReviewDecision::Approve),
+            ("REJECT", ReviewDecision::Reject),
+            ("REVOKE", ReviewDecision::Revoke),
+        ] {
+            if line == format!("{verb} {identity}").as_bytes() {
+                return Ok(decision);
+            }
+        }
+        writeln!(
+            output,
+            "That is none of the three lines, so nothing was sent. Enter one of them again."
+        )
+        .map_err(debug)?;
     }
-    Err("no exact, explicit decision for this offer; nothing sent".into())
 }
 
 pub fn render<W: Write>(packet: &ReviewPacket, output: &mut W) -> io::Result<()> {

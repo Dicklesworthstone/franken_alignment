@@ -590,6 +590,9 @@ mod sequential;
 #[path = "tests/looks.rs"]
 mod looks;
 
+#[path = "tests/answers.rs"]
+mod answers;
+
 #[path = "tests/expiries.rs"]
 mod expiries;
 

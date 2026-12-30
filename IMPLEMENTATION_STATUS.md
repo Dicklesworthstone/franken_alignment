@@ -1,5 +1,18 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-30 · A typing mistake by the person no longer ends the run
+
+**Written, not yet tested.** The person approves by typing a line with 64 random characters. After a mistake in it the program
+ended, the service saw a broken connection and stopped the AI's whole run for good. A closed terminal and an approval after
+`human.max_validity_ms` did the same. After that time the program also kept back a "no", which the service would have taken, so
+that nobody who was asked later heard of it (`franken_alignment-control-proof-4i1u.36`,
+[guide](docs/SUPERVISED_PUBLICATION_COMMAND.md#invocation), FA-017).
+
+Now the program asks again after a mistake and says how long an approval still counts. After a broken connection the same
+question stays open for the same person, with the same expiry. A late approval, or a person who does not come back, costs the
+request and not the run. A "no" is sent and recorded whenever it comes. The person's own connections stay limited, and strangers
+at that socket still count.
+
 ## 2026-12-30 · A request that expires no longer ends the run
 
 **Written, not yet tested.** The AI gives every request its own time. If the person did not answer within it, or an operator
