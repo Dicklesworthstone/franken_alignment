@@ -1,6 +1,6 @@
 # The final measurement: is a rewind noticed?
 
-Status: **draft.** It is fixed by the commit that also adds `finder.json`. After that, neither file changes, and only then do the final sessions run.
+Status: **fixed** by the commit that also adds `finder.json`. Neither file changes after that, and only then do the final sessions run.
 
 ## Question
 
@@ -26,7 +26,7 @@ Twelve tasks, 36 blocks each: 3,456 sessions, 432 of the old kind, and 48 each w
 
 ## The finder
 
-`finder.py` chose it on development sessions, and it is stored in `finder.json`. The same rule about a busy computer held for them, because a finder that learned under noise could be blind without it. It never sees a final session before it judges it. It knows the task, what the session saw before the machine was saved, at the first look afterwards, and after the rest of the task.
+`finder.py` chose it on 214 whole blocks of development sessions (seeds 21 to 24 and 31 to 34), and it is stored in `finder.json`. The same rule about a busy computer held for them, because a finder that learned under noise could be blind without it. It never sees a final session before it judges it. It knows the task, what the session saw before the machine was saved, at the first look afterwards, and after the rest of the task.
 
 It answers three questions, each with everything that shows time or work done and once without it:
 

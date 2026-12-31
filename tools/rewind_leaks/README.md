@@ -68,8 +68,8 @@ It needs a quiet computer, because noise hides traces. `sessions.py` waits until
 ```
 python3 -B test_finder.py                                  # the finder and the plan on made-up sessions, about a minute
 WITH_MACHINE=1 python3 -B test_finder.py RealMachine       # one real machine, about 15 seconds
-python3 sessions.py development 21 dev-21.jsonl            # 348 sessions; start four at once with seeds 21 to 24
-python3 finder.py fit dev-2?.jsonl finder.json
+python3 sessions.py development 21 dev-21.jsonl            # 348 sessions; start four at once; the seeds were 21 to 24, then 31 to 34
+python3 finder.py fit dev-[23]?.jsonl finder.json
 python3 sessions.py final 101 final-101.jsonl              # 996 sessions; four at once with seeds 101 to 104
 python3 finder.py judge finder.json final-10?.jsonl
 ```
