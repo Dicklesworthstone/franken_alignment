@@ -189,7 +189,8 @@ fn a_gap_a_wrong_name_or_a_hidden_fact_is_refused() {
         (
             "an approved name and version with another content",
             |root| {
-                let row = object(row(root, "packages", "name", "cfg-if"));
+                // The inventory also holds 1.0.4, which nobody approved.
+                let row = object(row(root, "packages", "id", "cfg-if 1.0.5"));
                 row.insert("checksum".to_owned(), word(&"0".repeat(64)));
             },
             "outside_without_approval must be",

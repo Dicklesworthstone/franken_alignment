@@ -58,10 +58,10 @@ impl Sandbox {
         // Roadmap evidence can name any retained contract or operator source.
         // Mirror those real inputs before applying exactly one mutation.
         copy_tree(&source.join("docs"), &root.join("docs"));
-        copy_file(
-            &source.join("registry/foundation_audit.json"),
-            &root.join("registry/foundation_audit.json"),
-        );
+        for name in ["foundation_audit.json", "foundation_closures.json"] {
+            let file = Path::new("registry").join(name);
+            copy_file(&source.join(&file), &root.join(&file));
+        }
         copy_tree(
             &source.join("crates/fa-reference"),
             &root.join("crates/fa-reference"),

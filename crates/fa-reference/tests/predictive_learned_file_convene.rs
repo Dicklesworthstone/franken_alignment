@@ -572,22 +572,40 @@ fn rewind(case: &mut Case, saved: &FileLearnedStreamCheckpoint) -> Result<(), Jo
 
 /// A forecast that is still open would make a second review wrong: nobody could say yet what
 /// comes of it. An owner never gets there, because it takes no further forecast while a message
-/// or a Finish is held. Having tried costs the held one nothing.
+/// or a Finish is held.
+///
+/// While a message is held, the question itself is out of place. Nothing is recorded, and the
+/// second review goes on. While a Finish is held, the refusal is recorded. The second review was
+/// offered for the record as it was before, so it no longer begins and the Finish stays held.
 #[test]
-fn a_held_message_or_finish_takes_no_further_forecast_and_still_gets_its_second_review() {
+fn a_held_message_or_finish_takes_no_further_forecast() {
     for owned in [false, true] {
         for mode in [Mode::Fixed, Mode::Reserved] {
             for finish in [false, true] {
                 let (mut case, port, _grant) = Case::held(owned, mode, finish, &[b"allow"]);
                 let proof = PredictorProof::capture(&case);
                 assert_eq!(proof.evidence.pending_attempt, None);
-                {
+                let (recorded, executions) = {
                     let mut host = case.run.supervisor_mut().host_mut().unwrap();
+                    let before = host.inspect();
                     let further = fixture::forecast(&mut host, &case.observer, owned, REQUEST + 1);
                     assert!(further.is_err(), "owned: {owned}, finish: {finish}");
                     assert!(host.request_status(REQUEST + 1).is_err());
-                }
+                    (host.revision() != before.revision, before.executions)
+                };
+                assert_eq!(recorded, finish, "owned: {owned}");
                 assert_eq!(PredictorProof::capture(&case), proof);
+                if finish {
+                    blocked(&port, NEXT_ROUND);
+                    assert!(
+                        case.run
+                            .request_human_approval(9001, ElapsedTick(40), ElapsedTick(1))
+                            .is_err()
+                    );
+                    let host = case.run.supervisor().host().unwrap();
+                    assert_eq!(host.inspect().executions, executions);
+                    continue;
+                }
                 let selected = command(&port, NEXT_ROUND);
                 receipt(&port, selected);
                 let ticket = case.run.take_pending_convene().unwrap().unwrap();
