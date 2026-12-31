@@ -1,10 +1,18 @@
 # Changelog
 
-## 2026-12-31 · One wrong test among 7,469
+## 2026-12-31 · An AI's machine can be put back without leaving a trace that our test finds
 
-The library and integration tests of an earlier state from yesterday have run: 7,468 passed, one failed. The test wanted to take
-the AI back to its prompt after it had already written something, with a prediction in force. The gate refuses that on purpose.
-The test now expects the refusal.
+If an AI tries something forbidden, its whole machine can be put back to an earlier moment. In 3,984 sessions, a program that was
+fixed beforehand could not tell whether that had happened: it was right 49% of the time, and guessing gives 50%. One step makes the
+difference: the saved state has to be loaded in every session, also when nothing happened. Without that step the program was right
+56% of the time. This is one kind of machine on one computer, and no AI took part. Anything the AI can see outside its machine still
+tells it.
+
+## 2026-12-31 · The new code compiles
+
+After two days without room on the build machines, the new code compiles without warnings. 8,625 tests passed and 21 failed, for
+four reasons. All four were mistakes in the tests, and they are corrected. One of them taught us something: if somebody asks for
+another prediction while the end of a conversation is held, the gate refuses and records that, and the second review no longer begins.
 
 ## 2026-12-30 · Corrections before the first build
 

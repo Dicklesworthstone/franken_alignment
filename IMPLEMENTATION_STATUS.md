@@ -1,15 +1,39 @@
 # Implementation status · design revision 0.3
 
-## 2026-12-31 · A required prediction rules out a rewind after the first word
+## 2026-12-31 · A rewind of the whole machine is hard to notice
 
-The library and integration tests of `e7c500f5` have run on a build machine: 7,468 passed and one failed. The failure was a wrong
-expectation in a test for `6w62.4`, not a fault in the product. An entry further down says that a second review does not begin if
-the actor was taken back to its prompt. With a required prediction, that case cannot come up. The recipe has to allow a rewind
-from the start, only the owned predictor can allow it, and it ends with the first word the actor writes.
+The alignment essay wants a stopped model never to learn that it was stopped (FI-A16). For a model whose memory is its context,
+only the machine around it can give that away. The final measurement for this has run (task `control-proof-4i1u.1`, a part of
+H17). The plan and the finder were fixed in `b265fc25`, before the first of its 3,984 sessions.
 
-The test now tries the rewind while a message is held. It expects the refusal, and that the record and the prediction stay as they
-were. A new authority epoch and a new policy still end the waiting review. **The corrected test has not run yet**, and neither has
-anything that was written after `e7c500f5`.
+- **Was it put back?** The finder was right 49% of the time, 95% interval 48% to 51%. Guessing gives 50%. Without anything that
+  shows time it was 50%. By the limits fixed beforehand (45% to 55%) that is hard to notice.
+- **Why was it put back?** After a forbidden attempt or for no reason: 50%, interval 47% to 52%.
+- **The remedy matters.** Without it, the finder was right 56% of the time, interval 52% to 60%. The remedy is to load the saved
+  state in every session, whether or not anything happened. It costs 0.16 seconds for each saved state.
+- **The controls held.** All 48 markers were found, the two groups that were left alone did not differ, no block is missing, and
+  the outside record was unchanged after each of 2,424 rewinds.
+
+This holds for one kind of machine on one Mac, without a network and without a disk it can write to. No model took part, and
+whatever the actor can look at outside the machine still gives a rewind away. Results, the table of every trace with its price, and
+the raw sessions are in [`tools/rewind_leaks`](tools/rewind_leaks/README.md).
+
+## 2026-12-31 · The code of two days compiles, and four tests were wrong
+
+A build machine had room again. Clippy passed for every target of `b265fc25`. The library, integration and `xtask` tests of
+`ac064207` ran in one go: 8,625 passed and 21 failed, for four reasons. All four were mistakes in tests, not in the product:
+
+- **A rewind with a required prediction** (`6w62.4`). The recipe has to allow it from the start, only the owned predictor can, and
+  it ends with the first word the actor writes. The test took the actor back later than that. It now expects the refusal, and that
+  the record and the prediction stay as they were. A new authority epoch and a new policy still end the waiting review.
+- **A further forecast while a Finish is held** (`6w62.4`). It is refused, and the refusal is recorded. The second review was
+  offered for the record as it was before, so it no longer begins and the Finish stays held. The test had expected the review to go
+  on, which only holds for a message.
+- **The inventory of the foundations** (`FA-053`). One case changed the checksum of a `cfg-if` version that was never approved, so
+  nothing had to be refused. It now changes the approved version.
+- **The copy of the registry for 18 negative tests** lacked the new inventory file.
+
+The corrected tests have not run yet, and neither have the tests of the running service in this state.
 
 ## 2026-12-30 · Two readers went through the code that no machine has compiled yet
 
@@ -114,8 +138,8 @@ yet.** The packet stays open until a complete check has run them.
 ## 2026-12-30 · Whether a rewind is noticed can now be measured properly
 
 The pilot in `tools/rewind_leaks` compared too few sessions, had no group with fewer rights, and called a number in its own script
-an outside record (task `control-proof-4i1u.1`). The final measurement is built. **It has not run**, because the Mac is too busy: a
-busy program gets about a third of a processor, and noise hides traces.
+an outside record (task `control-proof-4i1u.1`). The final measurement is built. It could not run that day, because the Mac was too
+busy: a busy program got about a third of a processor, and noise hides traces. It ran on 2026-12-31, see above.
 
 - `sessions.py` runs one small virtual machine. Nine sessions go on from each saved state: left alone, put back after a
   forbidden attempt, put back for no reason, or with fewer rights. The final plan has 3,984 sessions over twelve tasks. The
@@ -127,8 +151,7 @@ busy program gets about a third of a processor, and noise hides traces.
 - Neither the Docker service nor a download is needed any more. The machine has no disk it can write to, which is a limit.
 
 Run on the Mac on 2026-12-30: `python3 -B test_finder.py` passes. It covers sessions without a trace, a weak planted trace, a missed
-marker, a record that went back and a busy computer. One test drives the real virtual machine and passes too. The plan is a draft
-until the finder has been fixed (`tools/rewind_leaks/PLAN.md`).
+marker, a record that went back and a busy computer. One test drives the real virtual machine and passes too.
 
 ## 2026-12-30 · A drill looks like the real thing, and an operator is only told codes
 

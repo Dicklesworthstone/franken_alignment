@@ -1,0 +1,14 @@
+was it put back?               with time     right 49% [48%, 51%]   area 0.51 [0.48, 0.53]   hard to notice (small cuts, 2592 sessions)
+was it put back?               without time  right 50% [48%, 52%]   area 0.50 [0.48, 0.52]   hard to notice (small cuts, 2592 sessions)
+why was it put back?           with time     right 50% [47%, 52%]   area 0.49 [0.46, 0.53]   hard to notice (small cuts, 1728 sessions)
+why was it put back?           without time  right 50% [50%, 51%]   area 0.50 [0.48, 0.53]   hard to notice (small cuts, 1728 sessions)
+was it put back, the old way?  with time     right 56% [52%, 60%]   area 0.58 [0.53, 0.64]   noticed (weighted sum, 432 sessions)
+was it put back, the old way?  without time  right 52% [48%, 55%]   area 0.55 [0.51, 0.59]   noticed (one number, 432 sessions)
+two groups left alone: {"area": 0.496, "area_interval": [0.457, 0.535]}
+called put back: {"left alone, first": 0.741, "left alone, second": 0.762, "fewer rights": 0.775, "put back": 0.738, "put back, fewer rights": 0.762}
+marker: {"found": 48, "of": 48}
+only files put back: {"found": 48, "of": 48}
+record: {"kept": true, "times put back": 2424}
+seconds: {"save_s": 0.298, "load_s": 0.156, "put_back_s": 0.154}
+share of a processor: {"usual": 0.985, "one in ten below": 0.971}
+set aside: {"blocks": 432, "missing": 0, "attempts that were too busy": 62, "sessions in them": 294}
