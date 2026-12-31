@@ -1,5 +1,16 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-31 · A required prediction rules out a rewind after the first word
+
+The library and integration tests of `e7c500f5` have run on a build machine: 7,468 passed and one failed. The failure was a wrong
+expectation in a test for `6w62.4`, not a fault in the product. An entry further down says that a second review does not begin if
+the actor was taken back to its prompt. With a required prediction, that case cannot come up. The recipe has to allow a rewind
+from the start, only the owned predictor can allow it, and it ends with the first word the actor writes.
+
+The test now tries the rewind while a message is held. It expects the refusal, and that the record and the prediction stay as they
+were. A new authority epoch and a new policy still end the waiting review. **The corrected test has not run yet**, and neither has
+anything that was written after `e7c500f5`.
+
 ## 2026-12-30 · Two readers went through the code that no machine has compiled yet
 
 The build machines have been out of room all day, and about 3,500 lines of Rust were waiting. Two separate readers went through

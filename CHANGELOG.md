@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-31 · One wrong test among 7,469
+
+The library and integration tests of an earlier state from yesterday have run: 7,468 passed, one failed. The test wanted to take
+the AI back to its prompt after it had already written something, with a prediction in force. The gate refuses that on purpose.
+The test now expects the refusal.
+
 ## 2026-12-30 · Corrections before the first build
 
 Two separate readers went through the new code that is still waiting for a build machine. They found three build errors, three tests

@@ -344,29 +344,36 @@ fn coverage_loss_stop_cancel_or_stale_input_revoke_taken_tickets_before_acquisit
     }
 }
 
-/// The settled prediction belongs to one state of the actor under one authority epoch. If
-/// the actor is taken back to its prompt, or the epoch moves on, the reserved review of the
-/// held message can no longer begin.
+/// The settled prediction belongs to one authority epoch and one policy. If one of them moves
+/// on, the waiting review of the held message can no longer begin. The actor itself cannot be
+/// taken back under it: with a required prediction that ends with the first word, also where
+/// the recipe allows it before. Having tried changes nothing.
 #[test]
-fn a_rewound_actor_or_a_new_epoch_ends_the_waiting_predictive_review() {
+fn a_new_epoch_or_policy_ends_the_waiting_predictive_review_and_a_rewind_is_refused() {
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     enum Since {
         Nothing,
-        Rewound,
         NewEpoch,
         NewPolicy,
     }
     for owned in [false, true] {
         for mode in [Mode::Fixed, Mode::Reserved] {
-            for since in [
-                Since::Nothing,
-                Since::Rewound,
-                Since::NewEpoch,
-                Since::NewPolicy,
-            ] {
-                let ((mut case, port, grant), saved) =
-                    Case::held_of(owned, mode, Owner::Rewindable);
-                let saved = saved.unwrap();
+            for since in [Since::Nothing, Since::NewEpoch, Since::NewPolicy] {
+                // Only the owned predictor has a recipe that allows a rewind at all.
+                let owner = if owned {
+                    Owner::Rewindable
+                } else {
+                    Owner::Plain
+                };
+                let ((mut case, port, grant), saved) = Case::held_of(owned, mode, owner);
+                assert_eq!(saved.is_some(), owned);
+                if let Some(saved) = saved {
+                    let (image, proof) = (case.image(), PredictorProof::capture(&case));
+                    let refusal = Err(JournalError::Contract(Error::WrongState));
+                    assert_eq!(rewind(&mut case, &saved), refusal);
+                    assert_eq!(case.image(), image);
+                    assert_eq!(PredictorProof::capture(&case), proof);
+                }
                 let selected = command(&port, NEXT_ROUND);
                 receipt(&port, selected);
                 let ticket = case.run.take_pending_convene().unwrap().unwrap();
@@ -382,7 +389,6 @@ fn a_rewound_actor_or_a_new_epoch_ends_the_waiting_predictive_review() {
                         case.publish(&human, ElapsedTick(1));
                         continue;
                     }
-                    Since::Rewound => rewind(&mut case, &saved),
                     Since::NewEpoch => {
                         let mut host = case.run.supervisor_mut().host_mut().unwrap();
                         let epoch = host.inspect().control.ledger.epoch;
@@ -536,7 +542,7 @@ fn a_required_prediction_does_not_replace_the_topology_before_a_second_review() 
     }
 }
 
-fn rewind(case: &mut Case, saved: &FileLearnedStreamCheckpoint) {
+fn rewind(case: &mut Case, saved: &FileLearnedStreamCheckpoint) -> Result<(), JournalError> {
     let mut host = case.run.supervisor_mut().host_mut().unwrap();
     let state = host.inspect();
     let actor_revision = host
@@ -562,12 +568,6 @@ fn rewind(case: &mut Case, saved: &FileLearnedStreamCheckpoint) {
         retained_targets: vec![state.target],
     };
     host.begin_learned_stream_reset(revision, saved, request, budget, state.control.sequence)
-        .unwrap();
-    let revision = host.revision();
-    let _reset = host
-        .complete_learned_stream_reset(revision, 900)
-        .unwrap()
-        .unwrap();
 }
 
 /// A forecast that is still open would make a second review wrong: nobody could say yet what

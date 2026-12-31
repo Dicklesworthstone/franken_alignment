@@ -307,7 +307,7 @@ fn launch(
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Owner {
     Plain,
-    /// Its actor can be taken back to its prompt.
+    /// Its actor can be taken back to its prompt, before its first word.
     Rewindable,
     /// The message may go out only on current evidence.
     WithEvidence,
@@ -353,6 +353,9 @@ impl Submitted {
             profile = ordinary::restartable(profile);
         }
         let mut config = recipe(owned, crossing, if finish { 2 } else { 1 });
+        if owner == Owner::Rewindable {
+            config = config.with_owned_forecast_stream_restart_audit().unwrap();
+        }
         if owner == Owner::WithEvidence {
             config = config
                 .with_required_publication_validation(ordinary::evidence_required())
