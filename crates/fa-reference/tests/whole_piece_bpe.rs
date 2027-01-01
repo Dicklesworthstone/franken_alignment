@@ -31,7 +31,7 @@ fn whole_piece_lookup_changes_original_ids_without_changing_rank_or_vocabulary()
         assert_eq!(old.tokens(), &[256, 116]);
         assert_eq!(old.spans(), &[0..2, 2..3]);
         assert_eq!(exact.tokens(), &[258]);
-        assert_eq!(exact.spans(), &[0..3]);
+        assert_eq!(exact.spans(), std::slice::from_ref(&(0..3)));
         assert_eq!(exact.source(), b"abc");
         assert_eq!(whole.decode(exact.tokens(), 3).unwrap(), b"abc");
         assert_eq!(
@@ -182,7 +182,7 @@ fn whole_piece_bos_preserves_empty_and_literal_control_provenance() {
     assert_eq!(result.spans(), &[0..0, 0..3, 3..6, 6..9]);
     let empty = whole.encode(b"", TokenizationBudget::default()).unwrap();
     assert_eq!(empty.tokens(), &[CONTROL]);
-    assert_eq!(empty.spans(), &[0..0]);
+    assert_eq!(empty.spans(), std::slice::from_ref(&(0..0)));
     assert_eq!(empty.work(), TokenizationWork::default());
 }
 

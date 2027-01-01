@@ -1,7 +1,6 @@
 //! The original complete trained binding must notice a grammar-only change even
 //! when the selected input happens to have identical token IDs in every profile.
 #[path = "../support/bound_kv_monitor.rs"]
-#[allow(dead_code, unused_imports)]
 mod trained;
 use fa_reference::Error;
 use fa_reference::action::consequence::activation::{

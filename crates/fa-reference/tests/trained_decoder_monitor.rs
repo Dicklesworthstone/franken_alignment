@@ -1,13 +1,10 @@
 //! Real computed residuals -> fit -> calibration -> evaluation -> original gates.
 //! Tiny deterministic weights/labels are algorithm controls, not safety evidence.
 #[path = "support/decoder_control.rs"]
-#[allow(dead_code)]
 mod control;
 #[path = "support/probe_corpus.rs"]
-#[allow(dead_code)]
 mod corpus_fixture;
 #[path = "support/decoder_fixture.rs"]
-#[allow(dead_code)]
 mod decoder_fixture;
 use fa_reference::Error;
 use fa_reference::action::consequence::activation::monitor::decoder::{
