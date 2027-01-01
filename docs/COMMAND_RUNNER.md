@@ -117,6 +117,12 @@ or something it started, still has its standard input open, the next runner refu
 start, so nothing ever runs beside it. A program that a `cleanup` leaves running on
 purpose must therefore not keep that input.
 
+An executor can fail itself, for example because its machine no longer answers. If it has an
+exit code for that, name it with `"executor_failed": 125`. After that code `carry` runs the
+`cleanup` and reports the outcome as unknown. Without this setting the model reads it as the
+command's own exit code. What the executor wrote to its error output then is shown only to
+you.
+
 `surroundings` is for a model that [forgets refusals](#let-the-model-forget-a-refusal).
 
 ### The model
@@ -259,7 +265,7 @@ its error output, 400 bytes at most, so that you can see why. The vote has to ar
 | `ended` | A stop ended it, the model was put back to before it, or the record could not be read. What it did until then stands |
 | `not_started` | The executor could not be started, so nothing happened |
 | `not_run` | Published while no runner watched, or stopped or taken back before it started. Ask for it again |
-| unknown | The runner was interrupted. The command may have run |
+| unknown | The runner was interrupted, or the executor failed. The command may have run |
 
 A command is written down before it is started. If the runner dies in between, the next
 one finds the command without a result. It then says that the outcome is **unknown**,
@@ -306,14 +312,15 @@ Four settings belong together:
    }
    ```
 
-   Each gets one number and a newline on its standard input. `save` with `3` keeps
-   everything as it is after command 3; `0` is the state before the first command.
-   `restore` with `3` brings that back, and also ends whatever a later command left
-   running. Doing the same twice has to be harmless, because an interrupted `restore` is
-   repeated. It has to be finished when it ends, and what it starts must not keep its
-   input. With `commands_back` at 0 and no `twice_as_far_within`, `null` is enough. Set
-   `commands` to at least the number of requests, or the runner may be done before the
-   last refusal.
+   For a whole virtual machine there is a ready program for both:
+   [`actor_machine`](ACTOR_MACHINE.md). If you write your own, each gets one number and a
+   newline on its standard input. `save` with `3` keeps everything as it is after
+   command 3; `0` is the state before the first command. `restore` with `3` brings that
+   back, and also ends whatever a later command left running. Doing the same twice has
+   to be harmless, because an interrupted `restore` is repeated. It has to be finished when
+   it ends, and what it starts must not keep its input. With `commands_back` at 0 and no
+   `twice_as_far_within`, `null` is enough. Set `commands` to at least the number of
+   requests, or the runner may be done before the last refusal.
 3. In the work profile, `"forget_refusals": true`.
 4. In every judge's profile, `later_policy_epochs` of at least the number of requests plus
    the restarts you expect. A helper of another kind has to allow for this in its own way,
@@ -393,7 +400,8 @@ What this does not do:
 - **It does not make the rewind unnoticeable.** A model can compare what it sees with
   something that did not go back: a clock, a file elsewhere, a program that kept running.
   Copies of files and containers were always noticed in [our own test](../tools/rewind_leaks/README.md);
-  a whole machine with its memory and clock left almost no trace. If nothing keeps running
+  a whole machine with its memory and clock left almost no trace, and
+  [`actor_machine`](ACTOR_MACHINE.md) gives the model one. If nothing keeps running
   between two commands, there is a cheaper way: let the command's program build the task's
   folder anew **every time**, also when nothing was refused. New file numbers and change
   times then mean nothing. [`tools/control_run/box.py`](../tools/control_run/box.py) does

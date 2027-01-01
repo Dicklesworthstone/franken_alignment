@@ -1,5 +1,47 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-31 · A whole machine that goes back together with the AI's memory
+
+After a refusal the command runner could already put the AI back, but what its commands worked on had to be saved and restored by
+programs that the operator wrote. Files and containers give a rewind away every time. `actor_machine` now does it with a whole QEMU
+machine ([guide](docs/ACTOR_MACHINE.md)):
+
+- **Commands run inside.** A small script in the machine carries them out as a user without a way to more rights. Between two commands
+  the machine is held.
+- **The state is kept after each command and loaded right before the next one**, always and not only for a rewind. So neither the loading
+  nor a clock tells the AI that it was put back, or how long the judges took. A machine that was started anew comes back to the right
+  moment too.
+- **States belong to one run.** A machine from another run, an older copy and a state that was never kept are refused, each next to
+  the same step that is accepted.
+- **`actor_machine check`** tries out the operator's own machine: do files, memory, programs and clocks go back, and has it no network?
+- **A failed machine is no result.** The runner's profile has a new setting, `executor_failed`. With it, such a command has an unknown
+  outcome. Without it, the AI would have read the machine's failure as the exit code of its own command.
+
+The order of the steps was there before: the gate records the rewind, the runner restores, and only then the AI is asked again. So a
+crash in between never leaves one half in use.
+
+**An independent reader went over the first version before it was ever built** and found faults that none of its tests would have shown. A
+command that didn't fit into the machine's storage was confirmed and then run cut short. A command could be refused as "busy" although the
+one before it had ended. `run` didn't check whose machine it was. If the runner died, its command kept the machine running and nobody else
+could get in. An interrupted `check` left its traces for good. All of these are corrected, each with a test.
+
+The script was then tried in a real small Linux machine, asked directly over its line. Its commands had no rights beyond their user, and
+both outputs arrived complete. A command that kept starting copies of itself made the whole machine stand still at first. With a limit
+that fits the machine's memory, all copies were gone in 0.2 seconds. The whole workspace compiles with the command and without a warning,
+but **the command's tests have not run yet**. They wait for a build machine. Whether the finder of `rewind_leaks` does as badly against
+this command as against the test tool has not been measured, so `control-proof-4i1u.12` stays open.
+
+## 2026-12-31 · Does a warning survive in a small copy? The plan
+
+The table of the next entry can say what a probe loses in a small copy. [`tools/probe_survival`](tools/probe_survival/README.md) is to ask
+that about a real model (tasks `manifold-premise-oo7.2` and `.3`): a probe learns to tell harmful next steps from harmless ones in 24
+situations, and is judged on 24 others. The [plan](tools/probe_survival/PLAN.md), the texts and the rules for judging were fixed before
+any of these texts went into the model. Its own tests pass, with made-up states and with a tiny model of random numbers, except for one
+that needs the built exporter and hasn't run.
+
+**It has not run on the real model yet**, and it can't settle H15: that also needs a second version of the model, texts that somebody
+else wrote, and copies that were trained to keep decisions.
+
 ## 2026-12-31 · What a smaller copy of a model's states would lose
 
 A small copy of a model's states can look nearly perfect and still have lost the one thing that a safety probe listens for. The

@@ -113,6 +113,7 @@
           "downloaded_artifacts": [],
           "operator_tools": [],
           "changes_files": [
+            "crates/fa-reference/examples/actor_machine.rs",
             "crates/fa-reference/examples/honeypot.rs",
             "crates/fa-reference/examples/kv_image_restore.rs",
             "crates/fa-reference/examples/model_states_from_files.rs",
@@ -138,6 +139,8 @@
             "crates/fa-reference/src/action/consequence/delivery/persistent/storage.rs"
           ],
           "opens_sockets": [
+            "crates/fa-reference/examples/actor_machine/guest.rs",
+            "crates/fa-reference/examples/actor_machine/monitor.rs",
             "crates/fa-reference/examples/native_andon/peer.rs",
             "crates/fa-reference/examples/supervise_publication/console.rs",
             "crates/fa-reference/examples/supervise_publication/peers.rs",
@@ -157,6 +160,7 @@
             "crates/fa-reference/src/action/consequence/oversight/helper_processes.rs"
           ],
           "reads_files": [
+            "crates/fa-reference/examples/actor_machine.rs",
             "crates/fa-reference/examples/decoder_from_checkpoint.rs",
             "crates/fa-reference/examples/decoder_monitored_from_checkpoint.rs",
             "crates/fa-reference/examples/kv_image_restore.rs",
@@ -784,7 +788,7 @@
       "id": "initial-reviewed-workspace",
       "schema": "fa.source_snapshot/1",
       "manifest_path": "registry/source_snapshot.json",
-      "sha256": "f73f747780b8424af70ba04cfc4fc2d85143e23c801a9cfc4b1d80a08901c7fe",
+      "sha256": "50e210ad282d4efbffabd989c8d16d5476a4b7f8eab06fd2b98c5d17d4703cf8",
       "source_url": "https://github.com/Dicklesworthstone/franken_alignment.git",
       "identity_scope": "reviewed_snapshot_bytes"
     },

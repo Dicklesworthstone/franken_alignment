@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-31 · The AI's whole machine can go back with its memory
+
+If a model should forget that it was refused, its surroundings have to forget it too. The new command `actor_machine` gives it a whole
+virtual machine and puts that back with its files, memory, programs and clock. Each command begins from a state that was
+just loaded, so a rewind looks like any other step. You can try out your own machine beforehand. The tests have not run yet.
+
 ## 2026-12-31 · A small copy can look perfect and still miss every alarm
 
 Whoever watches a model from the inside would like to store its states in less space. The probe trainer now says what that would

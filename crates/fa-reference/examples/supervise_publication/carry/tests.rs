@@ -38,6 +38,7 @@ impl Place {
             state: self.0.join("state"),
             returns: self.0.join("returns"),
             executor: shell_in(&self.0.join("work"), &["-s"]),
+            failed: None,
             cleanup: None,
             surroundings: None,
             commands,
@@ -594,6 +595,41 @@ fn what_a_command_leaves_running_is_ended_by_the_cleanup_or_reported() {
     });
 }
 
+#[test]
+fn an_executor_that_failed_itself_leaves_an_unknown_outcome_and_not_an_exit_code() {
+    let commands = ["echo did it; exit 125", "exit 124"];
+    let place = Place::new();
+    let mut profile = place.profile(2);
+    let cleanup = ["-c", "echo cleaned >> effects"];
+    profile.cleanup = Some(shell_in(&place.0.join("work"), &cleanup));
+    profile.failed = Some(125);
+    let (_, result) = place.watch(&profile, place.published(0, &commands));
+    assert_eq!(result, Ok(()));
+    assert_eq!(place.outcome(1, commands[0]), Outcome::unknown());
+    // The next one ended by itself. Its leftovers end with the run.
+    let next = place.outcome(2, commands[1]);
+    assert_eq!(next.result.as_deref(), Some("exited"));
+    assert_eq!(next.status.as_deref(), Some("124"));
+    assert_eq!(place.effects(), "cleaned\ncleaned\n");
+
+    // Without the setting the same number is the command's own.
+    let place = Place::new();
+    let (_, result) = place.watch(&place.profile(1), place.published(0, &commands[..1]));
+    assert_eq!(result, Ok(()));
+    let outcome = place.outcome(1, commands[0]);
+    assert_eq!(outcome.status.as_deref(), Some("125"));
+    assert_eq!(text(&outcome, 0), "did it\n");
+
+    // If nobody can say that nothing of it still runs, there is no outcome yet.
+    let place = Place::new();
+    let mut profile = place.profile(1);
+    profile.failed = Some(125);
+    profile.cleanup = Some(shell_in(&place.0.join("work"), &["-c", "exit 1"]));
+    let (_, result) = place.watch(&profile, place.published(0, &commands[..1]));
+    assert!(result.unwrap_err().ends_with("may still run"));
+    assert!(!place.0.join("returns/1.json").exists());
+}
+
 /// Ends at once and leaves a program behind that has closed its input and output,
 /// so nothing shows the runner that it is still there.
 const LEAVE: &str = "sleep 50 </dev/null >/dev/null 2>&1 & echo $! > left";
@@ -930,7 +966,10 @@ fn the_largest_result_fits_and_the_profile_is_closed() {
     let profile = format!(
         r#"{{"schema":"fa.command-runner/1","state":"/state","returns":"/returns","executor":{program},"cleanup":null,"surroundings":null,"commands":64,"lifetime_ms":60000,"command_ms":1000,"output_bytes":65536,"poll_ms":5}}"#
     );
-    assert!(Profile::decode(profile.as_bytes()).is_ok());
+    assert_eq!(Profile::decode(profile.as_bytes()).unwrap().failed, None);
+    let failing = profile.replace("\"poll_ms\":5", "\"poll_ms\":5,\"executor_failed\":125");
+    let failing = Profile::decode(failing.as_bytes()).unwrap();
+    assert_eq!(failing.failed, Some(125));
     let both = format!(r#""surroundings":{{"save":{program},"restore":{program}}}"#);
     let full = profile
         .replace("\"cleanup\":null", &format!("\"cleanup\":{program}"))
@@ -970,6 +1009,9 @@ fn the_largest_result_fits_and_the_profile_is_closed() {
         ("\"surroundings\":null,", ""),
         ("\"poll_ms\":5", "\"poll_ms\":5,\"shell\":true"),
         ("runner/1", "runner/2"),
+        ("\"poll_ms\":5", "\"poll_ms\":5,\"executor_failed\":0"),
+        ("\"poll_ms\":5", "\"poll_ms\":5,\"executor_failed\":256"),
+        ("\"poll_ms\":5", "\"poll_ms\":5,\"executor_failed\":null"),
     ] {
         let changed = profile.replacen(from, to, 1);
         assert_ne!(changed, profile);

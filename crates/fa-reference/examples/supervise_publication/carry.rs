@@ -86,6 +86,9 @@ struct Profile {
     state: PathBuf,
     returns: PathBuf,
     executor: Program,
+    /// With this exit code the executor says that it failed itself, like a machine that no
+    /// longer answers. Nobody knows then what the command did.
+    failed: Option<i32>,
     /// Ends whatever the commands left running, such as what is in a container.
     cleanup: Option<Program>,
     surroundings: Option<Surroundings>,
@@ -121,6 +124,11 @@ impl Profile {
             Json::Null => None,
             both => Some(Surroundings::read(Fields::new(both, "surroundings")?)?),
         };
+        let failed = match fields.optional_u64("executor_failed")? {
+            None => None,
+            Some(code @ 1..=255) => Some(i32::try_from(code).map_err(debug)?),
+            Some(_) => return Err("executor_failed is an exit code from 1 to 255".into()),
+        };
         let commands = fields.u64("commands")?;
         let lifetime = fields.u64("lifetime_ms")?;
         let time = fields.u64("command_ms")?;
@@ -139,6 +147,7 @@ impl Profile {
             state,
             returns,
             executor,
+            failed,
             cleanup,
             surroundings,
             commands,
@@ -884,6 +893,17 @@ impl<'a> Runner<'a> {
                 eprintln!("command {command}: {}", error.0);
                 self.left = left;
                 Outcome::without_effect("not_started", CANNOT_START)
+            }
+            Ok(finished)
+                if profile
+                    .failed
+                    .is_some_and(|code| finished.ending == Ending::Exited(code)) =>
+            {
+                let why = finished.failure();
+                eprintln!("command {command}: the executor failed: {why}");
+                // As after the loss of a runner: no outcome before nothing of it runs.
+                self.clean_up(command)?;
+                Outcome::unknown()
             }
             Ok(finished) => {
                 if let Ending::Interrupted(reason) = &finished.ending {
