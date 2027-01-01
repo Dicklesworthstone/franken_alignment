@@ -867,7 +867,7 @@ fn is_test_file(path: &Path) -> bool {
 }
 
 fn declares_test(source: &str, name: &str, own_file: bool) -> bool {
-    let tokens = rust_tokens(source);
+    let tokens = rust_tokens_with_text(source);
     if !attributes_eligible(&inner_attributes_after(&tokens, 0)) {
         return false;
     }
@@ -1231,12 +1231,6 @@ fn rust_identifier(value: &str) -> bool {
     let mut bytes = value.bytes();
     matches!(bytes.next(), Some(byte) if byte == b'_' || byte.is_ascii_alphabetic())
         && bytes.all(|byte| byte == b'_' || byte.is_ascii_alphanumeric())
-}
-
-fn rust_tokens(source: &str) -> Vec<RustToken<'_>> {
-    let mut tokens = rust_tokens_with_text(source);
-    tokens.retain(|token| !matches!(token, RustToken::Text(_)));
-    tokens
 }
 
 pub(crate) fn rust_tokens_with_text(source: &str) -> Vec<RustToken<'_>> {

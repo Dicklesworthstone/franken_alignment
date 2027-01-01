@@ -48,6 +48,7 @@ mod toolchain_agreement;
 mod toolchain_identity;
 mod tracker_readiness;
 mod tracker_tools;
+mod unnoticed_crashes;
 mod unpacked_packages;
 #[cfg(test)]
 mod unpacked_packages_tests;
@@ -220,18 +221,26 @@ fn run(root: &Path, program: &str, arguments: &[&str]) -> Result<(), String> {
         "EXECUTE {program} {} with {SMALL_BUILD:?}",
         arguments.join(" ")
     );
-    let status = Command::new(program)
+    let mut child = Command::new(program)
         .args(arguments)
         .envs(SMALL_BUILD)
         .current_dir(root)
-        .status()
+        .stderr(Stdio::piped())
+        .spawn()
         .map_err(|e| format!("Cannot execute {program}: {e}"))?;
+    let errors = child.stderr.take().ok_or("Its output is missing")?;
+    let passed_on = unnoticed_crashes::pass_on(errors, std::io::stderr());
+    let status = child
+        .wait()
+        .map_err(|e| format!("Cannot wait for {program}: {e}"))?;
+    let panics = passed_on.map_err(|e| format!("Cannot pass on what {program} says: {e}"))?;
     if !status.success() {
         return Err(format!(
             "{program} {} failed: {status}",
             arguments.join(" ")
         ));
     }
+    unnoticed_crashes::refuse(arguments, &panics)?;
     println!("PASS executed_command: {program} {}", arguments.join(" "));
     Ok(())
 }
