@@ -1,5 +1,11 @@
 # Changelog
 
+## 2027-01-01 · The last check before sending lasts for a whole run
+
+Before an action goes out, the gate looks once more whether anything that the judges relied on has changed. A run with
+this check could do 16 actions and then nothing more. Now it can do 128, like every other run. What the check costs
+while rules and evidence keep changing is measured by a new test.
+
 ## 2027-01-01 · A host has to say which tensor it shows
 
 The system can read numbers from inside a model as a warning sign. The program that runs the model now has to say exactly which numbers it
@@ -393,7 +399,9 @@ New tests make 17 kinds of change at every moment between the yes and the receip
 stop the action, even if the change is undone right away. The old yes is never adapted to the new state. The judges have
 to look again. A change that no judgment depends on must not stop anything.
 
-## 2026-12-29 · Everything the AI can send, damaged in thousands of ways
+## 2026-12-29 · What the AI can send, damaged in thousands of ways
+
+*Corrected on 2027-01-01: two kinds of messages were missing at first. They are included now.*
 
 An AI that is smarter than us will look for a message that the gate misreads. New tests look for it first. They take
 valid messages, damage them (a field twice, a number with a zero in front, a list inside a list inside a list, a length

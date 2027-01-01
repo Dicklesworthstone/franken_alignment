@@ -24,7 +24,8 @@ check is `RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --locked -p xtask -- check`
 Before the first proposal, call `enable_publication_validation(PublicationLimits)`
 on the delivery or oversight broker. The configured profile applies to every
 subsequent proposal and cannot be disabled or widened. The lifetime binding
-capacity is at most `MAX_PUBLICATION_BINDINGS` (16); rejection occurs before a
+capacity is at most `MAX_PUBLICATION_BINDINGS` (128, as many as a run can have
+deliveries); rejection occurs before a
 new proposal is inserted, and cancellation does not reopen that capacity.
 
 After `propose`, use its **controller-produced frozen action**, including the

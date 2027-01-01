@@ -24,7 +24,13 @@ use std::collections::BTreeMap;
 
 /// Lifetime bound; cancelled attempts are not evicted to reopen capacity or
 /// erase their requirements. Each input and judgment has its own type bounds.
-pub const MAX_PUBLICATION_BINDINGS: usize = 16;
+/// A run has room for as many deliveries, and the index of changes for as many judgments.
+pub const MAX_PUBLICATION_BINDINGS: usize = 128;
+const _: () = assert!(
+    MAX_PUBLICATION_BINDINGS == super::MAX_DELIVERIES
+        && MAX_PUBLICATION_BINDINGS
+            == crate::witness::refinement::index::routing::MAX_ROUTED_JUDGMENTS
+);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PublicationLimits {

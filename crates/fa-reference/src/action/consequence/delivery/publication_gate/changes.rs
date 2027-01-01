@@ -182,7 +182,7 @@ impl PublicationGate {
             spent = report.spent;
             match report.candidates {
                 Ok(ids) => {
-                    // At most 16 slots: bounded set union, no value comparisons.
+                    // As many slots as bindings: bounded set union, no value comparisons.
                     for (position, (id, slot)) in self.slots.iter().enumerate() {
                         selected[position] = slot.judgment.is_none() || ids.contains(id);
                     }

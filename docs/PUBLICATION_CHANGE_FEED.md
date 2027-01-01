@@ -24,12 +24,12 @@ are conservatively selected by EVERY notice, even when they also carry structure
 requirements; structured precision cannot narrow a whole-helper dependency.
 
 The standalone reverse index holds at most 128 judgments and 8,192 dependency
-postings. The delivery consumer uses its existing lifetime maximum of 16 bindings
+postings. The delivery consumer uses its existing lifetime maximum of 128 bindings
 and at most 64 dependencies per binding. It retains no value payloads. Admission
 can temporarily hold old and replacement footprint arrays; notification lookup
 has a fixed-size candidate mask. Every inspected search/registration record and
 output ID is charged before use. Limits cover logical record steps/bytes, not CPU,
-wall time, total RSS or journal encoding/replay. A bounded 16-slot union/withdrawal
+wall time, total RSS or journal encoding/replay. A bounded 128-slot union/withdrawal
 is additional consumer work. Worst-case overlapping ranges may visit all postings;
 lookup exhaustion returns NO partial candidate set.
 

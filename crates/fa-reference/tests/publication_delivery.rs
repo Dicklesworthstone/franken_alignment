@@ -1,10 +1,15 @@
 //! The optional FA-062 gate is consumed by real review/permit/endpoint paths.
 //! Fixtures exercise a bounded reference endpoint, not provider authentication.
 use fa_reference::action::consequence::congress::{CongressPolicy, MemberPolicy};
-use fa_reference::action::consequence::delivery::publication_gate::{
-    PublicationInputs, PublicationLimits,
+use fa_reference::action::consequence::delivery::publication_gate::changes::{
+    ChangeRouting, PublicationChange, PublicationChangePolicy,
 };
-use fa_reference::action::consequence::delivery::{EndpointOutcome, PublicationEndpoint};
+use fa_reference::action::consequence::delivery::publication_gate::{
+    MAX_PUBLICATION_BINDINGS, PublicationInputs, PublicationLimits,
+};
+use fa_reference::action::consequence::delivery::{
+    EndpointOutcome, MAX_DELIVERIES, PublicationEndpoint,
+};
 use fa_reference::action::consequence::gate::TargetCeiling;
 use fa_reference::action::consequence::gate::containment::session::policy::controller::ControllerConfig;
 use fa_reference::action::consequence::gate::containment::session::policy::{Policy, Predicate};
@@ -34,6 +39,7 @@ use fa_reference::product_frontier::{
 use fa_reference::reducer::Caps;
 use fa_reference::round::Verdict;
 use fa_reference::witness::refinement::RefinementBudget;
+use fa_reference::witness::refinement::index::routing::{RoutingBudget, WitnessChange};
 use fa_reference::witness::{
     AdapterDomainInput, DomainClosure, DomainProjection, QueryRole, SnapshotEntry, WitnessJudgment,
     WitnessRequest, WitnessSnapshot,
@@ -88,13 +94,14 @@ fn limits() -> PublicationLimits {
         },
     }
 }
+const PROJECTION: ProjectionKey = ProjectionKey {
+    source: 1,
+    branch: 4,
+    projection: 3,
+    source_epoch: 4,
+};
 fn structured(revision: u64, epoch: u64, keys: &[u64]) -> (WitnessSnapshot, ProductFrontiers) {
-    let key = ProjectionKey {
-        source: 1,
-        branch: 4,
-        projection: 3,
-        source_epoch: 4,
-    };
+    let key = PROJECTION;
     let mut frontiers = ProductFrontiers::new(1, 8).unwrap();
     frontiers
         .accept(key, FrontierStage::Authenticated, 1)
@@ -134,6 +141,14 @@ struct Fixture {
 }
 impl Fixture {
     fn new(limits: Option<PublicationLimits>, human: bool) -> Self {
+        Self::following(limits, human, None)
+    }
+
+    fn following(
+        limits: Option<PublicationLimits>,
+        human: bool,
+        changes: Option<PublicationChangePolicy>,
+    ) -> Self {
         let contracts = CommitteeContract::new(BTreeMap::from([(
             "helper".to_owned(),
             HelperContract::new(
@@ -153,7 +168,7 @@ impl Fixture {
         let config = ControllerConfig {
             scope: scope(),
             total: 100,
-            max_attempts: 16,
+            max_attempts: MAX_PUBLICATION_BINDINGS + 1,
             actor: ActorState::new(
                 RestartProfile {
                     id: 1,
@@ -201,10 +216,14 @@ impl Fixture {
             },
             narrowed_targets: TargetCeiling::new(&[target()]).unwrap(),
         };
-        let mut endpoint = PublicationEndpoint::new(target(), b"old".to_vec(), 200, 16).unwrap();
+        let mut endpoint =
+            PublicationEndpoint::new(target(), b"old".to_vec(), 200, MAX_DELIVERIES).unwrap();
         let mut broker = OversightBroker::new(config, &mut endpoint, contracts.clone()).unwrap();
         if let Some(limits) = limits {
             broker.enable_publication_validation(limits).unwrap();
+        }
+        if let Some(changes) = changes {
+            broker.enable_publication_changes(changes).unwrap();
         }
         let reviewer = human.then(|| {
             broker
@@ -701,4 +720,79 @@ fn capacity_is_checked_before_proposal_and_cannot_be_reopened_by_cancellation() 
             )
             .is_ok()
     );
+}
+
+/// The check lasts as long as the run: every attempt that the store has room for is bound, and a
+/// notice about what the last of them rests on finds that one and no other.
+#[test]
+fn a_notice_finds_the_last_of_all_attempts_that_fit() {
+    let last = MAX_PUBLICATION_BINDINGS as u64;
+    let mut most = limits();
+    most.bindings = MAX_PUBLICATION_BINDINGS;
+    let changes = PublicationChangePolicy {
+        source: 41,
+        after: 0,
+        lookup: RoutingBudget {
+            steps: 10_000,
+            bytes: 1_048_576,
+        },
+    };
+    let mut f = Fixture::following(Some(most), false, Some(changes));
+    let (seen, closing) = structured(10, 30, &[0, 2, 4]);
+    let rests_on = |id: u64| 1_000 + id;
+    for id in 1..=last {
+        let action = if id == 1 {
+            f.action.clone()
+        } else {
+            f.broker.propose(id, spec(), &snapshot()).unwrap().action
+        };
+        let absent = WitnessRequest::AbsentKey { key: rests_on(id) };
+        let judgment = WitnessJudgment::capture(&seen, &closing, vec![absent]).unwrap();
+        let judgment = PublicationJudgment::bind(action, Some(judgment), None).unwrap();
+        f.broker.bind_publication_judgment(id, judgment).unwrap();
+        let inputs = PublicationInputs {
+            structured: Some((seen.clone(), closing.clone())),
+            opaque: None,
+        };
+        f.broker
+            .record_publication_inputs(id, 0, Some(inputs))
+            .unwrap();
+    }
+    let before = f.broker.inspect();
+    assert_eq!(
+        f.broker.propose(last + 1, spec(), &snapshot()).unwrap_err(),
+        Error::Limit
+    );
+    assert_eq!(f.broker.inspect(), before);
+
+    let notice = |sequence, key| PublicationChange {
+        source: 41,
+        sequence,
+        change: WitnessChange::Key {
+            domain: DomainProjection::new(1, 1, PROJECTION),
+            key,
+        },
+    };
+    for (sequence, key, affected) in [
+        (1, rests_on(last), vec![last]),
+        (2, rests_on(last + 1), vec![]),
+        (3, rests_on(last - 1), vec![last - 1]),
+    ] {
+        let report = f
+            .broker
+            .record_publication_change(notice(sequence, key))
+            .unwrap();
+        assert_eq!(report.routing, ChangeRouting::Indexed);
+        assert_eq!(report.affected, affected);
+    }
+    let revisions =
+        [1, last - 2, last - 1, last].map(|id| f.broker.publication_input_revision(id).unwrap());
+    assert_eq!(revisions, [1, 1, 2, 2]);
+
+    // With all the places taken, the first attempt still goes its usual way.
+    f.review();
+    let permit = f.authorize();
+    f.broker
+        .dispatch(&permit, &f.action, Some(&f.committee), &snapshot())
+        .unwrap();
 }

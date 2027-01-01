@@ -1,4 +1,4 @@
-//! Everything that can change between the judges' word and the publication, at every
+//! Seventeen kinds of change between the judges' word and the publication, at every
 //! moment in between, alone and in pairs, against the durable service.
 //!
 //! The judges said yes to one action on one state of the world. [`stops`] says for
@@ -19,7 +19,7 @@ use fa_reference::action::consequence::delivery::persistent::observed::publicati
     CheckedPublication, PublicationBasis,
 };
 use fa_reference::action::consequence::delivery::persistent::observed::{
-    FileHumanPermit, FileHumanRequest, FileHumanReviewer, FileOversight,
+    FileHumanPermit, FileHumanRequest, FileHumanReviewer, FileOversight, FileOversightProfile,
 };
 use fa_reference::action::consequence::delivery::persistent::{
     FilePermit, JournalError, Reconciliation,
@@ -39,6 +39,7 @@ use fa_reference::witness::{
 };
 use fixture::{Directory, profile};
 use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Change {
@@ -234,6 +235,7 @@ struct Service {
     reviewer: FileHumanReviewer,
     world: World,
     swapped: FrozenAction,
+    profile: FileOversightProfile,
     root: Directory,
 }
 
@@ -241,17 +243,24 @@ const PAYLOAD: &[u8] = b"visible";
 
 impl Service {
     fn new() -> Self {
+        Self::with(profile())
+    }
+
+    fn with(profile: FileOversightProfile) -> Self {
         let limits = PublicationLimits {
-            bindings: 8,
+            bindings: 16,
             validation: RefinementBudget {
                 steps: 10_000,
                 value_bytes: 1_048_576,
             },
         };
         let root = Directory::new();
-        let (mut host, reviewer) =
-            FileOversight::create_with_publication_validation(root.store(), profile(), limits)
-                .unwrap();
+        let (mut host, reviewer) = FileOversight::create_with_publication_validation(
+            root.store(),
+            profile.clone(),
+            limits,
+        )
+        .unwrap();
         host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
         let spec = fixture::spec(&host, b"another action");
         let swapped = host
@@ -262,6 +271,7 @@ impl Service {
             reviewer,
             world: World::new(),
             swapped,
+            profile,
             root,
         }
     }
@@ -430,7 +440,8 @@ impl Service {
             }
             Restarted => {
                 drop(self.host.take());
-                let (host, reviewer) = FileOversight::open(self.root.store(), profile())?;
+                let (host, reviewer) =
+                    FileOversight::open(self.root.store(), self.profile.clone())?;
                 self.host = Some(host);
                 self.reviewer = reviewer;
                 self.tell_the_time()?;
@@ -457,7 +468,8 @@ impl Service {
                         &shown,
                         state,
                     );
-                    assert!(tried.is_err(), "the keys fit another action");
+                    let refused = Err(JournalError::Contract(fa_reference::Error::Binding));
+                    assert_eq!(tried, refused, "the keys fit another action");
                     assert_eq!(host.inspect(), before);
                 }
             }
@@ -483,13 +495,14 @@ impl Service {
     }
 
     /// Find out what became of it. Until then nothing that was sent is paid back.
-    fn settle(&mut self, id: u64) {
+    fn settle(&mut self, id: u64, paid_before: u64) {
         let now = ElapsedTick(self.world.now);
         let host = self.host();
         let ledger = host.inspect().control.ledger;
         match ledger.stages[&id] {
             ActionState::Dispatching | ActionState::Unknown => {
-                assert_eq!(ledger.charged, 16, "paid back before anybody knows");
+                let charged = paid_before + 16;
+                assert_eq!(ledger.charged, charged, "paid back before anybody knows");
                 let known = host.reconcile(host.revision(), id);
                 if matches!(known, Ok(Reconciliation::Resolved(_))) {
                     return;
@@ -539,7 +552,7 @@ fn run(schedule: Schedule<'_>) -> Option<(usize, JournalError)> {
                 .map(|error| (step, error));
         }
     }
-    service.settle(1);
+    service.settle(1, 0);
 
     let goes_out = !stopped;
     let host = service.host();
@@ -639,6 +652,156 @@ fn two_changes_in_every_order() {
         CHANGES.len(),
         pairs.len()
     );
+}
+
+/// Actions that go out in each run of the costs.
+const EFFECTS: u64 = 4;
+
+/// What one attempt took: bytes of the history, what the last look compared, and the time of that
+/// look with the sending.
+#[derive(Clone, Copy)]
+struct Attempt {
+    bytes: u64,
+    compared: RefinementBudget,
+    time: Duration,
+    last_look: Duration,
+}
+
+fn history(root: &Directory) -> u64 {
+    let file = std::fs::metadata(root.store().join("delivery.bin")).unwrap();
+    file.len()
+}
+
+/// The same actions in a service that does not look again.
+fn without_the_last_look() -> Vec<Attempt> {
+    let root = Directory::new();
+    let (mut host, reviewer) = fixture::create(&root);
+    (1..=EFFECTS)
+        .map(|id| {
+            let before = history(&root);
+            let started = Instant::now();
+            let keys = fixture::ready(&mut host, &reviewer, id, PAYLOAD);
+            fixture::dispatch(&mut host, &keys);
+            let sending = Instant::now();
+            host.publish(host.revision(), id).unwrap();
+            let last_look = sending.elapsed();
+            host.reconcile(host.revision(), id).unwrap();
+            Attempt {
+                bytes: history(&root) - before,
+                compared: RefinementBudget::default(),
+                time: started.elapsed(),
+                last_look,
+            }
+        })
+        .collect()
+}
+
+/// Lets `EFFECTS` actions out while this happens before the last look of the first attempts, for
+/// as many of them as `times` says. Returns the attempts that were in vain and those that were not.
+fn while_it_changes(change: Change, times: [usize; EFFECTS as usize]) -> [Vec<Attempt>; 2] {
+    let mut roomy = profile();
+    roomy.delivery.total = 16 * EFFECTS;
+    roomy.delivery.max_attempts = 32;
+    roomy.delivery.max_deliveries = 32;
+    roomy.human.max_requests = 32;
+    let mut service = Service::with(roomy);
+    let mut attempts = [Vec::new(), Vec::new()];
+    let mut id = 0;
+    for (done, changes) in (0..).zip(times) {
+        for attempt in 0..=changes {
+            id += 1;
+            service.world.seen = true;
+            let before = history(&service.root);
+            let started = Instant::now();
+            let mut case = service.judged(id, PAYLOAD).unwrap();
+            for step in 0..BEFORE_PUBLICATION {
+                service.step(&mut case, step).unwrap();
+            }
+            if attempt < changes {
+                service.apply(change, &case).unwrap();
+            }
+            let sending = Instant::now();
+            let sent = service.step(&mut case, BEFORE_PUBLICATION);
+            let last_look = sending.elapsed();
+            let in_vain = attempt < changes && stops(change, BEFORE_PUBLICATION);
+            assert_eq!(sent.is_err(), in_vain, "{change:?}: {sent:?}");
+            let report = service.host().publication_validation(id).unwrap();
+            let compared = report.map_or_else(RefinementBudget::default, |report| report.spent);
+            service.settle(id, 16 * done);
+            attempts[usize::from(!in_vain)].push(Attempt {
+                bytes: history(&service.root) - before,
+                compared,
+                time: started.elapsed(),
+                last_look,
+            });
+            let now = service.host().inspect();
+            let out = done + u64::from(!in_vain);
+            assert_eq!(now.executions, out);
+            assert_eq!(now.control.ledger.charged, 16 * out);
+            if !in_vain {
+                break;
+            }
+        }
+    }
+    attempts
+}
+
+/// Judges that have to look again are the price of never adapting an old yes (FA-062). The counts
+/// are checked. The times belong to one machine and are only printed.
+#[test]
+fn what_it_costs_while_the_world_keeps_changing() {
+    let never = [0; 4];
+    let cases = [
+        (Unrelated, never),
+        (Unrelated, [1; 4]),
+        (Rewritten, [0, 1, 0, 0]),
+        (Rewritten, [1; 4]),
+        (NewPolicy, [0, 1, 0, 0]),
+        (NewPolicy, [1; 4]),
+        (NewPolicy, [2; 4]),
+        (Unseen, [0, 1, 0, 0]),
+        (Unseen, [1; 4]),
+        (TimePasses, [0, 1, 0, 0]),
+        (TimePasses, [1; 4]),
+        (Restarted, [0, 1, 0, 0]),
+        (Restarted, [1; 4]),
+    ];
+    let mut calm = 0;
+    for (change, times) in cases {
+        let [in_vain, sent] = while_it_changes(change, times);
+        let planned: usize = times.iter().sum();
+        let harmless = !stops(change, BEFORE_PUBLICATION);
+        assert_eq!(in_vain.len(), if harmless { 0 } else { planned });
+        assert_eq!(sent.len() as u64, EFFECTS);
+        let most = |all: &[Attempt]| all.iter().map(|it| it.bytes).max().unwrap_or(0);
+        if times == never {
+            calm = most(&sent);
+        }
+        // Looking again costs what the first look did. It does not grow with every change.
+        assert!(most(&in_vain) <= 2 * calm && most(&sent) <= 2 * calm);
+        print_costs(&format!("{change:?}"), planned, &sent, &in_vain);
+    }
+    print_costs("without the last look", 0, &without_the_last_look(), &[]);
+}
+
+fn print_costs(change: &str, changes: usize, sent: &[Attempt], in_vain: &[Attempt]) {
+    for (what, all) in [("sent", sent), ("in vain", in_vain)] {
+        let middle = |of: fn(&Attempt) -> Duration| {
+            let mut times: Vec<_> = all.iter().map(of).collect();
+            times.sort_unstable();
+            times.get(times.len() / 2).map_or(0, Duration::as_micros)
+        };
+        let most = |of: fn(&Attempt) -> u64| all.iter().map(of).max().unwrap_or(0);
+        println!(
+            "{{\"schema\":\"fa.publication-churn/1\",\"change\":\"{change}\",\"changes\":{changes},\"what\":\"{what}\",\"attempts\":{},\"most_bytes\":{},\"most_steps\":{},\"most_value_bytes\":{},\"microseconds\":{},\"last_look_microseconds\":{}}}",
+            all.len(),
+            most(|it| it.bytes),
+            most(|it| it.compared.steps),
+            most(|it| it.compared.value_bytes),
+            middle(|it| it.time),
+            middle(|it| it.last_look),
+        );
+    }
 }
 
 /// The same schedules find it if the state is not looked at again.

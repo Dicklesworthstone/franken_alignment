@@ -1,5 +1,19 @@
 # Implementation status · design revision 0.3
 
+## 2027-01-01 · The last check before sending lasts for a whole run
+
+Just before an action goes out, the gate compares everything that the judges relied on with the world as it is now. A
+run with this check had room for 16 actions in its whole life, and then no action could be proposed any more, although
+the same run may hold 128 requests and 128 deliveries. The limit is now 128 as well (`MAX_PUBLICATION_BINDINGS`), and
+the program does not compile if the three differ. A test fills all 128 places and then changes what the last one rests
+on: only that one has to be looked at again (`tests/publication_delivery.rs`).
+
+What the check costs while the world keeps changing is measured too (`tests/publication_schedules.rs`, packet `FA-062`).
+Four actions have to go out while the rules, the evidence, the clock or the service itself change under them, not at
+all, once or before every action, and once twice before each. The test holds the number of judgments in vain to the
+number of changes that matter, and the bytes of every attempt to twice those of a quiet one. Times and comparisons are
+printed next to those of a service that does not look again. These tests have not run yet.
+
 ## 2027-01-01 · The rules for standing findings are held against the engine
 
 A standing finding, such as "this AI can reach that exit without passing a gate", rests on supports: the facts that have to be there and those
@@ -1099,7 +1113,7 @@ real gate: a permission lasts exactly as long as everything that the policy look
 Small cases are complete, large ones are random samples. The weights, caps and limits of a real committee are still the
 operator's choice, and no test says that they are good ones.
 
-## 2026-12-29 · Every change between the judges' yes and the publication
+## 2026-12-29 · What can change between the judges' yes and the publication
 
 **Its tests and the complete official check pass at `48e318b0`.** `tests/publication_schedules.rs` makes 17 kinds of change at each of six moments
 between the judges' yes and the receipt, on the durable service, then 1,734 ordered pairs of them
@@ -1108,8 +1122,9 @@ expected results come from the table in [`docs/PUBLICATION_VALIDATION.md`](docs/
 watching the code. In each run a stopped action has not gone out and is paid back, any other has gone out once, an
 unknown outcome stays charged until it is known, and the evidence of the judgment is unchanged.
 
-The changes come one after another in one process, as its lock forces them to. Two machines are the subject of the race
-model below. The endpoint is the reference one, not a real service.
+The list of 17 is ours: it says nothing about a kind of change that is not on it. The changes come one after another
+in one process, as its lock forces them to. Two machines are the subject of the race model below. The endpoint is the
+reference one, not a real service.
 
 ## 2026-12-29 · Attacks on every parser that faces the AI
 
@@ -1124,6 +1139,12 @@ each target names the refusals that the attack must have reached.
 one buffer (`franken_alignment-fa-085-full-l4s5`, FA-085). It does not touch a real inference host.
 
 `Address::parse` refuses a generation with leading zeros, so an object has one address.
+
+**Corrected on 2027-01-01:** two parsers that face the AI were missing, its question about what it may ask and the messages of a stream. Both are
+attacked now. Canonical documents had been compared only with their own encoder; now their three formats are written down a second time, and the
+attack has to get as far as a number that is too large and a name that occurs twice. What the largest documents cost is measured now too, time
+and memory, in a fresh process (`tests/canonical_json_memory.rs`): the largest one that is taken, one that is refused only at its last value, and
+ones that are too long. These additions have not run yet.
 
 These are random attacks without coverage guidance: they show faults, not their absence.
 

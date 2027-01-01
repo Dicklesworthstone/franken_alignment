@@ -313,10 +313,12 @@ fn witness_profile_accepts_all_exact_lanes_and_rejects_malformed_or_weakened_rec
     let root = Directory::new();
     let valid = profile_json(&root);
     assert!(PublicationProfile::decode(valid.as_bytes()).is_ok());
+    let most = valid.replace("\"bindings\":8", "\"bindings\":128");
+    assert!(PublicationProfile::decode(most.as_bytes()).is_ok());
     for invalid in [
         valid.replace("/1\"", "/2\""),
         valid.replace("\"source\":91", "\"source\":0"),
-        valid.replace("\"bindings\":8", "\"bindings\":17"),
+        valid.replace("\"bindings\":8", "\"bindings\":129"),
         valid.replace(RECIPE, "[]"),
         valid.replace("\"source\":91", "\"source\":91,\"extra\":true"),
         valid.replace("\"source\":91", "\"source\":91,\"source\":92"),

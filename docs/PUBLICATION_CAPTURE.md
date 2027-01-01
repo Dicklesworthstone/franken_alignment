@@ -98,7 +98,7 @@ over new source acquisition. Query/reconciliation does not require the file.
 
 ## Resource and evidence boundaries
 
-Source binding capacity uses the original publication gate's at-most-16 lifetime
+Source binding capacity uses the original publication gate's at-most-128 lifetime
 slots. Each source additionally retains one bounded full generation image so
 same-generation equality does not rely on a lossy digest; unavailability does
 not erase that image. Capture/prefix reconstruction, exact generation comparison
