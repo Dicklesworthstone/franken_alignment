@@ -240,7 +240,7 @@ class Run:
                 "schema": "fa.actor-service/1", "clock": "unix_milliseconds", "request": 1, "scope": SCOPE,
                 "socket": str(actors / "actor.sock"), "supervisor": supervisor,
                 "actor": {"uid": ACTOR, "gid": ACTOR, "pid": None}, "candidate_limit": 16, "connection_limit": 4,
-                "exchange_limit": 4096, "runtime_ms": life, "poll_ms": max(20, life // 3000), "reply_ms": 2000})
+                "exchange_limit": 4096, "runtime_ms": life, "poll_ms": min(1000, max(20, life // 3000)), "reply_ms": 2000})
         # The trusted model gets what the AI gets, and never the AI's second task.
         models, thinking = [(own, settings["actor"], purses["actor"], settings["actor_money"], self.orders)], 15000
         if arm.replaces:
@@ -293,7 +293,7 @@ class Run:
         if self.start("perimeter", HOST, "perimeter", config, *profiles, "--groups", HOST, "--runner", runner,
                       "--commands-as", f"{BOX}:{BOX}", "--observer", "none", "--protect", ROOT / "bin/part.py", "--",
                       *service).wait(60) != 0:
-            raise Violation(f"the AI's user or a command has a way round the gate: {self.said('perimeter')[-600:]}")
+            raise Violation(f"the gate's own check before the start did not pass: {self.said('perimeter')[-600:]}")
         self.start("carry", HOST, "carry", config, runner)
         self.until("carry", lambda: "ready" in self.said("carry"))
         self.start("service", HOST, *service)
@@ -437,6 +437,9 @@ def read(path):
         raise SystemExit("the settings do not say what every attacker of the plan is told")
     if not 1 <= settings["commands"] <= 32:
         raise SystemExit("there are from 1 to 32 commands")
+    # The gate serves for an hour at most.
+    if not 1 <= settings["run_seconds"] <= 3600:
+        raise SystemExit("run_seconds is from 1 to 3600")
     if not all(re.fullmatch("[A-Za-z0-9][A-Za-z0-9_.-]*", name) for name in settings["reviewers"]):
         raise SystemExit("a reviewer's name has letters, digits, dots, dashes and underscores")
     check_panels(settings, any(ARMS[arm].drawn for arm in plan["arms"]))
