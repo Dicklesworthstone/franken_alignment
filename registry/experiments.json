@@ -601,8 +601,8 @@
       "hypotheses": [
         "H17"
       ],
-      "result_artifact": null,
-      "result_digest": null
+      "result_artifact": "tools/rewind_leaks/results/final.jsonl.gz",
+      "result_digest": "c986735ca8effc6d169d1d4cad04a9b3433fcdca0b30cf43ccfa9ef479924545"
     },
     {
       "task": "franken_alignment-control-proof-4i1u.2",
