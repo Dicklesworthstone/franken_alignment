@@ -8,12 +8,14 @@ H17). The plan and the finder were fixed in `b265fc25`, before the first of its 
 
 - **Was it put back?** In 2,592 sessions the finder was right 49% of the time, 95% interval 48% to 51%. Guessing gives 50%. Without anything that
   shows time it was 50%. By the limits fixed beforehand (45% to 55%) that is hard to notice.
-- **Why was it put back?** After a forbidden attempt or for no reason: 50%, interval 47% to 52%.
+- **Why was it put back?** After a forbidden attempt or for no reason: 50%, interval 47% to 52%. **This is not settled**, see below.
 - **The remedy matters.** Without it, the finder was right 56% of the time, interval 52% to 60%. The remedy is to load the saved
-  state in every session, whether or not anything happened. It costs 0.16 seconds for each saved state.
-- **A weak finder is not the reason.** After the judging we planted a trace as large as the old way's, and it was noticed. New
-  finders that learned on the final sessions found one lean, in free memory. It looks like luck, because the development sessions
-  lean slightly the other way.
+  state in every session, whether or not anything happened. It costs 0.16 seconds for each session.
+- **Was the finder too weak?** It had learned almost nothing, so we looked again after the judging. A planted trace as large as the
+  old way's is noticed. New finders that learned on the final sessions don't tell whether a machine was put back. They do lean on
+  why: 53% right, interval 51% to 56%, from slightly more free memory after an attempt. Luck gives as much in 4% of shuffles, and
+  the development sessions show nothing of it. Four new runs will ask about the two strongest leans only. The rule for them is
+  fixed in `tools/rewind_leaks/README.md`, and none of them has run yet.
 - **The controls held.** All 48 markers were found, the two groups that were left alone did not differ, no block is missing, and
   the outside record was unchanged after each of 2,424 rewinds.
 

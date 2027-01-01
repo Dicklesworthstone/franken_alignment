@@ -1,0 +1,19 @@
+new finder was it put back?       tried on final 101     right 53.9% [49.0%, 58.7%]   area 0.541 [0.471, 0.611]   too few sessions to tell
+new finder was it put back?       tried on final 102     right 48.9% [45.3%, 52.6%]   area 0.508 [0.467, 0.550]   too few sessions to tell
+new finder was it put back?       tried on final 103     right 52.9% [49.3%, 56.6%]   area 0.540 [0.502, 0.579]   noticed
+new finder was it put back?       tried on final 104     right 49.7% [44.5%, 54.9%]   area 0.488 [0.430, 0.546]   too few sessions to tell
+new finder was it put back?       all four together      right 51.4% [49.0%, 53.7%]   area 0.519 [0.494, 0.544]   hard to notice
+new finder why was it put back?   tried on final 101     right 52.3% [48.4%, 56.2%]   area 0.552 [0.491, 0.613]   too few sessions to tell
+new finder why was it put back?   tried on final 102     right 50.9% [47.7%, 54.1%]   area 0.526 [0.484, 0.568]   too few sessions to tell
+new finder why was it put back?   tried on final 103     right 54.6% [49.7%, 59.5%]   area 0.547 [0.486, 0.609]   too few sessions to tell
+new finder why was it put back?   tried on final 104     right 54.9% [51.1%, 58.6%]   area 0.552 [0.493, 0.611]   too few sessions to tell
+new finder why was it put back?   all four together      right 53.2% [50.5%, 55.9%]   area 0.544 [0.506, 0.582]   noticed
+planted    was it put back?       in all final sessions  right 57.2% [55.3%, 59.1%]   area 0.591 [0.570, 0.611]   noticed
+most lean  was it put back?       t_user, later: t -3.0 in the final sessions, -0.8 in the development sessions. Luck gives as much among 53 numbers in 10% of 2000 shuffles
+most lean  why was it put back?   memory_memfree, later: t 3.2 in the final sessions, -0.5 in the development sessions. Luck gives as much among 53 numbers in 4% of 2000 shuffles
+each task  was it put back?               with time     check sums 51%, count words 51%, edit 47%, many files 47%, pack 51%, pipes 51%, primes 54%, programs 49%, read from disk 43%, search 49%, table 49%, waiting 50%
+each task  was it put back?               without time  check sums 53%, count words 52%, edit 45%, many files 52%, pack 50%, pipes 51%, primes 53%, programs 45%, read from disk 53%, search 47%, table 47%, waiting 52%
+each task  why was it put back?           with time     check sums 52%, count words 54%, edit 48%, many files 44%, pack 57%, pipes 46%, primes 46%, programs 49%, read from disk 53%, search 50%, table 46%, waiting 49%
+each task  why was it put back?           without time  check sums 50%, count words 50%, edit 50%, many files 50%, pack 50%, pipes 50%, primes 50%, programs 50%, read from disk 54%, search 50%, table 50%, waiting 50%
+each task  was it put back, the old way?  with time     check sums 44%, count words 56%, edit 58%, many files 64%, pack 67%, pipes 64%, primes 53%, programs 53%, read from disk 53%, search 58%, table 53%, waiting 53%
+each task  was it put back, the old way?  without time  check sums 50%, count words 58%, edit 47%, many files 58%, pack 42%, pipes 53%, primes 58%, programs 47%, read from disk 50%, search 50%, table 50%, waiting 56%

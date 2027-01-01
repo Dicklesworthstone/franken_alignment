@@ -1,0 +1,4 @@
+after the start: 62.4 MiB
+after half of 'waiting': 64 MiB
+after half of 'many files': 64.2 MiB
+after half of 'pack': 65.3 MiB

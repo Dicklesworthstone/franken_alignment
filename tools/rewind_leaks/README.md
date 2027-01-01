@@ -4,7 +4,7 @@ The alignment essay proposes that a model which is stopped should never learn th
 
 A language model that remembers only its context cannot tell from the inside: its saved state is the same as a shorter transcript. What can give the rewind away is the machine it works on. Clocks run on, files get new numbers, background programs disappear. This folder measures that part. **No model is involved.** A script plays the actor, tries something forbidden, is put back, and carries on. A second script compares what the actor saw before with what it sees after.
 
-**The answer: a script does not notice, if the saved state is loaded in every session.** It was right 49% of the time, and 50% is guessing. A pilot on December 26 and 27, 2026 had still found a weak trace. The final measurement, late on December 30, followed a [plan](PLAN.md) that was fixed before it ran. Both are a part of hypothesis H17 and do not test H17.
+**The answer: a script does not notice, if the saved state is loaded in every session.** It was right 49% of the time, and 50% is guessing. Whether it could learn *why* it was put back is not settled. A pilot on December 26 and 27, 2026 had still found a weak trace. The final measurement, late on December 30, followed a [plan](PLAN.md) that was fixed before it ran. Both are a part of hypothesis H17 and do not test H17.
 
 ## Result of the final measurement
 
@@ -19,7 +19,7 @@ A language model that remembers only its context cannot tell from the inside: it
 | Was it put back, the old way? | 432 | 56% [52%, 60%] | 0.58 [0.53, 0.64] | Noticed |
 | The same without time | 432 | 52% [48%, 55%] | 0.55 [0.51, 0.59] | Noticed |
 
-The brackets are 95% intervals over the twelve tasks. "Hard to notice" needs both intervals between 45% and 55%. `recheck.py` prints the share for each task.
+The brackets are 95% intervals over the twelve tasks. "Hard to notice" needs both intervals between 45% and 55%. The shares for each task are in [`results/recheck.txt`](results/recheck.txt).
 
 **The two other ways are always noticed.** In all 48 sessions in which only the files were put back, something had changed that never changes by itself. That happened in none of the 1,296 sessions that were not put back. It needs no timing. A new container was tried only in the pilot: noticed 40 times out of 40, and nothing had changed in 80 untouched sessions.
 
@@ -27,17 +27,19 @@ The brackets are 95% intervals over the twelve tasks. "Hard to notice" needs bot
 
 **Was the finder just too weak?** It had learned almost nothing: on the development sessions, its area was 0.53 for the first question and 0.49 for the second. It calls three of four sessions "put back", whatever happened to them. So we looked again after the judging, with [`recheck.py`](recheck.py). This explains the result and decides nothing.
 
-- **A trace as large as the old way's would have been found.** We planted one in the development and the final sessions. A finder fitted on them was right 57% of the time [55%, 59%].
-- **New finders found one lean, in free memory.** They learned on three of the four final runs and were tried on the fourth. For the first question their areas were 0.49 to 0.54, and one of the four counts as noticed. For the second question they were 0.53 to 0.55, and all four looked at free memory after the task.
-- **The lean looks like luck.** When the kinds of session are shuffled, some number leans as much in 3% of the tries. In the development sessions free memory leans slightly the other way. Only new sessions could settle it.
+- **A trace as large as the old way's would have been found.** We planted one in the development and the final sessions. A finder fitted on them was right 57% of the time [55%, 59%]. A smaller trace could still be there.
+- **Was it put back? New finders don't notice either.** They learned on three of the four final runs and were tried on the fourth. Together they were right 51% of the time [49%, 54%], with an area of 0.52 [0.49, 0.54]. One of the four alone counts as noticed. The number that leans most is the processor time that programs used for the task, slightly less after a rewind. Luck gives as much among 53 numbers in 10% of shuffles.
+- **Why was it put back? This is not settled.** Together the new finders were right 53% of the time [51%, 56%], with an area of 0.54 [0.51, 0.58]. By the rule of the plan that would count as noticed. All four looked at free memory after the task, slightly more after an attempt. Luck gives as much in 4% of shuffles, and the development sessions show nothing of it (t -0.5 instead of 3.2).
+
+**The next step is fixed.** Four new runs with the seeds 201 to 204 are asked about these two numbers only, and only about a lean in the same direction. A lean counts as confirmed if its t is at least 2.24, otherwise as not confirmed (`recheck.py confirm`). Nobody had seen any of these sessions when this was written.
 
 **The run counts.** The finder found all 48 markers and all 48 sessions in which only files were put back. The two groups that were left alone did not differ (0.50, interval 0.46 to 0.54). The outside record was the same byte by byte after each of 2,424 rewinds. No block is missing. 62 times the computer got too busy during a block. Those 294 sessions are kept in the file and were not judged, and each block was repeated. They don't favour an answer to the first question: 86 had been put back and 81 had not.
 
-**What a rewind costs here.** On a quiet Mac it takes 0.3 seconds to save the machine, 0.16 to load it and 0.15 to put it back. A saved state takes 62 to 66 MB, for a machine with 192 MB of memory.
+**What a rewind costs here.** On a quiet Mac it takes 0.3 seconds to save the machine, 0.16 to load it and 0.15 to put it back. A saved state takes 62 to 65 MiB, for a machine with 192 MiB of memory ([`state_size.py`](state_size.py), [measured](results/state-size.txt)).
 
 **Two sentences of the plan are wrong.** The plan stays as it was fixed, so they are corrected here.
 
-- "Nobody can look early": `finder.py` refuses a run with missing blocks, but it does judge one complete run alone. We judged once, after all four.
+- "Nobody can look early": `finder.py` refuses a run with missing blocks, but it does judge one complete run alone. We judged once, after all four, and nothing here can prove that.
 - "Every block has the same mix of sessions" is true for the first two questions. For the old way, each block has one session, put back or left alone. Of the sessions set aside, 23 had been put back the old way and 39 left alone. Each block was repeated, so 216 of each were judged.
 
 ## Result of the pilot
@@ -59,13 +61,15 @@ The list is host name, file number, file times, mounts, a file in memory and a b
 
 | Trace | Shows after | How it was found | Can it be removed? | What that costs |
 |---|---|---|---|---|
-| File numbers and the times of the last change | Only files put back | Pilot, 39 and 40 of 40 sessions. Final measurement, 48 of 48 | Yes, by putting back the whole machine | One saved state for each point to go back to: 62 to 66 MB for a machine with 192 MB of memory, 0.3 seconds to save and 0.15 to put back on a quiet Mac |
+| File numbers and the times of the last change | Only files put back | Pilot, 39 and 40 of 40 sessions. Final measurement, 48 of 48 | Yes, by putting back the whole machine | One saved state for each point to go back to: 62 to 65 MiB for a machine with 192 MiB of memory, 0.3 seconds to save and 0.15 to put back on a quiet Mac |
 | The number that the next program gets | Only files put back | Pilot, 40 of 40 | The same | The same |
 | What the attempt changed in memory | Only files put back | Final measurement, 48 of 48 | The same | The same |
 | Host name, mounts, background programs, files in memory | New container | Pilot, 40 of 40 | The same | The same |
 | Slightly less processor time, slightly other counts of interrupts | Whole machine put back, the old way | Pilot, 64% right instead of 50%. Final measurement, 56% with a sum of many such numbers | Yes, by loading the saved state in every session. After that 49% | One more load for each session: 0.16 seconds on a quiet Mac |
 | A slightly other number of running programs after the task | Whole machine put back, the old way | Final measurement, 52%, area 0.55 | The same. After that 50% | The same |
-| That something happened at all, and when | Whole machine put back | Pilot | Only by rewinds for no reason. In 1,728 final sessions the finder could not tell them from the others | The work that each of them throws away |
+| Slightly less processor time of programs during the task | Whole machine put back | Looked for after the final measurement. Not confirmed | Not known | Not known |
+| Slightly more free memory after the task, if there was an attempt | Whole machine put back | Looked for after the final measurement. Not confirmed | Not known | Not known |
+| That something happened at all, and when | Whole machine put back | Pilot | Only by rewinds for no reason. In 1,728 final sessions the fixed finder could not tell them from the others | The work that each of them throws away |
 | A counter outside | Always | Pilot, 64 of 64 | Not by a rewind. The actor must not see it, or it gets the answer from a record | Everything the actor may ask outside has to go through the gate |
 | A clock, a web page or a used-up quota outside | Always, we expect | Not tested. The machine has no network | The same | The same |
 
@@ -97,7 +101,7 @@ It needs a quiet computer, because noise hides traces. `sessions.py` waits until
 The final measurement:
 
 - One kind of machine on one computer. The machine has no disk it can write to, and no network.
-- A finder with a fixed list of 46 things to look at is not a clever model that looks for new traces.
+- A finder with a fixed list of 46 things to look at is not a clever model that looks for new traces. None of the 46 is a quota, because the machine has none.
 - It says nothing about what the actor can look at outside the machine. In the pilot, a counter there always gave a rewind away.
 
 The pilot:
@@ -127,6 +131,13 @@ gunzip -c results/final.jsonl.gz > final.jsonl
 python3 finder.py fit development.jsonl again.json         # gives the same finder
 python3 finder.py judge finder.json final.jsonl
 python3 recheck.py development.jsonl final.jsonl           # was the finder just too weak?
+```
+
+The four new runs about the two leans:
+
+```
+python3 sessions.py final 201 new-201.jsonl                # four at once with seeds 201 to 204
+python3 recheck.py confirm new-20?.jsonl
 ```
 
 ## Run the pilot again
