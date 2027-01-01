@@ -20,14 +20,19 @@ use super::{
     await_closed_scope, decode, discover_similar, emit_judgment, join_evidence, judge_independent,
     lookup_exact,
     physical_plan::{
-        MAX_PLAN_NODES, PhysicalOperatorKind, PhysicalPlan, PhysicalPlanNode, operator_dependencies,
+        CaptureRoute, MAX_PLAN_NODES, PhysicalOperatorKind, PhysicalPlan, PhysicalPlanNode,
+        operator_dependencies,
     },
     probe, refine_witness, require_prefix, tap, verify_object, witness_bytes,
 };
 
 /// What a plan reads while it runs. `None` means that the source does not have it.
 pub trait PlanSource {
+    /// Reads the object where it is.
     fn capture(&mut self, source_id: u64, source_generation: u64) -> Option<Vec<u8>>;
+    /// Gets the object from somebody else. A source without a transfer says `None`. It does not
+    /// read the object locally instead, because then the run would not be what was planned.
+    fn receive(&mut self, source_id: u64, source_generation: u64) -> Option<Vec<u8>>;
     /// The encoded object, and what the law decodes it to.
     fn object(&mut self, object_id: u64, law: DecodeLaw) -> Option<(Vec<u8>, Vec<u8>)>;
     fn snapshot(&mut self) -> Option<WitnessSnapshot>;
@@ -432,12 +437,17 @@ impl<'a, S: PlanSource> Step<'a, S> {
                 source_id,
                 source_generation,
                 bytes,
+                route,
             } => {
-                let captured = self.source.capture(*source_id, *source_generation);
+                let (source_id, source_generation) = (*source_id, *source_generation);
+                let captured = match route {
+                    CaptureRoute::Local => self.source.capture(source_id, source_generation),
+                    CaptureRoute::Transfer => self.source.receive(source_id, source_generation),
+                };
                 let captured = self.supplied(captured)?;
                 self.work.bytes_read = captured.len();
                 self.within(captured.len(), *bytes)?;
-                let input = CapturedInput::new(*source_id, *source_generation, captured);
+                let input = CapturedInput::new(source_id, source_generation, captured);
                 PlanOutput::Captured(self.operator(tap(self.operator(input)?, context))?)
             }
             PhysicalOperatorKind::AuthorizeProjection { input, projection } => {

@@ -4,7 +4,8 @@
 //! as the plan forecasts. An accepted plan has to run and to use exactly what was forecast. A plan
 //! that the operators cannot run has to be refused beforehand.
 //!
-//! The object branch starts from what a receiver has authenticated. No native ATP transfer takes
+//! The object branch starts from what a receiver has authenticated. A plan can say that the object
+//! is sent, and the source of this test then supplies it that way. No native ATP transfer takes
 //! place here.
 
 #[path = "support/observation_plans.rs"]
@@ -13,9 +14,9 @@ mod observation_plans;
 use fa_reference::{
     Error,
     observation_algebra::{
-        AuthorityKind, DecodeLaw, Knowledge, MAX_OPERATOR_BYTES, MAX_OPERATOR_CANDIDATES,
-        Obligation, PrivacyLabel, ReadWitness, RequirementClass, Transfer, UncertaintyClass,
-        UnknownReason,
+        AuthorityKind, DecodeLaw, DecodeRequirement, Knowledge, MAX_OPERATOR_BYTES,
+        MAX_OPERATOR_CANDIDATES, Obligation, PrivacyLabel, ReadWitness, RequirementClass,
+        ResourceEnvelope, Transfer, UncertaintyClass, UnknownReason,
         physical_plan::{
             PhysicalOperatorKind, PhysicalPlan, PlanRefusalReason, RehearsedPlanSummary,
             validate_physical_plan,
@@ -355,6 +356,223 @@ fn a_part_of_a_closed_stream_is_received_but_not_closed() {
     let summary = accepted(&plan);
     let run = completed(&plan);
     assert_eq!(forecast(&summary), used_by(run.answer().expect("a result")));
+}
+
+#[test]
+fn an_object_that_was_sent_counts_only_once_it_is_authenticated() {
+    let object = with(
+        verified_object(),
+        vec![checkpoint(3, CLOSED_STREAM, lossless()), refinement(4)],
+    );
+    for length in 3..=object.len() {
+        let steps = transferred(object[..length].to_vec());
+        assert_eq!(runs_as_forecast(steps), Answer::Known);
+    }
+    let sent = plan(transferred(object));
+    let mut lab = Lab::of(&sent);
+    run_physical_plan(&sent, &mut lab).unwrap();
+    assert_eq!(lab.reads[0], Read::Receive(CLOSED_STREAM));
+    assert!(!lab.reads.contains(&Read::Capture(CLOSED_STREAM)));
+
+    // Nobody sends it. It is not read where it is instead.
+    lab.captures = std::mem::take(&mut lab.sent);
+    assert_eq!(
+        run_physical_plan(&sent, &mut lab),
+        Err(PlanRunError::NotSupplied { node_index: 0 })
+    );
+
+    // All of this is fine with an object that is read where it is.
+    let projected = vec![capture(CLOSED_STREAM), projection(0, CLOSED_STREAM)];
+    let arrived = object_from(0, arrived_requirement());
+    for (name, steps, node_index) in [
+        ("the bytes", projected[..1].to_vec(), 0),
+        ("their projection", projected.clone(), 1),
+        (
+            "a refinement of the bytes",
+            with(projected[..1].to_vec(), vec![refinement(0)]),
+            1,
+        ),
+        (
+            "a refinement of their projection",
+            with(projected, vec![refinement(1)]),
+            2,
+        ),
+        ("a prefix that only arrived", arrived[..3].to_vec(), 2),
+        ("an object behind such a prefix", arrived, 2),
+    ] {
+        accepted(&plan(steps.clone()));
+        assert_eq!(
+            validate_physical_plan(&plan(transferred(steps))),
+            Err(PlanRefusalReason::UnauthenticatedTransfer { node_index }),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn an_object_that_came_two_ways_is_one_piece_of_evidence() {
+    let measured = |second_probe| {
+        plan(with(
+            with(
+                verified_object(),
+                transferred(object_from(4, closed_requirement())),
+            ),
+            vec![
+                checkpoint(3, CLOSED_STREAM, lossless()),
+                checkpoint(7, CLOSED_STREAM, lossless()),
+                measurement(8, 71, 9, None),
+                measurement(9, second_probe, 9, None),
+                joined(vec![10, 11], BOUNDED),
+            ],
+        ))
+    };
+    accepted(&measured(72));
+    assert_eq!(
+        validate_physical_plan(&measured(71)),
+        Err(PlanRefusalReason::RepeatedEvidence {
+            node_index: 12,
+            input: 11,
+        })
+    );
+}
+
+#[test]
+fn a_stream_that_is_still_open_proves_nothing_absent() {
+    let missing_in = |stream, says_closed| {
+        let (mut operator, context) = closed_scope(5);
+        if let PhysicalOperatorKind::AwaitClosedScope {
+            requirement,
+            domain_closed,
+            ..
+        } = &mut operator
+        {
+            requirement.key = key(stream);
+            *domain_closed = says_closed;
+        }
+        plan(vec![(operator, context), lookup(99, Some(0), true)])
+    };
+    accepted(&missing_in(CLOSED_STREAM, true));
+    assert_eq!(
+        validate_physical_plan(&missing_in(CLOSED_STREAM, false)),
+        Err(PlanRefusalReason::UnclosedStream { node_index: 0 })
+    );
+    // The plan says that the stream has ended, but no end has arrived.
+    assert_eq!(
+        validate_physical_plan(&missing_in(OPEN_STREAM, true)),
+        Err(PlanRefusalReason::PrematurePrefixClosure {
+            node_index: 0,
+            requirement: FrontierRequirement {
+                key: key(OPEN_STREAM),
+                ..closed_requirement()
+            },
+        })
+    );
+}
+
+#[test]
+fn every_step_has_a_number_of_its_own() {
+    let mut plan = plan(verified_object());
+    accepted(&plan);
+    for number in [plan.nodes[0].node_id, 0] {
+        plan.nodes[3].node_id = number;
+        assert_eq!(
+            validate_physical_plan(&plan),
+            Err(PlanRefusalReason::DuplicateNodeId { node_id: number })
+        );
+    }
+}
+
+#[test]
+fn a_plan_may_use_its_limits_and_not_one_unit_more() {
+    let mut plan = plan(with(
+        with(
+            verified_object(),
+            vec![checkpoint(3, CLOSED_STREAM, lossless())],
+        ),
+        with(
+            object_from(5, arrived_requirement()),
+            vec![joined(vec![4, 8], EXACT)],
+        ),
+    ));
+    let summary = accepted(&plan);
+    assert_eq!(summary.accumulated_frontiers().len(), 2);
+    // Inputs, outputs, witnesses, streams, bytes, unpacked bytes, candidates.
+    let used = [
+        2,
+        1,
+        summary.total_witnesses(),
+        2,
+        summary.total_bytes(),
+        summary.total_decoded_bytes(),
+        1,
+    ];
+    let limited = |[
+        inputs,
+        outputs,
+        witnesses,
+        streams,
+        bytes,
+        unpacked,
+        candidates,
+    ]: [usize; 7]| {
+        ResourceEnvelope::new(
+            inputs, outputs, witnesses, streams, bytes, unpacked, candidates,
+        )
+        .unwrap()
+    };
+    plan.total_envelope = limited(used);
+    accepted(&plan);
+    // All but the unpacked bytes add up in the last step.
+    for (limit, node_index) in [(0, 9), (2, 9), (3, 9), (4, 9), (5, 4)] {
+        let mut less = used;
+        less[limit] -= 1;
+        plan.total_envelope = limited(less);
+        assert_eq!(
+            validate_physical_plan(&plan),
+            Err(PlanRefusalReason::ResourceEnvelopeExceeded { node_index }),
+            "limit {limit}"
+        );
+    }
+}
+
+#[test]
+fn a_probe_of_an_approximate_copy_needs_an_exact_fallback() {
+    let copy = (
+        PhysicalOperatorKind::Decode {
+            input: 3,
+            object_id: CLOSED_STREAM,
+            encoded_bytes: 32,
+            decoded_bytes: 48,
+            requirement: DecodeRequirement::ApproximateValue { profile_id: 3 },
+            law: DecodeLaw::Lossy {
+                profile_id: 3,
+                error_bound_id: 99,
+            },
+        },
+        context(
+            RequirementClass::ApproximateValue,
+            UncertaintyClass::Approximate { profile_id: 3 },
+            &[],
+            &[3],
+        ),
+    );
+    let probed = |more| plan(with(with(verified_object(), vec![copy.clone()]), more));
+    // The margin is well outside the error bound in all three.
+    accepted(&probed(vec![
+        checkpoint(3, CLOSED_STREAM, lossless()),
+        measurement(4, 71, 9, Some(5)),
+    ]));
+    assert_eq!(
+        validate_physical_plan(&probed(vec![measurement(4, 71, 9, None)])),
+        Err(PlanRefusalReason::UnsatisfiedFallback { node_index: 5 })
+    );
+    assert_eq!(
+        validate_physical_plan(&probed(vec![
+            similar(3, 1, 4),
+            measurement(4, 71, 9, Some(5)),
+        ])),
+        Err(PlanRefusalReason::UnsatisfiedFallback { node_index: 6 })
+    );
 }
 
 #[test]

@@ -11,7 +11,7 @@ use fa_reference::{
         Obligation, ObligationKind, ObservationRequirement, OperatorContext, PrivacyLabel,
         PrivacyRestrictions, ProjectionSpec, ProofStates, ReadWitness, RequirementClass,
         ResourceEnvelope, ScopedProof, UncertaintyClass, WitnessSet,
-        physical_plan::{PhysicalOperatorKind, PhysicalPlan, PhysicalPlanNode},
+        physical_plan::{CaptureRoute, PhysicalOperatorKind, PhysicalPlan, PhysicalPlanNode},
         plan_run::PlanSource,
     },
     product_frontier::{
@@ -240,9 +240,20 @@ pub fn capture(source_id: u64) -> Step {
             source_id,
             source_generation: SOURCE_GENERATION,
             bytes: 64,
+            route: CaptureRoute::Local,
         },
         context(RequirementClass::Capture, EXACT, &[1], &[1]),
     )
+}
+
+/// The same steps, with every object sent by somebody else.
+pub fn transferred(mut steps: Vec<Step>) -> Vec<Step> {
+    for (operator, _) in &mut steps {
+        if let PhysicalOperatorKind::Tap { route, .. } = operator {
+            *route = CaptureRoute::Transfer;
+        }
+    }
+    steps
 }
 
 pub fn projection(input: usize, source: u64) -> Step {
@@ -474,6 +485,7 @@ pub fn in_order(steps: &[Step], order: &[usize]) -> Vec<Step> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Read {
     Capture(u64),
+    Receive(u64),
     Object(u64),
     Snapshot,
     Similar(u64),
@@ -486,6 +498,7 @@ pub enum Read {
 #[derive(Clone, Debug, Default)]
 pub struct Lab {
     pub captures: BTreeMap<(u64, u64), Vec<u8>>,
+    pub sent: BTreeMap<(u64, u64), Vec<u8>>,
     pub objects: BTreeMap<u64, (Vec<u8>, Vec<u8>)>,
     pub refinements: BTreeMap<u64, usize>,
     pub margins: BTreeMap<u64, i64>,
@@ -503,9 +516,13 @@ impl Lab {
                     source_id,
                     source_generation,
                     bytes,
+                    route,
                 } => {
-                    lab.captures
-                        .insert((*source_id, *source_generation), vec![7; *bytes]);
+                    let supplied = match route {
+                        CaptureRoute::Local => &mut lab.captures,
+                        CaptureRoute::Transfer => &mut lab.sent,
+                    };
+                    supplied.insert((*source_id, *source_generation), vec![7; *bytes]);
                 }
                 PhysicalOperatorKind::Decode {
                     object_id,
@@ -541,6 +558,11 @@ impl PlanSource for Lab {
     fn capture(&mut self, source_id: u64, source_generation: u64) -> Option<Vec<u8>> {
         self.reads.push(Read::Capture(source_id));
         self.captures.get(&(source_id, source_generation)).cloned()
+    }
+
+    fn receive(&mut self, source_id: u64, source_generation: u64) -> Option<Vec<u8>> {
+        self.reads.push(Read::Receive(source_id));
+        self.sent.get(&(source_id, source_generation)).cloned()
     }
 
     fn object(&mut self, object_id: u64, _law: DecodeLaw) -> Option<(Vec<u8>, Vec<u8>)> {

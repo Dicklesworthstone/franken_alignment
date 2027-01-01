@@ -1,8 +1,9 @@
 //! Physical observation-plan validator (FA-069, plan §§14.1, 14.7, 14.9).
 //!
-//! Validates a bounded physical observation DAG against registered operator and
-//! requirement laws, authority and privacy boundaries, product frontiers, and
-//! cumulative resource envelopes before execution.
+//! Validates a bounded physical observation DAG against operator and requirement laws,
+//! authority and privacy boundaries, product frontiers, and cumulative resource envelopes
+//! before execution. The laws are those that the caller declares. No list of admitted laws
+//! exists here, so a lossy codec that is declared lossless is believed.
 //!
 //! Validation is strictly a dry rehearsal (`FA-INV-040`): it performs no host
 //! observations, mints no permits, and produces a `Knowledge<RehearsedPlanSummary>`
@@ -25,6 +26,16 @@ use super::{
 pub const MAX_PLAN_NODES: usize = 32;
 pub const MAX_PLAN_EDGES: usize = 64;
 
+/// How the bytes of an object get to the observer (plan section 14.7).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CaptureRoute {
+    /// Read where the object is.
+    Local,
+    /// Sent by somebody else, for example over ATP. What has arrived is not yet known to be
+    /// what was sent, so only an authenticated prefix of it may be used (plan section 10.10).
+    Transfer,
+}
+
 /// Physical operator variants in a bounded observation DAG.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PhysicalOperatorKind {
@@ -32,6 +43,7 @@ pub enum PhysicalOperatorKind {
         source_id: u64,
         source_generation: u64,
         bytes: usize,
+        route: CaptureRoute,
     },
     AuthorizeProjection {
         input: usize,
@@ -147,6 +159,10 @@ pub enum PlanRefusalReason {
     UnclosedStream {
         node_index: usize,
     },
+    /// The step uses bytes that were sent and that nothing before it authenticates.
+    UnauthenticatedTransfer {
+        node_index: usize,
+    },
     UnsatisfiedFallback {
         node_index: usize,
     },
@@ -174,14 +190,17 @@ pub enum PlanRefusalReason {
 
 /// Summary of a validated physical observation plan.
 ///
-/// Validation is strictly rehearsal (`FA-INV-040`) and cannot be converted into
-/// an execution permit:
+/// Validation is strictly rehearsal (`FA-INV-040`). What a plan would use is not what was
+/// observed, and it is no permit:
 ///
-/// ```compile_fail,E0599
+/// ```compile_fail,E0308
+/// use fa_reference::observation_algebra::{physical_plan::RehearsedPlanSummary, plan_run::PlanRun};
+/// fn observed(summary: RehearsedPlanSummary) -> PlanRun { summary }
+/// ```
+/// ```compile_fail,E0308
+/// use fa_reference::action::Permit;
 /// use fa_reference::observation_algebra::physical_plan::RehearsedPlanSummary;
-/// fn forge_permit(summary: RehearsedPlanSummary) {
-///     let _ = summary.into_permit();
-/// }
+/// fn allowed(summary: RehearsedPlanSummary) -> Permit { summary }
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RehearsedPlanSummary {
@@ -321,6 +340,10 @@ pub fn validate_physical_plan(
         }
 
         let state = validate_node(idx, node, &states, plan)?;
+        if !may_take_a_transfer(&node.operator) && deps.iter().any(|&dep| only_received(plan, dep))
+        {
+            return Err(PlanRefusalReason::UnauthenticatedTransfer { node_index: idx });
+        }
         for req_auth in state.authority.kinds() {
             if !plan.granted_authority.kinds().contains(req_auth) {
                 return Err(PlanRefusalReason::MissingAuthorization {
@@ -344,6 +367,12 @@ pub fn validate_physical_plan(
 
     if let Some(node_index) = first_unused_node(plan) {
         return Err(PlanRefusalReason::UnusedNode { node_index });
+    }
+
+    if only_received(plan, plan.root) {
+        return Err(PlanRefusalReason::UnauthenticatedTransfer {
+            node_index: plan.root,
+        });
     }
 
     let root_state = &states[plan.root];
@@ -448,8 +477,9 @@ pub(super) fn number_steps(
     number_by(nodes, known, |op, context| (op, context.clone()))
 }
 
-/// Numbers the steps by what they find out. Contexts, forecasts and fallbacks are left out: the
-/// same measurement is no new evidence because it has another label or another expected value.
+/// Numbers the steps by what they find out. Contexts, forecasts, fallbacks and routes are left
+/// out: the same measurement is no new evidence because it has another label or another expected
+/// value, or because its object came another way.
 fn number_evidence(nodes: &[PhysicalPlanNode]) -> Vec<usize> {
     number_by(nodes, &mut Vec::new(), |mut op, _| {
         match &mut op {
@@ -462,6 +492,7 @@ fn number_evidence(nodes: &[PhysicalPlanNode]) -> Vec<usize> {
                 *fallback = None;
             }
             PhysicalOperatorKind::DiscoverSimilar { candidates, .. } => *candidates = 0,
+            PhysicalOperatorKind::Tap { route, .. } => *route = CaptureRoute::Local,
             _ => {}
         }
         op
@@ -1361,6 +1392,26 @@ fn ends_there(frontiers: &ProductFrontiers, requirement: FrontierRequirement) ->
             requirement.closure == Some(marker.marker_generation)
                 && requirement.through == marker.final_sequence
         })
+}
+
+/// Whether a node passes on bytes that were sent and that nothing has authenticated yet.
+fn only_received(plan: &PhysicalPlan, node: usize) -> bool {
+    match plan.nodes[node].operator {
+        PhysicalOperatorKind::Tap { route, .. } => route == CaptureRoute::Transfer,
+        PhysicalOperatorKind::AuthorizeProjection { input, .. } => only_received(plan, input),
+        _ => false,
+    }
+}
+
+/// The steps that lead from received bytes to an authenticated prefix, and no others.
+fn may_take_a_transfer(operator: &PhysicalOperatorKind) -> bool {
+    match operator {
+        PhysicalOperatorKind::AuthorizeProjection { .. } => true,
+        PhysicalOperatorKind::RequirePrefix { requirement, .. } => {
+            requirement.stage == FrontierStage::Authenticated
+        }
+        _ => false,
+    }
 }
 
 /// The object and generation that were captured, seen from the prefix of their projection.

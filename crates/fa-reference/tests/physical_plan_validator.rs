@@ -11,7 +11,7 @@ use fa_reference::{
         PrivacyRestrictions, ProjectionSpec, ProofStates, RequirementClass, ResourceEnvelope,
         ScopedProof, UncertaintyClass,
         physical_plan::{
-            PhysicalOperatorKind, PhysicalPlan, PhysicalPlanNode, PlanRefusalReason,
+            CaptureRoute, PhysicalOperatorKind, PhysicalPlan, PhysicalPlanNode, PlanRefusalReason,
             validate_physical_plan,
         },
     },
@@ -148,6 +148,7 @@ fn valid_multi_branch_plan_rehearses_exact_lookup_refinement_checkpoint_decode_a
             operator: PhysicalOperatorKind::Tap {
                 source_id: 17,
                 source_generation: 29,
+                route: CaptureRoute::Local,
                 bytes: 64,
             },
             context: ctx(
@@ -359,6 +360,7 @@ fn rejects_ann_for_absence_in_lookup_and_discovery_nodes() {
             operator: PhysicalOperatorKind::Tap {
                 source_id: 17,
                 source_generation: 29,
+                route: CaptureRoute::Local,
                 bytes: 16,
             },
             context: ctx(
@@ -485,6 +487,7 @@ fn rejects_lossy_decode_for_exact_restart_checkpoint() {
             operator: PhysicalOperatorKind::Tap {
                 source_id: 17,
                 source_generation: 29,
+                route: CaptureRoute::Local,
                 bytes: 16,
             },
             context: ctx(
@@ -597,6 +600,7 @@ fn rejects_premature_prefix_closure_while_open_prefix_returns_pending() {
             operator: PhysicalOperatorKind::Tap {
                 source_id: 17,
                 source_generation: 29,
+                route: CaptureRoute::Local,
                 bytes: 16,
             },
             context: ctx(
@@ -681,6 +685,7 @@ fn rejects_missing_authorization_unclosed_stream_and_unsatisfied_fallback() {
             operator: PhysicalOperatorKind::Tap {
                 source_id: 17,
                 source_generation: 29,
+                route: CaptureRoute::Local,
                 bytes: 8,
             },
             context: ctx(
@@ -739,6 +744,7 @@ fn rejects_missing_authorization_unclosed_stream_and_unsatisfied_fallback() {
             operator: PhysicalOperatorKind::Tap {
                 source_id: 17,
                 source_generation: 29,
+                route: CaptureRoute::Local,
                 bytes: 16,
             },
             context: ctx(
@@ -909,6 +915,7 @@ fn rejects_cycles_duplicate_ids_privacy_escape_and_envelope_exhaustion() {
             operator: PhysicalOperatorKind::Tap {
                 source_id: 17,
                 source_generation: 29,
+                route: CaptureRoute::Local,
                 bytes: 8,
             },
             context: ctx(
@@ -940,6 +947,7 @@ fn rejects_cycles_duplicate_ids_privacy_escape_and_envelope_exhaustion() {
             operator: PhysicalOperatorKind::Tap {
                 source_id: 17,
                 source_generation: 29,
+                route: CaptureRoute::Local,
                 bytes: 32,
             },
             context: ctx(

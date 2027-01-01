@@ -70,6 +70,11 @@ impl PlanSource for Files<'_> {
         self.read("captured")
     }
 
+    /// Nobody sends anything here.
+    fn receive(&mut self, _source_id: u64, _source_generation: u64) -> Option<Vec<u8>> {
+        None
+    }
+
     fn object(&mut self, _object_id: u64, _law: DecodeLaw) -> Option<(Vec<u8>, Vec<u8>)> {
         let packed = self.read("packed")?;
         let mut unpacked = Vec::new();
