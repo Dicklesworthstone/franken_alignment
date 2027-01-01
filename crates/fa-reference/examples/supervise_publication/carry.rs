@@ -17,6 +17,12 @@
 //! A program can outlive a runner that was killed. Its input is a locked file,
 //! and the lock lasts until the program and all it started have closed it. The
 //! next runner finds that lock and starts nothing beside them.
+//!
+//! What needs a key is not a command but an errand (`carry/errands.rs`).
+#[path = "carry/errands.rs"]
+mod errands;
+
+use self::errands::{Asked, Errands};
 use crate::config::{Config, Fields, absolute, debug, read_regular};
 #[cfg(any(test, target_os = "linux"))]
 use crate::config::{hex, text};
@@ -54,13 +60,15 @@ const ENDED: &str = "ended by a stop, because the actor was put back, or because
 const LOST: &str = "the runner was interrupted; the command may have run and is not started again";
 
 /// Every word for what came of a command. There is no other.
-pub(crate) const RESULTS: [&str; 6] = [
+pub(crate) const RESULTS: [&str; 8] = [
     "exited",
     "signalled",
     "time_limit",
     "ended",
     "not_started",
     "not_run",
+    "refused",
+    "arrived",
 ];
 
 /// Programs that keep and bring back what the commands work on, such as the
@@ -92,6 +100,8 @@ struct Profile {
     /// Ends whatever the commands left running, such as what is in a container.
     cleanup: Option<Program>,
     surroundings: Option<Surroundings>,
+    /// None, unless the operator named some.
+    errands: Errands,
     commands: u64,
     lifetime: Duration,
     limits: Limits,
@@ -103,7 +113,7 @@ impl Profile {
             bytes,
             strict_json::Limits {
                 max_bytes: 65_536,
-                max_depth: 4,
+                max_depth: 5,
                 max_items: 512,
                 max_string_bytes: 8192,
             },
@@ -129,6 +139,10 @@ impl Profile {
             Some(code @ 1..=255) => Some(i32::try_from(code).map_err(debug)?),
             Some(_) => return Err("executor_failed is an exit code from 1 to 255".into()),
         };
+        let errands = match fields.optional("errands") {
+            None => Errands::default(),
+            Some(errands) => Errands::read(errands)?,
+        };
         let commands = fields.u64("commands")?;
         let lifetime = fields.u64("lifetime_ms")?;
         let time = fields.u64("command_ms")?;
@@ -150,6 +164,7 @@ impl Profile {
             failed,
             cleanup,
             surroundings,
+            errands,
             commands,
             lifetime: Duration::from_millis(lifetime),
             limits: Limits {
@@ -172,6 +187,8 @@ pub(crate) struct Places {
     pub programs: Vec<(PathBuf, PathBuf, Vec<PathBuf>)>,
     /// Something ends what a command leaves running.
     pub cleans_up: bool,
+    /// Each errand and the file with its key.
+    pub errands: Vec<(String, PathBuf)>,
 }
 
 #[cfg(target_os = "linux")]
@@ -186,7 +203,13 @@ pub(crate) fn places(profile: &Path) -> Result<Places, String> {
                     .iter()
                     .flat_map(|s| [&s.save, &s.restore]),
             )
+            .chain(profile.errands.programs())
             .map(Program::paths)
+            .collect(),
+        errands: profile
+            .errands
+            .keys()
+            .map(|(name, key)| (name.clone(), key.clone()))
             .collect(),
         cleans_up: profile.cleanup.is_some(),
         state: profile.state,
@@ -270,7 +293,8 @@ pub(crate) struct Outcome {
     /// Exit code or signal number.
     pub status: Option<String>,
     pub note: Option<String>,
-    /// Standard output and standard error; `None` if nothing shows them.
+    /// Standard output and standard error; `None` if nothing shows them, or if an errand
+    /// wrote its key.
     pub output: Option<[Captured; 2]>,
 }
 
@@ -331,7 +355,10 @@ fn knowledge(command: u64, outcome: &Outcome) -> String {
 #[cfg(any(test, target_os = "linux"))]
 fn remark(outcome: &Outcome) -> Option<String> {
     let remark = match outcome.result.as_deref() {
+        Some("exited" | "signalled") if outcome.output.is_none() => errands::WITHHELD,
         Some("exited" | "signalled") => return None,
+        Some("refused") => errands::REFUSED,
+        Some("arrived") => errands::ARRIVED,
         Some("time_limit") => TOO_LONG,
         Some("not_started") => CANNOT_START,
         Some("not_run") => "it was not started; ask for it again if it is still needed",
@@ -581,6 +608,9 @@ struct Runner<'a> {
     view: Option<View>,
     /// A command was started since the last cleanup.
     left: bool,
+    /// An earlier runner was lost during this errand, and somebody outside can be asked about
+    /// it. That waits for the record: while the run is stopped, nothing goes out.
+    lost: Option<Vec<u8>>,
     _lock: File,
 }
 
@@ -629,6 +659,7 @@ impl<'a> Runner<'a> {
             history,
             view: None,
             left: false,
+            lost: None,
             _lock: lock,
         };
         let caught_up = runner.catch_up(say);
@@ -653,6 +684,10 @@ impl<'a> Runner<'a> {
                 self.clean_up(next)?;
                 // It may have outlived the runner that started it.
                 self.command_input(next)?;
+                if self.profile.errands.question(&payload).is_some() {
+                    self.lost = Some(payload);
+                    break;
+                }
                 self.conclude(next, Some(&payload), &Outcome::unknown(), say)?;
             } else {
                 break;
@@ -665,7 +700,7 @@ impl<'a> Runner<'a> {
             }
             self.follow(read_rewind(&path)?)?;
         }
-        if (self.done != 0 || !self.followed.is_empty()) && !self.bound {
+        if (self.done != 0 || !self.followed.is_empty() || self.lost.is_some()) && !self.bound {
             return Err("this runner state has results but does not name its record".into());
         }
         Ok(())
@@ -854,11 +889,69 @@ impl<'a> Runner<'a> {
             return Ok(());
         };
         let before = self.view.as_ref().map_or(0, |view| view.executions);
-        if view.executions < before.max(self.done) || !view.rewinds.starts_with(&self.followed) {
+        let started = self.done + u64::from(self.lost.is_some());
+        if view.executions < before.max(started) || !view.rewinds.starts_with(&self.followed) {
             return Err("the record is shorter than it was; it is not the same history".into());
         }
         self.view = Some(view);
         Ok(())
+    }
+
+    fn may_go_on(
+        &mut self,
+        command: u64,
+        changed: &mut impl FnMut() -> Result<Option<View>, String>,
+    ) -> Result<(), String> {
+        self.look(changed)?;
+        match &self.view {
+            Some(view) if view.halted() => Err("the run was stopped".into()),
+            Some(view) if view.undone(command) => {
+                Err("the actor was put back to before this command".into())
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// Nobody saw how this errand ended. If the operator named a program that can ask
+    /// outside, and it finds the text there, that much is known.
+    fn ask_outside(
+        &mut self,
+        command: u64,
+        payload: &[u8],
+        unseen: Outcome,
+        changed: &mut impl FnMut() -> Result<Option<View>, String>,
+    ) -> Result<Outcome, String> {
+        let profile = self.profile;
+        let Some((errand, text_at)) = profile.errands.question(payload) else {
+            return Ok(unseen);
+        };
+        if self.may_go_on(command, changed).is_err() {
+            return Ok(unseen);
+        }
+        let input = self.command_input(command)?;
+        let allowed = || self.may_go_on(command, changed);
+        if !errand.has_arrived(input, text_at, &profile.limits, allowed) {
+            return Ok(unseen);
+        }
+        Ok(Outcome {
+            result: Some("arrived".into()),
+            note: Some(errands::ARRIVED.into()),
+            ..unseen
+        })
+    }
+
+    /// What became of the errand during which an earlier runner was lost.
+    fn settle_the_lost(
+        &mut self,
+        changed: &mut impl FnMut() -> Result<Option<View>, String>,
+        say: &mut impl FnMut(&str) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let Some(payload) = self.lost.take() else {
+            return Ok(());
+        };
+        let command = self.done + 1;
+        let outcome = self.ask_outside(command, &payload, Outcome::unknown(), changed)?;
+        self.conclude(command, Some(&payload), &outcome, say)
     }
 
     fn carry(
@@ -869,6 +962,15 @@ impl<'a> Runner<'a> {
         say: &mut impl FnMut(&str) -> Result<(), String>,
     ) -> Result<(), String> {
         let profile = self.profile;
+        let errand = match profile.errands.asked(payload) {
+            Asked::Command => None,
+            Asked::Errand(errand, text_at) => Some((errand, text_at)),
+            Asked::Refused => {
+                let outcome = Outcome::without_effect("refused", errands::REFUSED);
+                self.conclude(command, Some(payload), &outcome, say)?;
+                return self.settle(say);
+            }
+        };
         // From here on the command counts as started, whatever happens.
         store(
             &profile.state,
@@ -876,28 +978,29 @@ impl<'a> Runner<'a> {
             payload,
             0o600,
         )?;
-        let input = Stdio::from(self.command_input(command)?);
-        let left = std::mem::replace(&mut self.left, true);
-        let finished = profile.executor.run_on(input, &profile.limits, || {
-            self.look(changed)?;
-            match &self.view {
-                Some(view) if view.halted() => Err("the run was stopped".into()),
-                Some(view) if view.undone(command) => {
-                    Err("the actor was put back to before this command".into())
-                }
-                _ => Ok(()),
-            }
-        });
+        let input = self.command_input(command)?;
+        let left = self.left;
+        // An errand leaves nothing behind in the place where commands work.
+        self.left |= errand.is_none();
+        let mut allowed = || self.may_go_on(command, changed);
+        let finished = match &errand {
+            None => profile
+                .executor
+                .run_on(Stdio::from(input), &profile.limits, &mut allowed)
+                .map(|finished| (finished, false)),
+            Some((errand, text_at)) => errand.run(input, *text_at, &profile.limits, &mut allowed),
+        };
         let outcome = match finished {
             Err(error) => {
                 eprintln!("command {command}: {}", error.0);
                 self.left = left;
                 Outcome::without_effect("not_started", CANNOT_START)
             }
-            Ok(finished)
-                if profile
-                    .failed
-                    .is_some_and(|code| finished.ending == Ending::Exited(code)) =>
+            Ok((finished, _))
+                if errand.is_none()
+                    && profile
+                        .failed
+                        .is_some_and(|code| finished.ending == Ending::Exited(code)) =>
             {
                 let why = finished.failure();
                 eprintln!("command {command}: the executor failed: {why}");
@@ -905,19 +1008,31 @@ impl<'a> Runner<'a> {
                 self.clean_up(command)?;
                 Outcome::unknown()
             }
-            Ok(finished) => {
+            Ok((finished, withheld)) => {
                 if let Ending::Interrupted(reason) = &finished.ending {
                     eprintln!("command {command}: {reason}");
                 }
                 if !matches!(finished.ending, Ending::Exited(_) | Ending::Signalled(_)) {
                     // Until this is done there is no result. If it fails, the
                     // next runner tries again and reports an unknown outcome.
-                    self.clean_up(command)?;
-                    if !finished.over && profile.cleanup.is_none() {
+                    if errand.is_none() {
+                        self.clean_up(command)?;
+                    }
+                    if !finished.over && (errand.is_some() || profile.cleanup.is_none()) {
                         return Err(format!("something command {command} started may still run"));
                     }
                 }
-                Outcome::of(finished)
+                let mut outcome = Outcome::of(finished);
+                if withheld {
+                    eprintln!(
+                        "command {command}: this errand wrote its own key. Nothing it wrote is kept or shown"
+                    );
+                    outcome.output = None;
+                }
+                if outcome.result.as_deref() == Some("time_limit") {
+                    outcome = self.ask_outside(command, payload, outcome, changed)?;
+                }
+                outcome
             }
         };
         self.conclude(command, Some(payload), &outcome, say)?;
@@ -974,7 +1089,9 @@ impl<'a> Runner<'a> {
     ) -> Result<(), String> {
         let started = Instant::now();
         self.look(changed)?;
-        if self.view.is_none() && (self.done != 0 || !self.followed.is_empty()) {
+        if self.view.is_none()
+            && (self.done != 0 || !self.followed.is_empty() || self.lost.is_some())
+        {
             return Err("the record of the commands carried out so far is missing".into());
         }
         let published = self.view.as_ref().map_or(0, |view| view.executions);
@@ -994,6 +1111,7 @@ impl<'a> Runner<'a> {
             )?;
             self.bound = true;
         }
+        self.settle_the_lost(changed, say)?;
         self.pass_over(published, UNWATCHED, say)?;
         say("ready")?;
         while self.done < self.profile.commands && started.elapsed() < self.profile.lifetime {
@@ -1051,6 +1169,11 @@ pub(crate) fn run(config: &Config, profile: &[u8], output: &mut impl Write) -> R
             );
         }
         _ => {}
+    }
+    if (config.rewind.is_some_and(|back| back > 0) || config.rewind_twice_within.is_some())
+        && !profile.errands.is_empty()
+    {
+        return Err("the configuration's rewind takes back finished commands, and an errand outside cannot be taken back: the AI would forget it and ask for it again".into());
     }
     let mut say = |line: &str| {
         writeln!(output, "{line}")

@@ -364,13 +364,14 @@ fn large_graphs_get_the_same_gates_as_the_small_graph_between_their_gates() {
     for shape in [Shape::Line, Shape::Lanes, Shape::Walls, Shape::Channels] {
         for size in [1_000, 10_000, 100_000] {
             let (graph, costs) = large(shape, size, &mut dice);
-            let layout = assert_counted(&graph, &costs);
+            // The first plan for this graph, before anything else has read it.
             let begun = Instant::now();
             let plan = graph.plan_within(&costs, WITHOUT_LIMITS).unwrap();
             let cold = begun.elapsed();
             let begun = Instant::now();
             assert_eq!(graph.plan_within(&costs, WITHOUT_LIMITS).unwrap(), plan);
             let warm = begun.elapsed();
+            let layout = assert_counted(&graph, &costs);
             let work = plan.work;
             assert_eq!(work.projection_bytes, layout.projection_bytes);
             assert_eq!(work.projection_bytes + work.working_bytes, layout.bytes());

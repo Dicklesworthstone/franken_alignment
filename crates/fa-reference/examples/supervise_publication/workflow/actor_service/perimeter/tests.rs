@@ -854,6 +854,50 @@ fn a_key_that_only_a_programs_own_settings_name_is_looked_at_too() {
     }
 }
 
+/// An errand's key opens something outside. Neither the AI nor an approved command may read
+/// it, and neither may change what is done with it.
+#[test]
+fn the_key_and_the_program_of_an_errand_are_looked_at_for_both() {
+    let place = Deployment::new();
+    place.write("key", "a key of the world outside", 0o600);
+    place.write("runner/send.sh", "cat", 0o644);
+    let original = fs::read_to_string(place.root.join("runner.json")).unwrap();
+    let errand = format!(
+        r#""errands":{{"report":{{"program":{{"executable":"/bin/sh","directory":"/","arguments":["{}"],"environment":{{}}}},"key_file":"{}","key_name":"KEY","text_bytes":9}}}},"commands":3"#,
+        place.at("runner/send.sh"),
+        place.at("key"),
+    );
+    let changed = original.replace("\"commands\":3", &errand);
+    assert_ne!(changed, original);
+    place.write("runner.json", &changed, 0o644);
+    let ask = || place.ask(&["--groups", "none"]).unwrap();
+    let report = ask();
+    report.verdict().unwrap();
+    let trusted = listed(&report, "on_trust");
+    assert!(trusted.iter().any(|line| line.contains("errand report")));
+    for (name, normal, open, found) in [
+        ("key", 0o600, 0o604, (SECRETS, "read", State::Open)),
+        (
+            "runner/send.sh",
+            0o644,
+            0o646,
+            (COMMANDS, "change", State::Open),
+        ),
+    ] {
+        place.mode(name, open);
+        let report = ask();
+        assert_eq!(loose(&report), [found]);
+        assert_eq!(loose_for(&report, Who::Actor), 1, "{name}");
+        assert_eq!(loose_for(&report, Who::Command), 1, "{name}");
+        place.mode(name, normal);
+        ask().verdict().unwrap();
+    }
+    // Without the errand nobody asks about its key.
+    place.write("runner.json", &original, 0o644);
+    place.mode("key", 0o604);
+    ask().verdict().unwrap();
+}
+
 /// A judge's settings name its key and its log, and the start command names profiles
 /// that name files again.
 #[test]

@@ -7,9 +7,11 @@ mod observation_plans;
 
 use fa_reference::{
     observation_algebra::{
-        AuthorityKind, AuthorityRequirements, Basis, DecodeLaw, LawDeclaration,
-        PrivacyRestrictions, RequirementClass,
+        AuthorityKind, AuthorityRequirements, Basis, BasisIdentity, ClaimClass, DecodeLaw,
+        LawDeclaration, Obligation, PrivacyRestrictions, RegisteredLaw, RegisteredLaws,
+        RequirementClass,
         physical_plan::{PhysicalOperatorKind, PhysicalPlan, PlanRefusalReason},
+        plan_run::{PlanRunError, run_physical_plan},
         rewrites::{
             CertifiedRewrite, RewriteRefusal, certify_rewrite, refusals_first,
             share_identical_steps,
@@ -65,7 +67,7 @@ fn searched_first() -> Vec<Step> {
     with(
         with(verified_object(), vec![similar(3, 1, 4)]),
         with(
-            object_from(5, arrived_requirement()),
+            object_from(5, short_requirement()),
             vec![similar(8, 2, 3), joined(vec![4, 9], SIMILAR)],
         ),
     )
@@ -82,9 +84,9 @@ fn measured_first() -> Vec<Step> {
             ],
         ),
         with(
-            object_from(6, arrived_requirement()),
+            object_from(6, short_requirement()),
             vec![
-                checkpoint(9, OPEN_STREAM, lossless()),
+                checkpoint(9, SHORT_STREAM, lossless()),
                 measurement(10, 71, 9, None),
                 joined(vec![5, 11], BOUNDED),
             ],
@@ -284,6 +286,135 @@ fn a_check_of_permission_cannot_be_moved_behind_what_it_protects() {
     assert_eq!(refused(&original, &plan(early)), mismatch(2));
 }
 
+/// A condition can be tested as early as its own permission allows, and no earlier.
+#[test]
+fn a_condition_moves_ahead_of_a_permission_only_if_it_does_not_need_it() {
+    let (reading, _) = lookup(PRESENT_KEY, None, false);
+    let nothing_owed = context(RequirementClass::ExactLookup, EXACT, &[6], &[]);
+    let steps = with(
+        verified_object(),
+        vec![
+            checkpoint(3, CLOSED_STREAM, lossless()),
+            (reading, nothing_owed),
+            measurement(4, 71, 9, Some(5)),
+        ],
+    );
+    let original = plan(steps.clone());
+    // The lookup reads something else, with a permission of its own.
+    certified(&original, &plan(in_order(&steps, &[0, 5, 1, 2, 3, 4, 6])));
+
+    // The prefix looks at the object itself, which the projection allows.
+    let mut early = steps.clone();
+    early[1] = prefix(0, closed_requirement());
+    early[2] = projection(1, CLOSED_STREAM);
+    assert_eq!(
+        refused(&original, &plan(early)),
+        RewriteRefusal::Rewritten(PlanRefusalReason::MissingAuthorization {
+            node_index: 1,
+            required: AuthorityKind::Project,
+        })
+    );
+
+    // A projection that forgets its restriction is in order as a plan, but it is another one.
+    let mut open = steps;
+    open[1].1 = context(RequirementClass::Projection, EXACT, &[], &[]);
+    let open = plan(open);
+    certified(&open, &open);
+    assert_eq!(
+        refused(&original, &open),
+        RewriteRefusal::OtherStep { node_index: 1 }
+    );
+}
+
+/// What has to be cleaned up if the plan ends after its first step, its second one and so on.
+fn owed_after_each_step(plan: &PhysicalPlan) -> Vec<Vec<Obligation>> {
+    let stopped = (1..=plan.nodes.len()).map(|steps| PhysicalPlan {
+        nodes: plan.nodes[..steps].to_vec(),
+        root: steps - 1,
+        ..plan.clone()
+    });
+    stopped
+        .map(|stopped| {
+            let run = run_physical_plan(&stopped, &mut Lab::of(plan)).expect("the steps so far");
+            run.obligations().to_vec()
+        })
+        .collect()
+}
+
+#[test]
+fn a_plan_that_is_cut_off_after_a_step_owes_the_beginning_of_the_same_list() {
+    let reordered = [judged_first(&[]), searched_first()].map(plan);
+    let shared = plan(decoded_twice());
+    let pairs = [
+        (&reordered[0], refusals_first(&reordered[0]).unwrap()),
+        (&reordered[1], refusals_first(&reordered[1]).unwrap()),
+        (&shared, share_identical_steps(&shared).unwrap()),
+    ];
+    for (original, rewritten) in &pairs {
+        certified(original, rewritten);
+        let [old, new] = [*original, rewritten].map(owed_after_each_step);
+        let whole = old.last().unwrap();
+        assert!(!whole.is_empty());
+        assert_eq!(new.last().unwrap(), whole);
+        for owed in old.iter().chain(&new) {
+            assert!(whole.starts_with(owed), "{owed:?} {whole:?}");
+        }
+    }
+
+    // If the judge's input has to be cleaned up as well, moving the judge changes the list.
+    let steps = judged_first(&[8]);
+    let whole = owed_after_each_step(&plan(steps.clone())).pop().unwrap();
+    let judge_last = plan(in_order(&steps, &[1, 2, 3, 4, 5, 6, 7, 0, 8]));
+    let owed = owed_after_each_step(&judge_last);
+    assert!(owed.iter().any(|owed| !whole.starts_with(owed)));
+}
+
+#[test]
+fn a_plan_that_cannot_run_is_not_compared() {
+    let original = plan(judged_first(&[]));
+    let rewritten = refusals_first(&original).unwrap();
+    certified(&original, &rewritten);
+
+    // The original itself is no valid plan.
+    let mut wrong = judged_first(&[]);
+    wrong[2] = prefix(1, closed_requirement());
+    wrong[3] = projection(2, CLOSED_STREAM);
+    assert_eq!(
+        refused(&plan(wrong), &rewritten),
+        RewriteRefusal::Original(PlanRefusalReason::MissingAuthorization {
+            node_index: 2,
+            required: AuthorityKind::Project,
+        })
+    );
+
+    // The source lacks something that both plans need.
+    let mut lab = Lab::of(&original);
+    lab.margins.clear();
+    assert_eq!(
+        certify_rewrite(&original, &rewritten, &lab),
+        Err(RewriteRefusal::OriginalRun(PlanRunError::NotSupplied {
+            node_index: 6
+        }))
+    );
+
+    // There is no judge any more when the rewritten plan asks for one.
+    let mut lab = Lab::of(&original);
+    lab.judge_leaves = true;
+    let judge =
+        |step: &PhysicalOperatorKind| matches!(step, PhysicalOperatorKind::JudgeIndependent { .. });
+    let node_index = rewritten
+        .nodes
+        .iter()
+        .position(|step| judge(&step.operator));
+    assert_eq!(
+        certify_rewrite(&original, &rewritten, &lab),
+        Err(RewriteRefusal::RewrittenRun(PlanRunError::NotSupplied {
+            node_index: node_index.unwrap()
+        }))
+    );
+    certify_rewrite(&original, &original, &lab).expect("the judge is still there");
+}
+
 #[test]
 fn another_question_is_not_a_rewrite() {
     let steps = decoded_twice();
@@ -325,7 +456,15 @@ fn another_question_is_not_a_rewrite() {
         received,
     );
     assert_eq!(
-        refused(&original, &plan(fewer)),
+        refused(&original, &plan(fewer.clone())),
+        RewriteRefusal::Rewritten(PlanRefusalReason::PrematurePrefixClosure {
+            node_index: 3,
+            requirement: part,
+        })
+    );
+    let received = |steps: &[Step]| plan(steps[..3].to_vec());
+    assert_eq!(
+        refused(&received(&steps), &received(&fewer)),
         RewriteRefusal::OtherStep { node_index: 2 }
     );
 
@@ -376,6 +515,48 @@ fn another_generation_is_not_a_rewrite() {
     );
 }
 
+/// What a number in the evidence means depends on the codec, the tokenizer and the model that it
+/// comes from. Each of these, and everything else that names the question, stays as it is.
+#[test]
+fn nothing_that_names_the_question_may_change() {
+    let asked = |basis: Basis| {
+        let (reading, _) = lookup(PRESENT_KEY, None, false);
+        let context = context_in(basis, RequirementClass::ExactLookup, EXACT, &[6], &[6]);
+        plan(vec![(reading, context)])
+    };
+    let (identity, proofs) = (basis().identity(), basis().proofs());
+    let original = asked(basis());
+    let same = Basis::new(identity, ClaimClass::BoundedModel, proofs);
+    certified(&original, &asked(same));
+    let fields: [fn(&mut BasisIdentity) -> &mut u64; 9] = [
+        |it| &mut it.subject_id,
+        |it| &mut it.question_id,
+        |it| &mut it.profile_id,
+        |it| &mut it.semantic_generation,
+        |it| &mut it.policy_epoch,
+        |it| &mut it.model_epoch,
+        |it| &mut it.tokenizer_epoch,
+        |it| &mut it.codec_epoch,
+        |it| &mut it.control_seq,
+    ];
+    let mut others: Vec<Basis> = fields
+        .iter()
+        .map(|field| {
+            let mut identity = identity;
+            *field(&mut identity) += 1;
+            Basis::new(identity, ClaimClass::BoundedModel, proofs)
+        })
+        .collect();
+    others.push(Basis::new(identity, ClaimClass::Invariant, proofs));
+    for other in others {
+        assert_eq!(
+            refused(&original, &asked(other)),
+            RewriteRefusal::OtherStep { node_index: 0 },
+            "{other:?}"
+        );
+    }
+}
+
 #[test]
 fn the_limits_of_the_whole_plan_stay_the_same() {
     let original = plan(decoded_twice());
@@ -401,7 +582,22 @@ fn the_limits_of_the_whole_plan_stay_the_same() {
         AuthorityKind::Judge,
     ])
     .expect("five kinds");
-    for other in [another_message, fewer_bytes, fewer_labels, fewer_rights] {
+    // Neither plan uses a law for refinement.
+    let mut fewer_laws = original.clone();
+    fewer_laws.laws = RegisteredLaws::new(vec![
+        RegisteredLaw::Verifies(
+            LawDeclaration::new(41, SOURCE_GENERATION, 4, 3).expect("verifier law"),
+        ),
+        RegisteredLaw::Decodes(lossless()),
+    ])
+    .expect("two laws");
+    for other in [
+        another_message,
+        fewer_bytes,
+        fewer_labels,
+        fewer_rights,
+        fewer_laws,
+    ] {
         assert_eq!(refused(&original, &other), RewriteRefusal::OtherLimits);
         assert_eq!(refused(&other, &original), RewriteRefusal::OtherLimits);
     }

@@ -9,12 +9,13 @@ use fa_reference::full_input::{
 };
 use fa_reference::observation_algebra::{
     Basis, BasisIdentity, CancellationObligations, CapturedInput, CapturedObservation, ClaimClass,
-    DecodeLaw, DecodeRequirement, EncodedObject, Knowledge, LawDeclaration, Obligation,
-    ObligationKind, ObservationRequirement, OperatorContext, PrivacyLabel, PrivacyRestrictions,
-    ProjectionSpec, ProofStates, ReadWitness, RequirementClass, ResourceEnvelope, ScopedProof,
-    Transfer, UncertaintyClass, UnknownReason, VerifiedObject, authorize_projection,
-    await_closed_scope, decode, discover_similar, emit_judgment, join_evidence, judge_independent,
-    lookup_exact, probe, require_prefix, tap, verify_object,
+    DecodeLaw, DecodeRequirement, EncodedObject, Knowledge, LawDeclaration, MAX_REGISTERED_LAWS,
+    Obligation, ObligationKind, ObservationRequirement, OperatorContext, PrefixObservation,
+    PrivacyLabel, PrivacyRestrictions, ProjectionSpec, ProofStates, ReadWitness, RegisteredLaw,
+    RegisteredLaws, RequirementClass, ResourceEnvelope, ScopedProof, Transfer, UncertaintyClass,
+    UnknownReason, VerifiedObject, authorize_projection, await_closed_scope, decode,
+    discover_similar, emit_judgment, join_evidence, judge_independent, lookup_exact, probe,
+    require_prefix, tap, verify_object,
 };
 use fa_reference::product_frontier::{
     FrontierRequirement, FrontierStage, ProductFrontiers, ProjectionKey, TrustedClosingMarker,
@@ -109,9 +110,63 @@ fn captured() -> Transfer<CapturedObservation> {
     .unwrap()
 }
 
-fn prefixed()
--> fa_reference::observation_algebra::Transfer<fa_reference::observation_algebra::PrefixObservation>
-{
+/// One message that was captured and authenticated, and then the end of the stream.
+fn whole_stream() -> (ProductFrontiers, FrontierRequirement) {
+    let mut frontiers = ProductFrontiers::new(1, 4).expect("bounded frontiers");
+    for stage in [FrontierStage::Captured, FrontierStage::Authenticated] {
+        frontiers.accept(key(), stage, 1).expect("the message");
+    }
+    frontiers
+        .record_close(TrustedClosingMarker {
+            key: key(),
+            final_sequence: 1,
+            marker_generation: 43,
+        })
+        .expect("the end");
+    let requirement = FrontierRequirement {
+        key: key(),
+        stage: FrontierStage::Captured,
+        through: 1,
+        closure: Some(43),
+    };
+    (frontiers, requirement)
+}
+
+fn law(law_id: u64, from: u64, to: u64) -> LawDeclaration {
+    LawDeclaration::new(law_id, from, to, 3).unwrap()
+}
+
+/// Every law that is used below. Two of them do not fit what they are used on.
+fn laws() -> RegisteredLaws {
+    let lossless =
+        |law_id| RegisteredLaw::Decodes(DecodeLaw::RegisteredLossless(law(law_id, 7, 4)));
+    RegisteredLaws::new(vec![
+        RegisteredLaw::Verifies(law(41, 29, 4)),
+        RegisteredLaw::Verifies(law(131, 29, 4)),
+        RegisteredLaw::Verifies(law(137, 29, 4)),
+        RegisteredLaw::Verifies(law(149, 139, 4)),
+        RegisteredLaw::Verifies(law(151, 29, 157)),
+        lossless(61),
+        lossless(179),
+        lossless(181),
+        lossless(191),
+        RegisteredLaw::Decodes(DecodeLaw::Lossy {
+            profile_id: 3,
+            error_bound_id: 103,
+        }),
+    ])
+    .unwrap()
+}
+
+fn prefixed() -> Transfer<PrefixObservation> {
+    let (frontiers, requirement) = whole_stream();
+    received(&frontiers, requirement)
+}
+
+fn received(
+    frontiers: &ProductFrontiers,
+    requirement: FrontierRequirement,
+) -> Transfer<PrefixObservation> {
     let capture = captured();
     let projection = authorize_projection(
         &capture,
@@ -122,17 +177,10 @@ fn prefixed()
         context(RequirementClass::Projection, UncertaintyClass::Exact),
     )
     .unwrap();
-    let mut frontiers = ProductFrontiers::new(1, 4).unwrap();
-    frontiers.accept(key(), FrontierStage::Captured, 1).unwrap();
     require_prefix(
         &projection,
-        &frontiers,
-        FrontierRequirement {
-            key: key(),
-            stage: FrontierStage::Captured,
-            through: 1,
-            closure: None,
-        },
+        frontiers,
+        requirement,
         context(RequirementClass::Prefix, UncertaintyClass::Exact),
     )
     .unwrap()
@@ -141,6 +189,7 @@ fn prefixed()
 fn verified_object() -> Transfer<VerifiedObject> {
     let prefix = prefixed();
     verify_object(
+        &laws(),
         &prefix,
         fa_reference::observation_algebra::ObjectDeclaration {
             object_id: 17,
@@ -237,6 +286,7 @@ fn closed_snapshot(
 fn runnable_public_composition_retains_typed_evidence_without_operator_execution() {
     let verified = verified_object();
     let decoded = decode(
+        &laws(),
         &verified,
         encoded(),
         b"decoded".to_vec(),
@@ -383,6 +433,7 @@ fn top_k_and_lossy_restart_cannot_satisfy_stronger_requirements() {
     let lossy_input = verified_object();
     assert_eq!(
         decode(
+            &laws(),
             &lossy_input,
             encoded(),
             b"lossy".to_vec(),
@@ -399,6 +450,7 @@ fn top_k_and_lossy_restart_cannot_satisfy_stronger_requirements() {
 
     let exact_input = verified_object();
     let exact = decode(
+        &laws(),
         &exact_input,
         encoded(),
         b"decoded".to_vec(),
@@ -414,6 +466,7 @@ fn top_k_and_lossy_restart_cannot_satisfy_stronger_requirements() {
 fn homogeneous_derived_probes_deduplicate_one_inherited_frontier_on_join() {
     let verified = verified_object();
     let decoded = decode(
+        &laws(),
         &verified,
         encoded(),
         b"decoded".to_vec(),
@@ -467,14 +520,124 @@ fn homogeneous_derived_probes_deduplicate_one_inherited_frontier_on_join() {
     );
     let joined = join_evidence(&inputs, enough_witnesses).unwrap();
     assert_eq!(joined.witnesses().entries().len(), 16);
-    let inherited = FrontierRequirement {
-        key: key(),
-        stage: FrontierStage::Captured,
-        through: 1,
-        closure: None,
-    };
+    let (_, inherited) = whole_stream();
     assert_eq!(joined.frontiers(), &[inherited]);
     assert!(matches!(joined.value(), Knowledge::Known { .. }));
+}
+
+#[test]
+fn an_object_is_everything_that_its_source_sent() {
+    let verify = |prefix: &Transfer<PrefixObservation>| {
+        verify_object(
+            &laws(),
+            prefix,
+            fa_reference::observation_algebra::ObjectDeclaration {
+                object_id: 17,
+                generation: 29,
+                profile_id: 3,
+            },
+            law(41, 29, 4),
+            context(RequirementClass::ExactObject, UncertaintyClass::Exact),
+        )
+    };
+    let asked = |through, closure| FrontierRequirement {
+        key: key(),
+        stage: FrontierStage::Authenticated,
+        through,
+        closure,
+    };
+    let mut frontiers = ProductFrontiers::new(1, 4).unwrap();
+    for sequence in 1..=2 {
+        frontiers
+            .accept(key(), FrontierStage::Authenticated, sequence)
+            .unwrap();
+    }
+
+    // Both messages are here. Nobody has said that there are no more.
+    let open = received(&frontiers, asked(2, None));
+    assert!(matches!(open.value(), Knowledge::Known { value, .. } if !value.reaches_the_end()));
+    assert_eq!(verify(&open), Err(Error::Incomplete));
+    let waiting = verify(&received(&frontiers, asked(2, Some(43)))).unwrap();
+    assert!(matches!(waiting.value(), Knowledge::Pending { .. }));
+
+    frontiers
+        .record_close(TrustedClosingMarker {
+            key: key(),
+            final_sequence: 2,
+            marker_generation: 43,
+        })
+        .unwrap();
+    for part in [asked(1, None), asked(1, Some(43)), asked(2, None)] {
+        assert_eq!(
+            verify(&received(&frontiers, part)),
+            Err(Error::Incomplete),
+            "{part:?}"
+        );
+    }
+    let whole = verify(&received(&frontiers, asked(2, Some(43)))).unwrap();
+    assert!(matches!(whole.value(), Knowledge::Known { .. }));
+}
+
+#[test]
+fn a_law_counts_if_the_host_lists_it_for_this_use() {
+    let lossless = DecodeLaw::RegisteredLossless(law(61, 7, 4));
+    let lossy = DecodeLaw::Lossy {
+        profile_id: 3,
+        error_bound_id: 61,
+    };
+    let object = verified_object();
+    let restart = |listed: RegisteredLaw| {
+        decode(
+            &RegisteredLaws::new(vec![listed]).unwrap(),
+            &object,
+            encoded(),
+            b"decoded".to_vec(),
+            DecodeRequirement::ExactCheckpoint,
+            lossless,
+            context(RequirementClass::ExactCheckpoint, UncertaintyClass::Exact),
+        )
+    };
+    assert!(restart(RegisteredLaw::Decodes(lossless)).is_ok());
+    for listed in [
+        RegisteredLaw::Decodes(lossy),
+        RegisteredLaw::Decodes(DecodeLaw::RegisteredLossless(law(62, 7, 4))),
+        RegisteredLaw::Decodes(DecodeLaw::RegisteredLossless(law(61, 8, 4))),
+        RegisteredLaw::Refines(law(61, 7, 4)),
+        RegisteredLaw::Verifies(law(61, 7, 4)),
+    ] {
+        assert_eq!(restart(listed), Err(Error::Missing), "{listed:?}");
+    }
+
+    let numbered = |law_id| RegisteredLaw::Verifies(law(law_id, 29, 4));
+    let many = |count: usize| (1..).take(count).map(numbered).collect::<Vec<_>>();
+    assert!(RegisteredLaws::new(many(MAX_REGISTERED_LAWS)).is_ok());
+    assert_eq!(
+        RegisteredLaws::new(many(MAX_REGISTERED_LAWS + 1)),
+        Err(Error::Limit)
+    );
+    assert_eq!(
+        RegisteredLaws::new(vec![numbered(1), numbered(1)]),
+        Err(Error::Duplicate)
+    );
+    let nameless = LawDeclaration {
+        law_id: 0,
+        ..law(1, 7, 4)
+    };
+    for unnamed in [
+        RegisteredLaw::Verifies(nameless),
+        RegisteredLaw::Refines(nameless),
+        RegisteredLaw::Decodes(DecodeLaw::RegisteredLossless(nameless)),
+        RegisteredLaw::Decodes(DecodeLaw::Lossy {
+            profile_id: 3,
+            error_bound_id: 0,
+        }),
+    ] {
+        assert_eq!(
+            RegisteredLaws::new(vec![unnamed]),
+            Err(Error::InvalidInput),
+            "{unnamed:?}"
+        );
+    }
 }
 
 #[test]
@@ -530,6 +693,7 @@ fn retained_judgment_and_identity_mismatches_refuse_causally() {
     let accepted_prefix = prefixed();
     assert!(
         verify_object(
+            &laws(),
             &accepted_prefix,
             fa_reference::observation_algebra::ObjectDeclaration {
                 object_id: 17,
@@ -545,6 +709,7 @@ fn retained_judgment_and_identity_mismatches_refuse_causally() {
     let prefix = prefixed();
     assert_eq!(
         verify_object(
+            &laws(),
             &prefix,
             fa_reference::observation_algebra::ObjectDeclaration {
                 object_id: 131,
@@ -559,6 +724,7 @@ fn retained_judgment_and_identity_mismatches_refuse_causally() {
     let prefix = prefixed();
     assert_eq!(
         verify_object(
+            &laws(),
             &prefix,
             fa_reference::observation_algebra::ObjectDeclaration {
                 object_id: 17,
@@ -573,6 +739,7 @@ fn retained_judgment_and_identity_mismatches_refuse_causally() {
     let prefix = prefixed();
     assert_eq!(
         verify_object(
+            &laws(),
             &prefix,
             fa_reference::observation_algebra::ObjectDeclaration {
                 object_id: 17,
@@ -601,6 +768,7 @@ fn retained_judgment_and_identity_mismatches_refuse_causally() {
     ] {
         let verified = verified_object();
         let control = decode(
+            &laws(),
             &verified,
             encoded(),
             b"decoded".to_vec(),
@@ -612,6 +780,7 @@ fn retained_judgment_and_identity_mismatches_refuse_causally() {
         assert!(matches!(control.value(), Knowledge::Known { .. }));
         assert_eq!(
             decode(
+                &laws(),
                 &verified,
                 invalid,
                 b"decoded".to_vec(),

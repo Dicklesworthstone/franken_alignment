@@ -7,6 +7,9 @@ use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::process::ExitStatusExt;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+#[path = "tests/errands.rs"]
+mod errands;
+
 static NEXT: AtomicU64 = AtomicU64::new(0);
 const LONG: Duration = Duration::from_secs(60);
 const RUNNER_ROOT: &str = "FA_TEST_CARRY_ROOT";
@@ -41,6 +44,7 @@ impl Place {
             failed: None,
             cleanup: None,
             surroundings: None,
+            errands: Errands::default(),
             commands,
             lifetime: LONG,
             limits: Limits {

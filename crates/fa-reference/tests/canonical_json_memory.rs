@@ -1,26 +1,19 @@
-//! What the largest documents cost in a fresh process (FA-007, plan section 6.6).
+//! What the largest documents cost, each in a process of its own (FA-007, plan section 6.6).
 //!
 //! Time depends on the machine and is only printed. Memory is checked, because whoever writes the
 //! document chooses its size: what is taken, what is refused only at its last value, and what is
 //! refused because it is too long.
 #![cfg(target_os = "linux")]
 
+#[path = "support/own_process.rs"]
+mod own_process;
+
 use fa_reference::canonical_json::{CanonicalError, MAX_DOCUMENT_BYTES, decode_canonical, encode};
+use own_process::{for_each_case, forget_the_peak, peak_kib};
 use std::time::Instant;
 
 const TIMES: usize = 101;
-
-fn peak_kib() -> u64 {
-    let status = std::fs::read_to_string("/proc/self/status").unwrap();
-    let line = status.lines().find(|line| line.starts_with("VmHWM:"));
-    let number = line.unwrap().split_whitespace().nth(1).unwrap();
-    number.parse().unwrap()
-}
-
-fn forget_the_peak() -> u64 {
-    std::fs::write("/proc/self/clear_refs", "5").unwrap();
-    peak_kib()
-}
+const CASES: usize = 5;
 
 fn list(values: impl Iterator<Item = String>) -> String {
     let values: Vec<_> = values.map(|value| format!("\"{value}\"")).collect();
@@ -63,7 +56,7 @@ fn longest_stranger() -> Vec<u8> {
 
 /// Returns how much more memory the first time needed at its peak, in KiB.
 fn cost(what: &str, bytes: &[u8], expected: Result<(), &CanonicalError>) -> u64 {
-    let before = forget_the_peak();
+    let before = forget_the_peak().unwrap();
     let mut times = Vec::with_capacity(TIMES);
     let mut first_peak = 0;
     for turn in 0..TIMES {
@@ -71,7 +64,7 @@ fn cost(what: &str, bytes: &[u8], expected: Result<(), &CanonicalError>) -> u64 
         let answer = decode_canonical(bytes);
         times.push(start.elapsed());
         if turn == 0 {
-            first_peak = peak_kib() - before;
+            first_peak = peak_kib().unwrap() - before;
         }
         assert_eq!(answer.as_ref().map(|_| ()), expected, "{what}");
         if let Ok(document) = answer {
@@ -89,37 +82,50 @@ fn cost(what: &str, bytes: &[u8], expected: Result<(), &CanonicalError>) -> u64 
     first_peak
 }
 
-#[test]
-fn the_largest_documents_take_a_few_times_their_size_and_longer_ones_nothing() {
-    let taken = largest_claim(63);
-    assert!(taken.len() > 270_000 && taken.len() <= MAX_DOCUMENT_BYTES);
+/// Makes one document, which is in memory before anything is measured, and measures it.
+fn measure(case: usize) {
     let twice = CanonicalError::DuplicateArrayValue("evidence_refs");
     let unknown = CanonicalError::MissingField("schema_version");
-    let stranger = longest_stranger();
-    assert_eq!(stranger.len(), MAX_DOCUMENT_BYTES);
-    let mut longer = stranger.clone();
-    longer.push(b' ');
-    // All of it is in memory before anything is measured.
-    let endless = vec![b' '; 64 * 1_024 * 1_024];
-
-    for (what, bytes, expected, most_kib) in [
-        ("the largest claim", &taken, Ok(()), 4_096),
-        (
+    let (what, bytes, expected, most_kib) = match case {
+        0 => ("the largest claim", largest_claim(63), Ok(()), 4_096),
+        1 => (
             "the last reference occurs twice",
-            &largest_claim(0),
+            largest_claim(0),
             Err(&twice),
             4_096,
         ),
-        ("the longest stranger", &stranger, Err(&unknown), 4_096),
-        (
-            "one byte too long",
-            &longer,
-            Err(&CanonicalError::InputLimit),
-            1_024,
+        2 => (
+            "the longest stranger",
+            longest_stranger(),
+            Err(&unknown),
+            4_096,
         ),
-        ("64 MiB", &endless, Err(&CanonicalError::InputLimit), 1_024),
-    ] {
-        let peak = cost(what, bytes, expected);
-        assert!(peak < most_kib, "{what}: {peak} KiB");
+        3 => {
+            let mut longer = longest_stranger();
+            longer.push(b' ');
+            let refused = Err(&CanonicalError::InputLimit);
+            ("one byte too long", longer, refused, 1_024)
+        }
+        _ => {
+            let endless = vec![b' '; 64 * 1_024 * 1_024];
+            let refused = Err(&CanonicalError::InputLimit);
+            ("64 MiB", endless, refused, 1_024)
+        }
+    };
+    match case {
+        0 | 1 => assert!(bytes.len() > 270_000 && bytes.len() <= MAX_DOCUMENT_BYTES),
+        2 => assert_eq!(bytes.len(), MAX_DOCUMENT_BYTES),
+        _ => assert!(bytes.len() > MAX_DOCUMENT_BYTES),
     }
+    let peak = cost(what, &bytes, expected);
+    assert!(peak < most_kib, "{what}: {peak} KiB");
+}
+
+#[test]
+fn the_largest_documents_take_a_few_times_their_size_and_longer_ones_nothing() {
+    for_each_case(
+        "the_largest_documents_take_a_few_times_their_size_and_longer_ones_nothing",
+        CASES,
+        measure,
+    );
 }

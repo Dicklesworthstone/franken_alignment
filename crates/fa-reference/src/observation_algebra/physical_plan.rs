@@ -2,8 +2,8 @@
 //!
 //! Validates a bounded physical observation DAG against operator and requirement laws,
 //! authority and privacy boundaries, product frontiers, and cumulative resource envelopes
-//! before execution. The laws are those that the caller declares. No list of admitted laws
-//! exists here, so a lossy codec that is declared lossless is believed.
+//! before execution. A step can only use a law that the host lists in the plan, for the use that
+//! the list gives. A codec that is listed as lossless is believed to be lossless.
 //!
 //! Validation is strictly a dry rehearsal (`FA-INV-040`): it performs no host
 //! observations, mints no permits, and produces a `Knowledge<RehearsedPlanSummary>`
@@ -19,8 +19,8 @@ use crate::{
 use super::{
     AuthorityKind, AuthorityRequirements, Basis, CancellationObligations, DecodeLaw,
     DecodeRequirement, Knowledge, LawDeclaration, MAX_OPERATOR_FRONTIERS, ObjectDeclaration,
-    OperatorContext, PrivacyLabel, PrivacyRestrictions, ProjectionSpec, RequirementClass,
-    ResourceEnvelope, UncertaintyClass, union_frontiers,
+    OperatorContext, PrivacyLabel, PrivacyRestrictions, ProjectionSpec, RegisteredLaw,
+    RegisteredLaws, RequirementClass, ResourceEnvelope, UncertaintyClass, union_frontiers,
 };
 
 pub const MAX_PLAN_NODES: usize = 32;
@@ -121,12 +121,16 @@ pub struct PhysicalPlanNode {
 }
 
 /// Bounded physical observation plan submitted for pre-execution validation.
+///
+/// Whoever plans writes the steps. What they may use, which laws count, what has arrived and the
+/// limits come from the host.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PhysicalPlan {
     pub nodes: Vec<PhysicalPlanNode>,
     pub root: usize,
     pub granted_authority: AuthorityRequirements,
     pub allowed_privacy: PrivacyRestrictions,
+    pub laws: RegisteredLaws,
     pub frontiers: ProductFrontiers,
     pub total_envelope: ResourceEnvelope,
 }
@@ -163,10 +167,15 @@ pub enum PlanRefusalReason {
     UnauthenticatedTransfer {
         node_index: usize,
     },
+    /// A probe needs something exact to fall back on, and a part of a stream is not that.
     UnsatisfiedFallback {
         node_index: usize,
     },
     LawOrBasisMismatch {
+        node_index: usize,
+    },
+    /// The host does not list this law, or lists it for another use.
+    UnregisteredLaw {
         node_index: usize,
     },
     PrivacyBoundaryExceeded {
@@ -646,7 +655,7 @@ fn validate_node(
             if *claim_closed_prefix
                 && (!satisfied
                     || requirement.stage != FrontierStage::Authenticated
-                    || !ends_there(&plan.frontiers, *requirement))
+                    || !plan.frontiers.ends_there(*requirement))
             {
                 return Err(PlanRefusalReason::PrematurePrefixClosure {
                     node_index: idx,
@@ -695,6 +704,13 @@ fn validate_node(
                 != Some((declaration.object_id, declaration.generation))
             {
                 return Err(PlanRefusalReason::LawOrBasisMismatch { node_index: idx });
+            }
+            require_law(idx, plan, RegisteredLaw::Verifies(*verifier_law))?;
+            if let Some(requirement) = part_of_a_stream(plan, *input) {
+                return Err(PlanRefusalReason::PrematurePrefixClosure {
+                    node_index: idx,
+                    requirement,
+                });
             }
             inherit_single(
                 idx,
@@ -851,6 +867,7 @@ fn validate_node(
             {
                 return Err(PlanRefusalReason::LawOrBasisMismatch { node_index: idx });
             }
+            require_law(idx, plan, RegisteredLaw::Refines(*law))?;
             if *refined_bytes > res.max_bytes() {
                 return Err(PlanRefusalReason::ResourceEnvelopeExceeded { node_index: idx });
             }
@@ -942,6 +959,7 @@ fn validate_node(
                     }
                 }
             }
+            require_law(idx, plan, RegisteredLaw::Decodes(*law))?;
             let combined = encoded_bytes
                 .checked_add(*decoded_bytes)
                 .ok_or(PlanRefusalReason::ResourceEnvelopeExceeded { node_index: idx })?;
@@ -1014,6 +1032,10 @@ fn validate_node(
                     fallback.uncertainty,
                     UncertaintyClass::Exact | UncertaintyClass::Conservative
                 )
+                || fallback
+                    .frontiers
+                    .iter()
+                    .any(|part| stops_short(plan, *part))
             {
                 return Err(PlanRefusalReason::UnsatisfiedFallback { node_index: idx });
             }
@@ -1076,7 +1098,7 @@ fn validate_node(
                     requirement: *requirement,
                 }
             })?;
-            if !satisfied || !ends_there(&plan.frontiers, *requirement) {
+            if !satisfied || !plan.frontiers.ends_there(*requirement) {
                 return Err(PlanRefusalReason::PrematurePrefixClosure {
                     node_index: idx,
                     requirement: *requirement,
@@ -1381,17 +1403,35 @@ fn add_fallback(
     Ok(combined)
 }
 
-/// Whether the stream was closed exactly where the requirement stops.
+fn require_law(
+    idx: usize,
+    plan: &PhysicalPlan,
+    law: RegisteredLaw,
+) -> Result<(), PlanRefusalReason> {
+    if plan.laws.admits(law) {
+        Ok(())
+    } else {
+        Err(PlanRefusalReason::UnregisteredLaw { node_index: idx })
+    }
+}
+
+/// Whether a prefix is only a part of its stream.
 ///
-/// `ProductFrontiers::satisfies` also holds for a shorter part of a closed stream. That part has
-/// arrived, but it is not the whole stream, so nothing may be called absent because of it.
-fn ends_there(frontiers: &ProductFrontiers, requirement: FrontierRequirement) -> bool {
-    frontiers
-        .closing_marker(requirement.key)
-        .is_some_and(|marker| {
-            requirement.closure == Some(marker.marker_generation)
-                && requirement.through == marker.final_sequence
-        })
+/// One that waits for the end of its stream may still become the whole stream. One that stops
+/// earlier, or that does not ask for the end at all, never does.
+fn stops_short(plan: &PhysicalPlan, requirement: FrontierRequirement) -> bool {
+    let waits_for_the_end =
+        requirement.closure.is_some() && plan.frontiers.closing_marker(requirement.key).is_none();
+    !waits_for_the_end && !plan.frontiers.ends_there(requirement)
+}
+
+/// What a prefix asks for, if that is only a part of its stream.
+fn part_of_a_stream(plan: &PhysicalPlan, prefix: usize) -> Option<FrontierRequirement> {
+    let PhysicalOperatorKind::RequirePrefix { requirement, .. } = plan.nodes[prefix].operator
+    else {
+        return None;
+    };
+    stops_short(plan, requirement).then_some(requirement)
 }
 
 /// Whether a node passes on bytes that were sent and that nothing has authenticated yet.

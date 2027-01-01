@@ -27,6 +27,7 @@ use fa_reference::action::consequence::oversight::evidence_source::{
 };
 use fa_reference::action::consequence::oversight::helper_client::{ClientPhase, HelperClient};
 use fa_reference::action::consequence::oversight::helper_processes::HelperProgram;
+use fa_reference::action::consequence::oversight::helper_workers::io::WorkerIoError;
 use fa_reference::round::Verdict;
 use std::collections::BTreeMap;
 use std::ffi::OsString;
@@ -45,6 +46,8 @@ const THINKING_ENV: &str = "FA_EXAMPLE_HELPER_THINKS_MS";
 pub(crate) const CHANGES_ENV: &str = "FA_EXAMPLE_HELPER_CHANGES";
 /// Set: the judge says no.
 pub(crate) const REFUSES_ENV: &str = "FA_EXAMPLE_HELPER_REFUSES";
+/// A judge that is shown this says no to it, and has no opinion about what it saw before.
+pub(crate) const REFUSED_TEXT: &str = "this must not go out";
 static NEXT: AtomicU64 = AtomicU64::new(0);
 pub(crate) struct Directory(pub(crate) PathBuf);
 impl Directory {
@@ -158,7 +161,16 @@ fn synthetic_helper_process() {
     let start = Instant::now();
     loop {
         assert!(start.elapsed() < Duration::from_secs(30));
-        client.step().unwrap();
+        match client.step() {
+            Ok(_) => {}
+            // The gate stopped or went on without this judge, and nobody waits for it any more.
+            Err(WorkerIoError::Io(
+                io::ErrorKind::UnexpectedEof
+                | io::ErrorKind::BrokenPipe
+                | io::ErrorKind::ConnectionReset,
+            )) => return,
+            Err(error) => panic!("{error:?}"),
+        }
         if client.phase() == ClientPhase::NeedsInference {
             let input = client.input().unwrap();
             assert_eq!(input.member(), member);
@@ -176,7 +188,11 @@ fn synthetic_helper_process() {
             if let Ok(folder) = std::env::var(CHANGES_ENV) {
                 change_the_world(std::path::Path::new(&folder));
             }
-            let verdict = if std::env::var_os(REFUSES_ENV).is_some() {
+            let shown = input.actual_input().submitted_bytes();
+            let refused = shown
+                .windows(REFUSED_TEXT.len())
+                .any(|part| part == REFUSED_TEXT.as_bytes());
+            let verdict = if refused || std::env::var_os(REFUSES_ENV).is_some() {
                 Verdict::Hold
             } else {
                 Verdict::Allow

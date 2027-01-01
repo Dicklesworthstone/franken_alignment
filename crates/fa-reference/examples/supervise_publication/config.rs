@@ -791,6 +791,9 @@ impl Fields {
             .as_u64()
             .ok_or_else(|| format!("{}.{} must be an unsigned integer", self.at, name))
     }
+    pub(crate) fn optional(&mut self, name: &str) -> Option<Json> {
+        self.values.remove(name)
+    }
     /// A number that may be left out, but not be null.
     pub(crate) fn optional_u64(&mut self, name: &str) -> Result<Option<u64>, String> {
         self.values

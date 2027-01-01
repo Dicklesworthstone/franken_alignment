@@ -532,6 +532,12 @@ mod tests {
         for result in carry::RESULTS.map(Some).into_iter().chain([None]) {
             tell(&short, &carry::told(1, &outcome(result)));
         }
+        // An errand that wrote its key.
+        let hidden = Outcome {
+            output: None,
+            ..outcome(Some("exited"))
+        };
+        tell(&short, &carry::told(1, &hidden));
         let turns = [Some(2), None].map(|left| turn(&transcript.turn("a task", left)));
         surface("model_turn").check(&turns, true);
     }

@@ -1,8 +1,10 @@
-//! Everything that the AI, a judge or a source of evidence can send, damaged in
-//! thousands of ways. No parser may panic, take what its format does not allow,
-//! refuse what it allows, or read something else than was sent.
+//! Messages from the AI, from a judge, from an operator and from a source of evidence,
+//! damaged in thousands of ways. No parser may panic, take what its format does not
+//! allow, refuse what it allows, or read something else than was sent.
 //!
-//! `FA_HOSTILE_ROUNDS` and `FA_HOSTILE_SEED` make another or a longer attack.
+//! The files for the last check before something is sent are in
+//! `hostile_evidence_files.rs`, and the words of a host about a tensor in
+//! `tensor_taps.rs`. What an operator configures is not attacked.
 #![cfg(unix)]
 #[path = "support/actor_gateway.rs"]
 mod gateway;
@@ -55,33 +57,6 @@ use fa_reference::{Error, Snapshot};
 use hostile::*;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
-
-const SEED: u64 = 20_261_229;
-const ROUNDS: usize = 20_000;
-
-fn from_outside(name: &str) -> Option<u64> {
-    let text = std::env::var(name).ok()?;
-    Some(text.parse().expect("a whole number"))
-}
-
-/// Attack it, and require that the attack got as far as every one of these reasons.
-fn withstands(target: &Target<'_>, reasons: &[&str]) {
-    let seed = from_outside("FA_HOSTILE_SEED").unwrap_or(SEED);
-    let rounds = from_outside("FA_HOSTILE_ROUNDS").map_or(ROUNDS, |rounds| rounds as usize);
-    match attack(target, seed, rounds) {
-        Ok(report) => {
-            println!("{report}");
-            report.reached(reasons);
-        }
-        Err(found) => panic!(
-            "{} with seed {seed}: {}\n{:?}\n{:02x?}",
-            target.name,
-            found.what,
-            String::from_utf8_lossy(&found.message),
-            found.message
-        ),
-    }
-}
 
 const ID: Shape = Shape::Whole { zero: false };
 const COUNT: Shape = Shape::Whole { zero: true };

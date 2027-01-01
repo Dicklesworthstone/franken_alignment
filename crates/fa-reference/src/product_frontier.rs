@@ -252,6 +252,19 @@ impl ProductFrontiers {
         }
     }
 
+    /// Whether the stream was closed exactly where the requirement stops.
+    ///
+    /// [`Self::satisfies`] also holds for a shorter part of a closed stream, and for a part of an
+    /// open one. That part has arrived, but it is not the whole stream, so nothing may be called
+    /// absent or complete because of it.
+    #[must_use]
+    pub fn ends_there(&self, requirement: FrontierRequirement) -> bool {
+        self.closing_marker(requirement.key).is_some_and(|marker| {
+            requirement.closure == Some(marker.marker_generation)
+                && requirement.through == marker.final_sequence
+        })
+    }
+
     /// The contiguous prefix at one named independent stage.
     pub fn frontier(&self, key: ProjectionKey, stage: FrontierStage) -> Result<u64, Error> {
         self.projections

@@ -1,6 +1,7 @@
 //! Retained live work continues only after a NEW independent human decision.
 //! Real socket/child-process integration; helper verdicts remain synthetic.
 use super::*;
+use crate::tests::REFUSED_TEXT;
 use fa_reference::action::consequence::delivery::persistent::observed::reviewer::client::{
     ReviewClientPhase, ReviewerClient,
 };
@@ -256,27 +257,54 @@ fn candidate_limited(root: &Directory, config: &Config, maximum: u32) -> PeerPro
     ).as_bytes()).unwrap()
 }
 
+/// The same world as before, but for what each judge is told about it.
+fn told(config: &Config, generation: u64, line: &str) -> EvidenceSnapshot {
+    EvidenceSnapshot::new(
+        EvidenceIdentity {
+            source: 51,
+            generation,
+            scope: config.profile.delivery.scope,
+        },
+        Snapshot {
+            semantic_epoch: 1,
+            complete: true,
+            values: BTreeMap::from([(7, b"ok".to_vec())]),
+        },
+        ["alpha", "beta"]
+            .into_iter()
+            .map(|member| {
+                (
+                    member.to_owned(),
+                    format!("review this fixture: {member}; {line}").into_bytes(),
+                )
+            })
+            .collect(),
+    )
+    .unwrap()
+}
+
 #[test]
-fn reapproval_keeps_original_candidate_request_capacity_and_current_source_boundaries() {
-    for boundary in ["candidate_limit", "human_request_limit", "changed_source"] {
+fn a_renewed_review_gets_no_further_connection_and_no_further_question() {
+    // Each run has to end for its own reason. Any other failure, such as a judge that
+    // crashes, ends a run too, and would hide that the limit is not kept.
+    for (limit, reason) in [
+        ("connections", "Exhausted"),
+        ("questions", "the reviewer cannot be asked again"),
+    ] {
         let root = Directory::new();
         let mut config = configured(&root);
-        if boundary == "human_request_limit" {
+        if limit == "questions" {
             config.profile.human.max_requests = 1;
         }
         evidence(&root, &config);
         let (mut actor, _) = profiles(&root, &config);
         actor.reply_ms = 1000;
-        let reviewer = candidate_limited(
-            &root,
-            &config,
-            if boundary == "candidate_limit" { 1 } else { 8 },
-        );
+        let reviewer =
+            candidate_limited(&root, &config, if limit == "connections" { 1 } else { 8 });
         let settings = settings(&root, &config);
         let scope = config.profile.delivery.scope;
         let target = config.profile.delivery.target;
         let first = document(&config, 7, 1, "6669727374");
-        let source = root.0.join("evidence.json");
         let store = config.store.clone();
         let bootstrap = config.profile.clone();
         let actor_peer = actor.clone();
@@ -290,34 +318,8 @@ fn reapproval_keeps_original_candidate_request_capacity_and_current_source_bound
             let _ = narrowed(&mut operator, scope, 813, vec![target]);
             old.respond(ReviewDecision::Approve).unwrap();
             disconnected(old);
-            if boundary == "changed_source" {
-                let changed = EvidenceSnapshot::new(
-                    EvidenceIdentity {
-                        source: 51,
-                        generation: 2,
-                        scope,
-                    },
-                    Snapshot {
-                        semantic_epoch: 1,
-                        complete: true,
-                        values: BTreeMap::from([(7, b"ok".to_vec())]),
-                    },
-                    ["alpha", "beta"]
-                        .into_iter()
-                        .map(|member| {
-                            (
-                                member.to_owned(),
-                                format!("changed independent source: {member}").into_bytes(),
-                            )
-                        })
-                        .collect(),
-                )
-                .unwrap();
-                fs::write(&source, changed.encode()).unwrap();
-            }
-            // This connection is independently initiated. It must fail under
-            // the SAME candidate counter, original native request capacity or
-            // changed source; no replacement offer or publication is permitted.
+            // This connection is independently initiated. It must fail under the SAME
+            // candidate counter or original native request capacity.
             let fresh = human_peer
                 .connect_client_waiting(7, Duration::from_secs(10))
                 .unwrap();
@@ -338,22 +340,133 @@ fn reapproval_keeps_original_candidate_request_capacity_and_current_source_bound
             || ElapsedTick(1000),
         );
         peer.join().unwrap();
-        assert!(result.is_err(), "{boundary}: {result:?}");
+        let error = result.expect_err(limit);
+        assert!(error.contains(reason), "{limit}: {error}");
         let after = FileOversight::read_publication(&store, &bootstrap).unwrap();
-        assert_eq!(after.executions, 0, "{boundary}");
+        assert_eq!(after.executions, 0, "{limit}");
         assert_eq!(
             (after.control.ledger.charged, after.control.ledger.reserved),
             (0, 0),
-            "{boundary}"
+            "{limit}"
         );
-        assert!(after.stop.is_some(), "{boundary}");
+        assert!(after.stop.is_some(), "{limit}");
         assert!(!reviewer.socket(7).exists());
         let (host, _) = FileOversight::open(&store, bootstrap).unwrap();
         assert_eq!(
             host.human_status(7).unwrap().disposition,
             HumanDisposition::Revoked
         );
-        assert!(host.human_request(8).is_err(), "{boundary}");
+        assert!(host.human_request(8).is_err(), "{limit}");
+    }
+}
+
+#[test]
+fn a_world_that_changes_after_a_restriction_is_judged_again_before_anybody_is_asked() {
+    // The judges were content with the world of before, and so was the person. Neither
+    // counts any more. The two runs differ in the line that the judges are shown then.
+    for (line, goes_out) in [("nothing to object to", true), (REFUSED_TEXT, false)] {
+        let root = Directory::new();
+        let config = configured(&root);
+        evidence(&root, &config);
+        let changed = told(&config, 2, line).encode();
+        let (mut actor, _) = profiles(&root, &config);
+        actor.reply_ms = 1000;
+        let reviewer = candidate_limited(&root, &config, 8);
+        let settings = settings(&root, &config);
+        let scope = config.profile.delivery.scope;
+        let target = config.profile.delivery.target;
+        let first = document(&config, 7, 1, "6669727374");
+        let first_poll = poll(&config, 7);
+        let source = root.0.join("evidence.json");
+        let store = config.store.clone();
+        let bootstrap = config.profile.clone();
+        let (peer_store, peer_bootstrap) = (store.clone(), bootstrap.clone());
+        let actor_peer = actor.clone();
+        let operator_peer = settings.clone();
+        let human_peer = reviewer.clone();
+        let peer = std::thread::spawn(move || {
+            let mut actor = connect(&actor_peer);
+            raw_exchange(&mut actor, &first);
+            let mut old = offer(&human_peer, 7);
+            let before = old.packet().unwrap().clone();
+            let mut operator = connect_operator(&operator_peer);
+            let _ = narrowed(&mut operator, scope, 813, vec![target]);
+            old.respond(ReviewDecision::Approve).unwrap();
+            disconnected(old);
+            fs::write(&source, changed).unwrap();
+            // Whoever connects now gets no question about a world that is gone. The
+            // connection ends, and the judges look first.
+            let early = human_peer
+                .connect_client_waiting(7, Duration::from_secs(10))
+                .unwrap();
+            disconnected(early);
+            if goes_out {
+                let client = offer(&human_peer, 7);
+                let asked = client.packet().unwrap().clone();
+                assert_eq!(asked.binding().request, 8);
+                assert_eq!(asked.action(), before.action());
+                assert_ne!(asked.views(), before.views());
+                assert!(asked.input_revision() > before.input_revision());
+                let disk = FileOversight::read_publication(&peer_store, &peer_bootstrap).unwrap();
+                assert_eq!(disk.executions, 0, "the first approval must not be enough");
+                decide(client, ReviewDecision::Approve);
+            }
+            finish(&mut actor, &first, &first_poll)
+        });
+        let result = service::serve_tower(
+            config,
+            &actor,
+            &reviewer,
+            None,
+            Options {
+                requests: &[7],
+                open: false,
+                credibility: None,
+            },
+            GENERATION,
+            Some(&settings),
+            || ElapsedTick(1000),
+        );
+        let answer = peer.join().unwrap();
+        // A change of the world is no failure of the service, whatever the judges say to it.
+        assert!(result.is_ok(), "{line}: {result:?}");
+        let word = if goes_out {
+            "executed"
+        } else {
+            "cancelled_before_dispatch"
+        };
+        assert_eq!(field(knowledge(&answer), "state").as_str(), Some("known"));
+        assert_eq!(field(knowledge(&answer), "value").as_str(), Some(word));
+        let after = FileOversight::read_publication(&store, &bootstrap).unwrap();
+        let (stage, executions, charged) = if goes_out {
+            (ActionState::Confirmed, 1, 7)
+        } else {
+            (ActionState::Cancelled, 0, 0)
+        };
+        assert_eq!(after.control.ledger.stages[&1], stage, "{line}");
+        assert_eq!(
+            (
+                after.executions,
+                after.control.ledger.charged,
+                after.control.ledger.reserved
+            ),
+            (executions, charged, 0),
+            "{line}"
+        );
+        assert!(after.stop.is_none(), "{line}");
+        assert!(!reviewer.socket(7).exists());
+        let (host, _) = FileOversight::open(&store, bootstrap).unwrap();
+        assert_eq!(
+            host.human_status(7).unwrap().disposition,
+            HumanDisposition::Revoked
+        );
+        match host.human_status(8) {
+            Ok(status) => {
+                assert!(goes_out, "a person was asked although the judges said no");
+                assert_eq!(status.disposition, HumanDisposition::Consumed);
+            }
+            Err(_) => assert!(!goes_out),
+        }
     }
 }
 

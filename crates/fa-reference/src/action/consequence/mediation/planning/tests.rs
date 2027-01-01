@@ -440,12 +440,18 @@ fn canonical_input_order_makes_ties_deterministic_and_candidate_edits_stay_untru
             .plan_minimum_cut(&prices(&[(3, 2), (2, 2)]), CutPlanningLimits::default())
             .unwrap()
     );
-    let mut candidate = candidate(plan);
-    candidate.proposal.reachable.push(4);
-    assert_eq!(
+    let candidate = candidate(plan);
+    assert!(matches!(
         source.verify_cut(&candidate.proposal, MAX_CHECK_EDGE_VISITS),
+        Ok(CutCheck::Verified(_))
+    ));
+    let mut edited = candidate.proposal.clone();
+    edited.reachable.push(4);
+    assert_eq!(
+        source.verify_cut(&edited, MAX_CHECK_EDGE_VISITS),
         Err(Error::Binding)
     );
+    // The same untouched candidate, but the graph is a generation further.
     let mut changed = source.spec().clone();
     changed.generation += 1;
     let changed = AuthorityGraph::new(changed).unwrap();

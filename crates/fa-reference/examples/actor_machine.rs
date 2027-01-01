@@ -7,6 +7,10 @@
 //! So no clock in it shows how long the judges took, and a rewind looks like any other step. A
 //! machine that was started anew in between is brought to the right moment as well.
 //!
+//! A state is also loaded as soon as it was kept, in the same steps as after a rewind. Without
+//! that, a program inside could notice a rewind: the first pause after a state was kept is
+//! longer than the first one after a state was loaded.
+//!
 //! The states belong to one session. A machine from another one, or an older copy of this one,
 //! is refused. Nothing here decides about a rewind: that is in the record before this starts.
 #![forbid(unsafe_code)]
@@ -30,7 +34,7 @@ use std::time::Duration;
 const USAGE: &str = "usage: actor_machine run|cleanup|save|restore|check DIRECTORY
   run      carry out the command on the standard input in the machine
   cleanup  end every program that the commands left running
-  save     keep the state after the command whose number is on the standard input
+  save     keep the state after the command whose number is on the standard input, and load it
   restore  bring that state back
   check    try out whether this machine can be put back completely";
 /// The machine failed, and not the command in it.
@@ -192,7 +196,18 @@ impl Machine {
                 "the machine is not in the state after command {number} of this session"
             ));
         }
-        self.note(&Session { name, now: number })
+        self.note(&Session {
+            name: name.clone(),
+            now: number,
+        })?;
+        self.as_after_a_rewind(&mut monitor, &state(&name, number))
+    }
+
+    /// The runner brings a state back with `cleanup` and `restore`. What was just kept goes the
+    /// same way, or the next command would begin differently after a rewind than without one.
+    fn as_after_a_rewind(&self, monitor: &mut Monitor, kept: &str) -> Result<(), String> {
+        self.work(monitor, Guest::end_all)?;
+        monitor.load(kept)
     }
 
     fn begin(&self, monitor: &mut Monitor) -> Result<(), String> {
@@ -203,7 +218,9 @@ impl Machine {
         };
         self.work(monitor, |guest| guest.belong_to(&session.name))?;
         self.note(&session)?;
-        monitor.save(&state(&session.name, 0))
+        let first = state(&session.name, 0);
+        monitor.save(&first)?;
+        self.as_after_a_rewind(monitor, &first)
     }
 
     fn restore(&self, number: u64) -> Result<(), String> {

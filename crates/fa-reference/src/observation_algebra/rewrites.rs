@@ -123,7 +123,7 @@ fn can_refuse(operator: &PhysicalOperatorKind) -> bool {
 pub enum RewriteRefusal {
     Original(PlanRefusalReason),
     Rewritten(PlanRefusalReason),
-    /// The permissions, restrictions, message frontiers or limits of the whole plan differ.
+    /// The permissions, restrictions, laws, message frontiers or limits of the whole plan differ.
     OtherLimits,
     /// The original plan has no such step on such inputs.
     OtherStep {
@@ -216,6 +216,7 @@ pub fn certify_rewrite<S: PlanSource + Clone>(
     validate_physical_plan(rewritten).map_err(RewriteRefusal::Rewritten)?;
     if original.granted_authority != rewritten.granted_authority
         || original.allowed_privacy != rewritten.allowed_privacy
+        || original.laws != rewritten.laws
         || original.frontiers != rewritten.frontiers
         || original.total_envelope != rewritten.total_envelope
     {
@@ -270,7 +271,7 @@ pub fn certify_rewrite<S: PlanSource + Clone>(
         if old.answer() != new.answer() {
             return Err(RewriteRefusal::OtherAnswer { refusal });
         }
-        // Cancelled anywhere, the plans then hold the beginning of the same list.
+        // Cut off after any step, the plans then hold the beginning of the same list.
         if refusal.is_none() && old.obligations() != new.obligations() {
             return Err(RewriteRefusal::OtherObligationOrder);
         }

@@ -8,8 +8,8 @@ use fa_reference::{
         MAX_OPERATOR_CANDIDATES, MAX_OPERATOR_DECODED_BYTES, MAX_OPERATOR_FRONTIERS,
         MAX_OPERATOR_INPUTS, MAX_OPERATOR_OUTPUTS, MAX_OPERATOR_WITNESSES, ObjectDeclaration,
         Obligation, ObligationKind, ObservationRequirement, OperatorContext, PrivacyLabel,
-        PrivacyRestrictions, ProjectionSpec, ProofStates, RequirementClass, ResourceEnvelope,
-        ScopedProof, UncertaintyClass,
+        PrivacyRestrictions, ProjectionSpec, ProofStates, RegisteredLaw, RegisteredLaws,
+        RequirementClass, ResourceEnvelope, ScopedProof, UncertaintyClass,
         physical_plan::{
             CaptureRoute, PhysicalOperatorKind, PhysicalPlan, PhysicalPlanNode, PlanRefusalReason,
             validate_physical_plan,
@@ -107,6 +107,26 @@ fn all_authorities() -> AuthorityRequirements {
         AuthorityKind::CloseScope,
     ])
     .expect("valid authority set")
+}
+
+/// Every law that the plans below use.
+fn laws() -> RegisteredLaws {
+    RegisteredLaws::new(vec![
+        RegisteredLaw::Verifies(LawDeclaration::new(41, 29, 4, 3).expect("verifier law")),
+        RegisteredLaw::Refines(LawDeclaration::new(61, 4, 4, 3).expect("refinement law")),
+        RegisteredLaw::Decodes(DecodeLaw::RegisteredLossless(
+            LawDeclaration::new(51, 7, 4, 3).expect("lossless law"),
+        )),
+        RegisteredLaw::Decodes(DecodeLaw::Lossy {
+            profile_id: 3,
+            error_bound_id: 12,
+        }),
+        RegisteredLaw::Decodes(DecodeLaw::Lossy {
+            profile_id: 3,
+            error_bound_id: 99,
+        }),
+    ])
+    .expect("a few laws")
 }
 
 fn closed_frontiers() -> (ProductFrontiers, FrontierRequirement) {
@@ -324,6 +344,7 @@ fn valid_multi_branch_plan_rehearses_exact_lookup_refinement_checkpoint_decode_a
         root: 10,
         granted_authority: all_authorities(),
         allowed_privacy,
+        laws: laws(),
         frontiers,
         total_envelope: full_envelope(),
     };
@@ -454,6 +475,7 @@ fn rejects_ann_for_absence_in_lookup_and_discovery_nodes() {
         root: 5,
         granted_authority: all_authorities(),
         allowed_privacy: PrivacyRestrictions::new(vec![]).unwrap(),
+        laws: laws(),
         frontiers: frontiers.clone(),
         total_envelope: full_envelope(),
     };
@@ -571,6 +593,7 @@ fn rejects_lossy_decode_for_exact_restart_checkpoint() {
         root: 4,
         granted_authority: all_authorities(),
         allowed_privacy: PrivacyRestrictions::new(vec![]).unwrap(),
+        laws: laws(),
         frontiers,
         total_envelope: full_envelope(),
     };
@@ -646,6 +669,7 @@ fn rejects_premature_prefix_closure_while_open_prefix_returns_pending() {
         root: 2,
         granted_authority: all_authorities(),
         allowed_privacy: PrivacyRestrictions::new(vec![]).unwrap(),
+        laws: laws(),
         frontiers: frontiers.clone(),
         total_envelope: full_envelope(),
     };
@@ -698,6 +722,7 @@ fn rejects_missing_authorization_unclosed_stream_and_unsatisfied_fallback() {
         root: 0,
         granted_authority: AuthorityRequirements::new(vec![AuthorityKind::Project]).unwrap(),
         allowed_privacy: PrivacyRestrictions::new(vec![]).unwrap(),
+        laws: laws(),
         frontiers: frontiers.clone(),
         total_envelope: full_envelope(),
     };
@@ -729,6 +754,7 @@ fn rejects_missing_authorization_unclosed_stream_and_unsatisfied_fallback() {
         root: 0,
         granted_authority: all_authorities(),
         allowed_privacy: PrivacyRestrictions::new(vec![]).unwrap(),
+        laws: laws(),
         frontiers: frontiers.clone(),
         total_envelope: full_envelope(),
     };
@@ -845,6 +871,7 @@ fn rejects_missing_authorization_unclosed_stream_and_unsatisfied_fallback() {
         root: 5,
         granted_authority: all_authorities(),
         allowed_privacy: PrivacyRestrictions::new(vec![]).unwrap(),
+        laws: laws(),
         frontiers,
         total_envelope: full_envelope(),
     };
@@ -893,6 +920,7 @@ fn rejects_cycles_duplicate_ids_privacy_escape_and_envelope_exhaustion() {
         root: 0,
         granted_authority: all_authorities(),
         allowed_privacy: PrivacyRestrictions::new(vec![]).unwrap(),
+        laws: laws(),
         frontiers: frontiers.clone(),
         total_envelope: full_envelope(),
     };
@@ -928,6 +956,7 @@ fn rejects_cycles_duplicate_ids_privacy_escape_and_envelope_exhaustion() {
         root: 0,
         granted_authority: all_authorities(),
         allowed_privacy: PrivacyRestrictions::new(vec![]).unwrap(),
+        laws: laws(),
         frontiers: frontiers.clone(),
         total_envelope: full_envelope(),
     };
@@ -960,6 +989,7 @@ fn rejects_cycles_duplicate_ids_privacy_escape_and_envelope_exhaustion() {
         root: 0,
         granted_authority: all_authorities(),
         allowed_privacy: PrivacyRestrictions::new(vec![]).unwrap(),
+        laws: laws(),
         frontiers,
         total_envelope: tight_envelope,
     };

@@ -16,9 +16,9 @@ use super::{
     AuthorizedProjection, CapturedInput, CapturedObservation, ClosedScope, DecodeLaw,
     DecodedObject, EmittedJudgment, EncodedObject, ExactValue, IndependentJudgment, JoinedEvidence,
     Knowledge, LawDeclaration, Obligation, PrefixObservation, ProbeResult, ReadWitness,
-    RefinedWitness, SimilarCandidates, Transfer, VerifiedObject, WitnessSet, authorize_projection,
-    await_closed_scope, decode, discover_similar, emit_judgment, join_evidence, judge_independent,
-    lookup_exact,
+    RefinedWitness, RegisteredLaws, SimilarCandidates, Transfer, VerifiedObject, WitnessSet,
+    authorize_projection, await_closed_scope, decode, discover_similar, emit_judgment,
+    join_evidence, judge_independent, lookup_exact,
     physical_plan::{
         CaptureRoute, MAX_PLAN_NODES, PhysicalOperatorKind, PhysicalPlan, PhysicalPlanNode,
         operator_dependencies,
@@ -319,6 +319,7 @@ pub(super) fn run_metered(
             let mut output = Step {
                 index,
                 done: &run.outputs,
+                laws: &plan.laws,
                 frontiers: &plan.frontiers,
                 source: &mut *source,
                 work: &mut spent[index],
@@ -390,6 +391,7 @@ fn needed_steps(plan: &PhysicalPlan) -> Vec<bool> {
 struct Step<'a, S> {
     index: usize,
     done: &'a [Option<PlanOutput>],
+    laws: &'a RegisteredLaws,
     frontiers: &'a ProductFrontiers,
     source: &'a mut S,
     work: &'a mut PlanWork,
@@ -482,6 +484,7 @@ impl<'a, S: PlanSource> Step<'a, S> {
                     return Err(self.wrong_input());
                 };
                 PlanOutput::Verified(self.operator(verify_object(
+                    self.laws,
                     input,
                     *declaration,
                     *verifier_law,
@@ -546,7 +549,7 @@ impl<'a, S: PlanSource> Step<'a, S> {
                 self.within(bytes, *refined_bytes)?;
                 let refined = self.operator(WitnessSet::new(refined, context.resources()))?;
                 let refined = each_output!(parent, parent => {
-                    refine_witness(parent, refined, *law, context)
+                    refine_witness(self.laws, parent, refined, *law, context)
                 });
                 PlanOutput::Refined(self.operator(refined)?)
             }
@@ -574,6 +577,7 @@ impl<'a, S: PlanSource> Step<'a, S> {
                     codec_epoch: basis.codec_epoch(),
                 };
                 PlanOutput::Decoded(self.operator(decode(
+                    self.laws,
                     input,
                     encoded,
                     decoded,

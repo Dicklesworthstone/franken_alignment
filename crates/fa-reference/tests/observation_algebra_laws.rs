@@ -14,10 +14,11 @@ use fa_reference::{
         MAX_OPERATOR_INPUTS, MAX_OPERATOR_OBLIGATIONS, MAX_OPERATOR_OUTPUTS,
         MAX_OPERATOR_PRIVACY_LABELS, MAX_OPERATOR_WITNESSES, Obligation, ObligationKind,
         ObservationRequirement, OperatorContext, PrivacyLabel, PrivacyRestrictions, ProjectionSpec,
-        ProofStates, ReadWitness, RequirementClass, ResourceEnvelope, ScopedProof,
-        UncertaintyClass, UnknownReason, WitnessSet, authorize_projection, await_closed_scope,
-        decode, discover_similar, emit_judgment, join_evidence, judge_independent, lookup_exact,
-        probe, refine_witness, require_prefix, tap, verify_object,
+        ProofStates, ReadWitness, RegisteredLaw, RegisteredLaws, RequirementClass,
+        ResourceEnvelope, ScopedProof, UncertaintyClass, UnknownReason, WitnessSet,
+        authorize_projection, await_closed_scope, decode, discover_similar, emit_judgment,
+        join_evidence, judge_independent, lookup_exact, probe, refine_witness, require_prefix, tap,
+        verify_object,
     },
     product_frontier::{
         FrontierRequirement, FrontierStage, ProductFrontiers, ProjectionKey, TrustedClosingMarker,
@@ -132,6 +133,52 @@ fn retains_captured_bytes<T>(
     })
 }
 
+/// One message that was captured and authenticated, and then the end of the stream.
+fn whole_stream() -> (ProductFrontiers, FrontierRequirement) {
+    let mut frontiers = ProductFrontiers::new(1, 4).expect("bounded frontiers");
+    for stage in [FrontierStage::Captured, FrontierStage::Authenticated] {
+        frontiers.accept(key(), stage, 1).expect("the message");
+    }
+    frontiers
+        .record_close(TrustedClosingMarker {
+            key: key(),
+            final_sequence: 1,
+            marker_generation: 43,
+        })
+        .expect("the end");
+    let requirement = FrontierRequirement {
+        key: key(),
+        stage: FrontierStage::Captured,
+        through: 1,
+        closure: Some(43),
+    };
+    (frontiers, requirement)
+}
+
+/// Every law that is used below. Some of them do not fit what they are used on.
+fn laws() -> RegisteredLaws {
+    let law = |law_id, from, to, profile| {
+        LawDeclaration::new(law_id, from, to, profile).expect("a named law")
+    };
+    let lossless =
+        |law_id, from, to, profile| DecodeLaw::RegisteredLossless(law(law_id, from, to, profile));
+    RegisteredLaws::new(vec![
+        RegisteredLaw::Verifies(law(41, 29, 4, 3)),
+        RegisteredLaw::Verifies(law(109, 29, 4, 3)),
+        RegisteredLaw::Verifies(law(113, 29, 5, 3)),
+        RegisteredLaw::Refines(law(83, 4, 4, 3)),
+        RegisteredLaw::Refines(law(149, 4, 5, 3)),
+        RegisteredLaw::Refines(law(227, 4, 4, 3)),
+        RegisteredLaw::Refines(law(229, 4, 4, 3)),
+        RegisteredLaw::Decodes(lossless(89, 7, 4, 3)),
+        RegisteredLaw::Decodes(lossless(151, 7, 4, 23)),
+        RegisteredLaw::Decodes(lossless(153, 7, 5, 3)),
+        RegisteredLaw::Decodes(lossless(157, 23, 4, 3)),
+        RegisteredLaw::Decodes(lossless(163, 7, 4, 3)),
+    ])
+    .expect("a few laws")
+}
+
 fn verified()
 -> fa_reference::observation_algebra::Transfer<fa_reference::observation_algebra::VerifiedObject> {
     let projection = authorize_projection(
@@ -148,23 +195,16 @@ fn verified()
         ),
     )
     .expect("matching projection");
-    let mut frontiers = ProductFrontiers::new(1, 4).expect("bounded frontiers");
-    frontiers
-        .accept(key(), FrontierStage::Captured, 1)
-        .expect("captured prefix");
+    let (frontiers, requirement) = whole_stream();
     let prefix = require_prefix(
         &projection,
         &frontiers,
-        FrontierRequirement {
-            key: key(),
-            stage: FrontierStage::Captured,
-            through: 1,
-            closure: None,
-        },
+        requirement,
         context(RequirementClass::Prefix, UncertaintyClass::Exact, 4, vec![]),
     )
     .expect("present prefix");
     verify_object(
+        &laws(),
         &prefix,
         fa_reference::observation_algebra::ObjectDeclaration {
             object_id: 17,
@@ -306,6 +346,7 @@ fn a_refinement_keeps_what_its_parent_carries_and_is_known_only_if_the_parent_is
         )
         .expect("typed prefix");
         let refined = refine_witness(
+            &laws(),
             &prefix,
             WitnessSet::new(vec![ReadWitness::Epoch(basis(4))], resources()).expect("witness set"),
             LawDeclaration::new(83, 4, 4, 3).expect("registered law"),
@@ -339,6 +380,7 @@ fn a_refinement_keeps_what_its_parent_carries_and_is_known_only_if_the_parent_is
     .expect("a judge's opinion");
     assert_eq!(
         refine_witness(
+            &laws(),
             &opinion,
             WitnessSet::new(vec![ReadWitness::Epoch(basis(4))], resources()).expect("witness set"),
             LawDeclaration::new(83, 4, 4, 3).expect("registered law"),
@@ -420,16 +462,7 @@ fn every_operator_has_a_declared_legal_bounded_model_law() {
         basis(4)
     );
 
-    let mut prefix_frontiers = ProductFrontiers::new(1, 4).expect("bounded frontiers");
-    prefix_frontiers
-        .accept(key(), FrontierStage::Captured, 1)
-        .expect("captured prefix");
-    let prefix_requirement = FrontierRequirement {
-        key: key(),
-        stage: FrontierStage::Captured,
-        through: 1,
-        closure: None,
-    };
+    let (prefix_frontiers, prefix_requirement) = whole_stream();
     let prefix = require_prefix(
         &projection,
         &prefix_frontiers,
@@ -440,6 +473,7 @@ fn every_operator_has_a_declared_legal_bounded_model_law() {
     assert_eq!(prefix.frontiers(), &[prefix_requirement]);
 
     let verified = verify_object(
+        &laws(),
         &prefix,
         fa_reference::observation_algebra::ObjectDeclaration {
             object_id: 17,
@@ -476,6 +510,7 @@ fn every_operator_has_a_declared_legal_bounded_model_law() {
 
     let refinement_law = LawDeclaration::new(83, 4, 4, 3).expect("registered identity law");
     let refined = refine_witness(
+        &laws(),
         &captured,
         captured.witnesses().clone(),
         refinement_law,
@@ -491,6 +526,7 @@ fn every_operator_has_a_declared_legal_bounded_model_law() {
     }
 
     let decoded = decode(
+        &laws(),
         &verified,
         EncodedObject {
             object_id: 17,
@@ -706,7 +742,7 @@ fn uncertainty_profile_generation_and_registered_law_mismatches_refuse() {
         ),
     )
     .expect("unchanged projection control");
-    let mut frontiers = ProductFrontiers::new(1, 4).expect("bounded frontiers");
+    let frontiers = ProductFrontiers::new(1, 4).expect("bounded frontiers");
     assert_eq!(
         require_prefix(
             &projection,
@@ -722,15 +758,7 @@ fn uncertainty_profile_generation_and_registered_law_mismatches_refuse() {
         Err(Error::Binding)
     );
 
-    frontiers
-        .accept(key(), FrontierStage::Captured, 1)
-        .expect("valid prefix fixture");
-    let verification_requirement = FrontierRequirement {
-        key: key(),
-        stage: FrontierStage::Captured,
-        through: 1,
-        closure: None,
-    };
+    let (frontiers, verification_requirement) = whole_stream();
     let valid_prefix = require_prefix(
         &projection,
         &frontiers,
@@ -745,6 +773,7 @@ fn uncertainty_profile_generation_and_registered_law_mismatches_refuse() {
     };
     assert!(
         verify_object(
+            &laws(),
             &valid_prefix,
             declaration,
             LawDeclaration::new(109, 29, 4, 3).expect("valid law declaration"),
@@ -760,6 +789,7 @@ fn uncertainty_profile_generation_and_registered_law_mismatches_refuse() {
     );
     assert_eq!(
         verify_object(
+            &laws(),
             &valid_prefix,
             declaration,
             LawDeclaration::new(113, 29, 5, 3).expect("law declaration"),
@@ -792,6 +822,7 @@ fn uncertainty_profile_generation_and_registered_law_mismatches_refuse() {
         WitnessSet::new(vec![ReadWitness::Epoch(basis(4))], resources()).expect("witnesses");
     assert_eq!(
         refine_witness(
+            &laws(),
             &captured(17, b"source"),
             witnesses,
             LawDeclaration::new(149, 4, 5, 3).expect("law declaration"),
@@ -801,6 +832,7 @@ fn uncertainty_profile_generation_and_registered_law_mismatches_refuse() {
     );
     assert_eq!(
         decode(
+            &laws(),
             &verified(),
             EncodedObject {
                 object_id: 17,
@@ -824,6 +856,7 @@ fn uncertainty_profile_generation_and_registered_law_mismatches_refuse() {
     );
     assert_eq!(
         decode(
+            &laws(),
             &verified(),
             EncodedObject {
                 object_id: 17,
@@ -847,6 +880,7 @@ fn uncertainty_profile_generation_and_registered_law_mismatches_refuse() {
     );
     assert_eq!(
         decode(
+            &laws(),
             &verified(),
             EncodedObject {
                 object_id: 17,
@@ -870,6 +904,7 @@ fn uncertainty_profile_generation_and_registered_law_mismatches_refuse() {
     );
 
     let decoded = decode(
+        &laws(),
         &verified(),
         EncodedObject {
             object_id: 17,
@@ -999,6 +1034,7 @@ fn uncertainty_profile_generation_and_registered_law_mismatches_refuse() {
     );
     let refinement_parent = captured(17, b"source");
     let exact_refinement = refine_witness(
+        &laws(),
         &refinement_parent,
         refinement_parent.witnesses().clone(),
         LawDeclaration::new(227, 4, 4, 3).expect("law declaration"),
@@ -1006,6 +1042,7 @@ fn uncertainty_profile_generation_and_registered_law_mismatches_refuse() {
     )
     .expect("exact refinement fixture");
     let conservative_refinement = refine_witness(
+        &laws(),
         &refinement_parent,
         refinement_parent.witnesses().clone(),
         LawDeclaration::new(229, 4, 4, 3).expect("law declaration"),

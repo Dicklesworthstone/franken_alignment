@@ -32,6 +32,7 @@ pub const MAX_OPERATOR_OBLIGATIONS: usize = 16;
 pub const MAX_OPERATOR_BYTES: usize = MAX_SUBMITTED_BYTES + MAX_PROFILE_BYTES;
 pub const MAX_OPERATOR_DECODED_BYTES: usize = 64 * 1024;
 pub const MAX_OPERATOR_CANDIDATES: usize = 128;
+pub const MAX_REGISTERED_LAWS: usize = 64;
 
 /// Identity and interpretation inputs retained with every known value.  Epoch
 /// zero is intentionally valid as the explicit initial epoch.
@@ -692,6 +693,69 @@ impl LawDeclaration {
     }
 }
 
+/// One law that the host admits, together with what it may be used for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RegisteredLaw {
+    /// Tells whether an object is the declared one.
+    Verifies(LawDeclaration),
+    /// Narrows what was read.
+    Refines(LawDeclaration),
+    /// Decodes an object, without loss or with a bounded error.
+    Decodes(DecodeLaw),
+}
+
+impl RegisteredLaw {
+    fn is_named(self) -> bool {
+        match self {
+            Self::Verifies(law)
+            | Self::Refines(law)
+            | Self::Decodes(DecodeLaw::RegisteredLossless(law)) => law.law_id != 0,
+            Self::Decodes(DecodeLaw::Lossy { error_bound_id, .. }) => error_bound_id != 0,
+        }
+    }
+}
+
+/// The laws that the host admits.
+///
+/// A step that names a law only claims to have one. The claim counts if the host listed the same
+/// number with the same profile and generations, for the same use. So a codec that the host admits
+/// as lossy can't be called lossless. Whether a listed codec really loses nothing is the host's
+/// statement: nothing here tests it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RegisteredLaws {
+    entries: Vec<RegisteredLaw>,
+}
+
+impl RegisteredLaws {
+    pub fn new(entries: Vec<RegisteredLaw>) -> Result<Self, Error> {
+        if entries.len() > MAX_REGISTERED_LAWS {
+            return Err(Error::Limit);
+        }
+        for (index, law) in entries.iter().enumerate() {
+            if !law.is_named() {
+                return Err(Error::InvalidInput);
+            }
+            if entries[..index].contains(law) {
+                return Err(Error::Duplicate);
+            }
+        }
+        Ok(Self { entries })
+    }
+
+    #[must_use]
+    pub fn admits(&self, law: RegisteredLaw) -> bool {
+        self.entries.contains(&law)
+    }
+
+    fn require(&self, law: RegisteredLaw) -> Result<(), Error> {
+        if self.admits(law) {
+            Ok(())
+        } else {
+            Err(Error::Missing)
+        }
+    }
+}
+
 /// Context proposed for a successful transfer.  Its cancellation entries are
 /// newly admitted obligations; already-active obligations remain on the
 /// borrowed input transfer and are unioned only when construction succeeds.
@@ -882,6 +946,7 @@ impl AuthorizedProjection {
 pub struct PrefixObservation {
     projection: AuthorizedProjection,
     requirement: FrontierRequirement,
+    reaches_the_end: bool,
 }
 
 impl PrefixObservation {
@@ -891,6 +956,11 @@ impl PrefixObservation {
 
     pub fn requirement(&self) -> FrontierRequirement {
         self.requirement
+    }
+
+    /// Whether the stream was closed exactly where this prefix stops.
+    pub fn reaches_the_end(&self) -> bool {
+        self.reaches_the_end
     }
 }
 
@@ -1038,8 +1108,8 @@ pub enum DecodeRequirement {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DecodeLaw {
-    /// Caller-declared registered equivalence; arbitrary byte equality is not
-    /// accepted as a substitute for this declaration.
+    /// Equivalence under a law that the host lists in [`RegisteredLaws`].
+    /// Arbitrary byte equality is not accepted as a substitute for it.
     RegisteredLossless(LawDeclaration),
     Lossy {
         profile_id: u64,
@@ -1222,6 +1292,7 @@ pub fn require_prefix(
         _ => map_knowledge(&input.value, |projection| PrefixObservation {
             projection: projection.clone(),
             requirement,
+            reaches_the_end: frontiers.ends_there(requirement),
         }),
     };
     derived(
@@ -1234,9 +1305,13 @@ pub fn require_prefix(
     )
 }
 
-/// `VerifyObject`: applies a caller-declared registered verifier law to an
-/// exact object identity.  It does not claim cryptographic verification.
+/// `VerifyObject`: applies a registered verifier law to an exact object
+/// identity.  It does not claim cryptographic verification.
+///
+/// The object is everything that its source sends.  A prefix that stops before
+/// the end of the stream, or of a stream whose end is unknown, is a part of it.
 pub fn verify_object(
+    laws: &RegisteredLaws,
     input: &Transfer<PrefixObservation>,
     declaration: ObjectDeclaration,
     verifier_law: LawDeclaration,
@@ -1257,6 +1332,13 @@ pub fn verify_object(
         })
     {
         return Err(Error::Binding);
+    }
+    laws.require(RegisteredLaw::Verifies(verifier_law))?;
+    if input
+        .value_as_known()
+        .is_some_and(|prefix| !prefix.reaches_the_end())
+    {
+        return Err(Error::Incomplete);
     }
     let witness = append_witness(
         input,
@@ -1447,13 +1529,14 @@ pub fn discover_similar(
     )
 }
 
-/// `RefineWitness`: accepts only a caller-declared registered deterministic
-/// law.  It has no path from an opaque explanation to a narrower witness.
+/// `RefineWitness`: accepts only a registered deterministic law.  It has no
+/// path from an opaque explanation to a narrower witness.
 ///
 /// The parent is a transfer, not only its witnesses: a refinement keeps the
 /// parent's restrictions, authority, frontiers and obligations, and it is
 /// known only if the parent is.
 pub fn refine_witness<T>(
+    laws: &RegisteredLaws,
     parent: &Transfer<T>,
     refined: WitnessSet,
     law: LawDeclaration,
@@ -1471,6 +1554,7 @@ pub fn refine_witness<T>(
     {
         return Err(Error::Binding);
     }
+    laws.require(RegisteredLaw::Refines(law))?;
     let witnesses = parent.witnesses.union(&refined, context.resources)?;
     let value = map_knowledge(&parent.value, |_| RefinedWitness {
         parent: parent.witnesses.clone(),
@@ -1490,6 +1574,7 @@ pub fn refine_witness<T>(
 /// `Decode`: an exact checkpoint accepts only an explicit registered lossless
 /// law.  Matching arbitrary encoded and decoded bytes is deliberately useless.
 pub fn decode(
+    laws: &RegisteredLaws,
     input: &Transfer<VerifiedObject>,
     encoded: EncodedObject,
     decoded_bytes: Vec<u8>,
@@ -1564,6 +1649,7 @@ pub fn decode(
         }
         _ => return Err(Error::Binding),
     };
+    laws.require(RegisteredLaw::Decodes(law))?;
     let law_id = match law {
         DecodeLaw::RegisteredLossless(declaration) => declaration.law_id,
         DecodeLaw::Lossy { error_bound_id, .. } => error_bound_id,
@@ -2307,8 +2393,12 @@ mod tests {
             resources,
         );
 
+        let law =
+            DecodeLaw::RegisteredLossless(LawDeclaration::new(9, 5, 4, 3).expect("registered law"));
+        let laws = RegisteredLaws::new(vec![RegisteredLaw::Decodes(law)]).expect("one law");
         let run = |candidate: &Transfer<VerifiedObject>| {
             decode(
+                &laws,
                 candidate,
                 EncodedObject {
                     object_id: 7,
@@ -2318,9 +2408,7 @@ mod tests {
                 },
                 b"decoded".to_vec(),
                 DecodeRequirement::ExactCheckpoint,
-                DecodeLaw::RegisteredLossless(
-                    LawDeclaration::new(9, 5, 4, 3).expect("registered law"),
-                ),
+                law,
                 context.clone(),
             )
         };

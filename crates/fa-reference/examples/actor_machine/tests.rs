@@ -41,6 +41,8 @@ struct World {
     /// What QEMU says to the next order that begins like this.
     complaint: Option<(&'static str, &'static str)>,
     orders: Vec<String>,
+    /// The orders, and each time the machine goes on.
+    steps: Vec<String>,
 }
 
 struct Fake {
@@ -83,7 +85,10 @@ fn answer(world: &mut World, home: &Path, asked: &Json) -> String {
     match what {
         "qmp_capabilities" => {}
         "stop" => world.running = false,
-        "cont" => world.running = true,
+        "cont" => {
+            world.running = true;
+            world.steps.push("goes on".into());
+        }
         "query-status" => return format!("{{\"running\":{}}}", world.running),
         "query-block" => {
             let names = world.states.keys();
@@ -98,6 +103,7 @@ fn answer(world: &mut World, home: &Path, asked: &Json) -> String {
             let line = asked.get("arguments").unwrap().get("command-line").unwrap();
             let line = line.as_str().unwrap();
             world.orders.push(line.into());
+            world.steps.push(line.into());
             if let Some((_, text)) = world
                 .complaint
                 .take_if(|(order, _)| line.starts_with(*order))
@@ -383,8 +389,31 @@ fn every_command_begins_from_a_state_that_was_just_loaded() {
     let orders = orders.join(",").replace(session, "S");
     assert_eq!(
         orders,
-        "savevm S-0,loadvm S-0,savevm S-1,loadvm S-1,loadvm S-0,loadvm S-0"
+        "savevm S-0,loadvm S-0,loadvm S-0,\
+         savevm S-1,loadvm S-1,loadvm S-1,\
+         loadvm S-0,loadvm S-0"
     );
+}
+
+/// Else a program in the machine could tell the two apart by time alone.
+#[test]
+fn a_kept_state_is_loaded_in_the_same_steps_as_after_a_rewind() {
+    let fake = Fake::start();
+    let steps = || std::mem::take(&mut fake.world.lock().unwrap().steps);
+    for number in [0, 1] {
+        fake.done("save", number);
+        let kept = steps();
+        let at = kept.iter().position(|step| step.starts_with("savevm"));
+        // So does the runner.
+        fake.call("cleanup", "").unwrap();
+        fake.done("restore", number);
+        let back = steps();
+        assert_eq!(back.len(), 2, "{back:?}");
+        assert!(back[0] == "goes on" && back[1].starts_with("loadvm"));
+        assert_eq!(kept[at.unwrap() + 1..], back);
+        fake.says("echo work > notes");
+        steps();
+    }
 }
 
 #[test]
@@ -449,7 +478,11 @@ fn what_was_lost_when_the_machine_started_anew_is_not_kept_as_if_nothing_had_hap
 fn a_step_that_qemu_did_not_do_is_no_success() {
     let fake = Fake::start();
     fake.done("save", 0);
-    for (what, number, order) in [("save", 1, "savevm"), ("restore", 0, "loadvm")] {
+    for (what, number, order) in [
+        ("save", 1, "savevm"),
+        ("save", 2, "loadvm"),
+        ("restore", 0, "loadvm"),
+    ] {
         fake.world.lock().unwrap().complaint = Some((order, "Error: no space left"));
         fake.refused(what, number, "no space left");
         fake.done(what, number);

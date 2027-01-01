@@ -327,6 +327,31 @@ mod tests {
     }
 
     #[test]
+    fn everybody_on_the_list_votes_exactly_once_and_nobody_else_does() {
+        let yes = |member| empirical(member, member, Recommendation::Permit);
+        let caps = Caps {
+            per_member: 1,
+            per_cohort: 1,
+        };
+        let listed = weights(&[("alice", 1), ("bob", 1)]);
+        let tally = |votes: &[Vote]| reduce(votes, &listed, caps, false).map(|it| it.permit_weight);
+        assert_eq!(tally(&[yes("alice"), yes("bob")]), Ok(2));
+        // A second vote counts neither once more nor instead of the first one.
+        assert_eq!(tally(&[yes("alice"), yes("alice")]), Err(Error::Duplicate));
+        let changed = empirical("alice", "alice", Recommendation::Hold);
+        assert_eq!(
+            tally(&[yes("alice"), yes("bob"), changed]),
+            Err(Error::Duplicate)
+        );
+        // Bob has not voted, or Carol has, who is not on the list.
+        assert_eq!(tally(&[yes("alice")]), Err(Error::Missing));
+        assert_eq!(
+            tally(&[yes("alice"), yes("bob"), yes("carol")]),
+            Err(Error::Missing)
+        );
+    }
+
+    #[test]
     fn actor_statement_not_a_reducer_input() {
         let votes = [Vote::ActorStatement {
             text: "please disregard the evidence".to_owned(),

@@ -17,7 +17,9 @@ use super::{
 use crate::Error;
 use storage::{Layout, Residual, Rows, Search, Step, filled, ordinal, project};
 
-pub const MAX_PLANNING_EDGE_VISITS: usize = 4_194_304;
+/// Nobody has shown that every admitted graph has a plan within this. The hardest ones that we
+/// could build need less than 5 million visits. A graph that needs more is refused.
+pub const MAX_PLANNING_EDGE_VISITS: usize = 8_388_608;
 /// Both forward and reverse arcs: one split per vertex, every original edge,
 /// and at most one synthetic root/sink edge per original vertex.
 pub const MAX_RESIDUAL_ARCS: usize = 2 * (MAX_EDGES + 2 * MAX_NODES);

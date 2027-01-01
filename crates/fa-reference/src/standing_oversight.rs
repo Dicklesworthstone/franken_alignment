@@ -361,6 +361,13 @@ pub enum StandingOversightError {
         observed: SemanticGenerationVector,
     },
     OracleDivergenceDetected,
+    /// The receipt tells of cut `shown`, and the engine has closed cut `closed`.
+    ReceiptOfAnotherCut {
+        shown: u64,
+        closed: u64,
+    },
+    /// The receipt names this cut, and it does not say what the engine has.
+    ReceiptMismatch,
 }
 
 /// Complete closed snapshot consumed by the independent batch oversight oracle (`FA-077`).
@@ -862,6 +869,14 @@ impl ViewReceipt {
     }
 }
 
+fn uncertainty(coarsened_findings: usize) -> UncertaintyClass {
+    if coarsened_findings > 0 {
+        UncertaintyClass::Conservative
+    } else {
+        UncertaintyClass::Exact
+    }
+}
+
 // Exact tuple indexes, not the wrapping display identifiers in negative_guards.
 // Each active fact belongs to at most three buckets, and an empty bucket is
 // removed immediately. Index space is bounded by the CURRENT snapshot, not by
@@ -1032,6 +1047,35 @@ impl IncrementalOversightEngine {
 
     pub const fn generation_rebuilds(&self) -> u64 {
         self.generation_rebuilds
+    }
+
+    /// Whether a receipt that somebody kept still tells what the engine has: the same question
+    /// under the same rules at the newest cut, with these findings and this precision.
+    ///
+    /// The engine knows its own cuts only. It cannot know that its source has gone on.
+    pub fn require_current(&self, receipt: &ViewReceipt) -> Result<(), StandingOversightError> {
+        if receipt.generations != self.snapshot.generations {
+            return Err(StandingOversightError::MixedSemanticGeneration {
+                expected: self.snapshot.generations,
+                observed: receipt.generations,
+            });
+        }
+        if receipt.to_frontier_seq != self.last_closed_seq {
+            return Err(StandingOversightError::ReceiptOfAnotherCut {
+                shown: receipt.to_frontier_seq,
+                closed: self.last_closed_seq,
+            });
+        }
+        let (coarsened, spilled) = self.precision_state();
+        if receipt.query != self.query
+            || receipt.findings != self.maintained_findings
+            || receipt.coarsened_findings != coarsened
+            || receipt.spilled_to_batch_recompute != spilled
+            || receipt.uncertainty != uncertainty(coarsened)
+        {
+            return Err(StandingOversightError::ReceiptMismatch);
+        }
+        Ok(())
     }
 
     /// Explicitly updates the semantic generation vector (model, codec, monitor,
@@ -1239,11 +1283,7 @@ impl IncrementalOversightEngine {
 
         let from_seq = self.last_closed_seq;
         self.last_closed_seq = next_frontier_seq;
-        let uncertainty = if coarsened_findings > 0 {
-            UncertaintyClass::Conservative
-        } else {
-            UncertaintyClass::Exact
-        };
+        let uncertainty = uncertainty(coarsened_findings);
         let receipt = ViewReceipt {
             query: self.query,
             generations: self.snapshot.generations,
@@ -1770,6 +1810,94 @@ mod tests {
                 verify(altered),
                 Err(StandingOversightError::OracleDivergenceDetected)
             );
+        }
+    }
+
+    /// The engine keeps its findings from cut to cut. If something changed them in between, the
+    /// next cut is refused, unless it builds the spoiled finding anew.
+    #[test]
+    fn a_spoiled_finding_does_not_outlive_the_next_cut() {
+        use AntichainOverflowMode as Mode;
+        let query = StandingQueryFamily::SharedHelperFailureCohort;
+        let key = |subject| FindingKey {
+            query,
+            subject,
+            target: 9,
+        };
+        let failure = |fact_id, cohort| SignedFactDelta {
+            fact: BaseFact {
+                fact_id,
+                kind: BaseFactKind::CohortFailure {
+                    cohort,
+                    failure_id: 9,
+                },
+            },
+            weight: 1,
+        };
+        let projection = ProjectionKey {
+            source: 1,
+            branch: 1,
+            projection: 1,
+            source_epoch: 1,
+        };
+        let spoil: [fn(&mut IncrementalOversightEngine, FindingKey); 3] = [
+            |engine, key| {
+                let finding = engine.maintained_findings.get_mut(&key).unwrap();
+                finding.total_support_weight += 1;
+            },
+            |engine, key| {
+                let finding = engine.maintained_findings.get_mut(&key).unwrap();
+                finding.minimal_supports.pop();
+            },
+            |engine, key| {
+                engine.maintained_findings.remove(&key);
+            },
+        ];
+        for (mode, width) in [
+            (Mode::FailClosed, 2),
+            (Mode::SpillToBatchRecompute, 1),
+            (Mode::ConservativeCoarsen, 1),
+        ] {
+            let mut engine = IncrementalOversightEngine::new(
+                sample_basis(),
+                query,
+                sample_generations(),
+                projection,
+                width,
+                mode,
+            )
+            .unwrap();
+            let next = |engine: &mut IncrementalOversightEngine, change| {
+                let cut = engine.last_closed_seq + 1;
+                let rules = sample_generations();
+                engine.apply_delta_and_close_frontier(rules, &[change], cut, true, true)
+            };
+            for change in [failure(1, 4), failure(2, 4), failure(3, 5)] {
+                next(&mut engine, change).unwrap();
+            }
+            next(&mut engine.clone(), failure(3, 5)).unwrap();
+            for (which, spoil) in spoil.into_iter().enumerate() {
+                let mut spoiled = engine.clone();
+                spoil(&mut spoiled, key(4));
+                // Without a finding that is wide or shortened, the batch evaluator expects narrow
+                // ones, and meets a wide one.
+                let looks_narrow = match mode {
+                    Mode::FailClosed => false,
+                    Mode::SpillToBatchRecompute => which > 0,
+                    Mode::ConservativeCoarsen => which == 2,
+                };
+                let refusal = if looks_narrow {
+                    StandingOversightError::AntichainWidthExceeded {
+                        width: 2,
+                        max_width: 1,
+                    }
+                } else {
+                    StandingOversightError::OracleDivergenceDetected
+                };
+                assert_eq!(next(&mut spoiled, failure(3, 5)), Err(refusal), "{mode:?}");
+                assert_eq!(spoiled.last_closed_seq, 3);
+                next(&mut spoiled, failure(1, 4)).unwrap();
+            }
         }
     }
 

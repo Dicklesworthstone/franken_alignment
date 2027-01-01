@@ -14,7 +14,7 @@ mod observation_plans;
 use fa_reference::{
     Error,
     observation_algebra::{
-        AuthorityKind, DecodeLaw, DecodeRequirement, Knowledge, MAX_OPERATOR_BYTES,
+        AuthorityKind, DecodeLaw, DecodeRequirement, Knowledge, LawDeclaration, MAX_OPERATOR_BYTES,
         MAX_OPERATOR_CANDIDATES, Obligation, PrivacyLabel, ReadWitness, RequirementClass,
         ResourceEnvelope, Transfer, UncertaintyClass, UnknownReason,
         physical_plan::{
@@ -23,7 +23,7 @@ use fa_reference::{
         },
         plan_run::{PlanOutput, PlanRun, PlanRunError, PlanWork, run_physical_plan},
     },
-    product_frontier::FrontierRequirement,
+    product_frontier::{FrontierRequirement, FrontierStage},
 };
 use observation_plans::*;
 
@@ -214,9 +214,45 @@ fn an_accepted_plan_runs_and_uses_what_was_forecast() {
 #[test]
 fn a_plan_that_the_operators_cannot_run_is_refused_beforehand() {
     let mismatch = |node_index| PlanRefusalReason::LawOrBasisMismatch { node_index };
-    let lossy = DecodeLaw::Lossy {
-        profile_id: 3,
-        error_bound_id: 99,
+    let unregistered = |node_index| PlanRefusalReason::UnregisteredLaw { node_index };
+    let law = |law_id, generation| LawDeclaration::new(law_id, generation, 4, 3).expect("a law");
+    let called_lossless = |law_id| {
+        vec![checkpoint(
+            3,
+            CLOSED_STREAM,
+            DecodeLaw::RegisteredLossless(law(law_id, 7)),
+        )]
+    };
+    let (mut verifying, verified) = verification(2, CLOSED_STREAM, SOURCE_GENERATION);
+    if let PhysicalOperatorKind::VerifyObject { verifier_law, .. } = &mut verifying {
+        *verifier_law = law(42, SOURCE_GENERATION);
+    }
+    let (mut refining, refined) = refinement(0);
+    if let PhysicalOperatorKind::RefineWitness { law: refines, .. } = &mut refining {
+        *refines = law(62, 4);
+    }
+    // Four of five messages, all five but not the end, and the first message of an open stream.
+    let parts = [
+        FrontierRequirement {
+            through: 4,
+            ..closed_requirement()
+        },
+        FrontierRequirement {
+            closure: None,
+            ..closed_requirement()
+        },
+        arrived_requirement(),
+    ];
+    let taken_for_all = |part: FrontierRequirement| {
+        (
+            "taking a part of a stream for the object",
+            object_from(0, part),
+            PlanRefusalReason::PrematurePrefixClosure {
+                node_index: 3,
+                requirement: part,
+            },
+            Some(Error::Incomplete),
+        )
     };
     let early = |through| PlanRefusalReason::PrematurePrefixClosure {
         node_index: 0,
@@ -226,6 +262,33 @@ fn a_plan_that_the_operators_cannot_run_is_refused_beforehand() {
         },
     };
     let cases = [
+        taken_for_all(parts[0]),
+        taken_for_all(parts[1]),
+        taken_for_all(parts[2]),
+        (
+            "decoding with a law that the host does not list",
+            with(verified_object(), called_lossless(999)),
+            unregistered(4),
+            Some(Error::Missing),
+        ),
+        (
+            "calling a codec lossless that the host lists as lossy",
+            with(verified_object(), called_lossless(99)),
+            unregistered(4),
+            Some(Error::Missing),
+        ),
+        (
+            "verifying with a law that the host does not list",
+            with(verified_object()[..3].to_vec(), vec![(verifying, verified)]),
+            unregistered(3),
+            Some(Error::Missing),
+        ),
+        (
+            "refining with a law that the host does not list",
+            vec![capture(CLOSED_STREAM), (refining, refined)],
+            unregistered(1),
+            Some(Error::Missing),
+        ),
         (
             "decoding what was never verified",
             vec![
@@ -264,7 +327,10 @@ fn a_plan_that_the_operators_cannot_run_is_refused_beforehand() {
         ),
         (
             "restarting from a lossy copy",
-            with(verified_object(), vec![checkpoint(3, CLOSED_STREAM, lossy)]),
+            with(
+                verified_object(),
+                vec![checkpoint(3, CLOSED_STREAM, lossy())],
+            ),
             PlanRefusalReason::LossyForRestart { node_index: 4 },
             Some(Error::InvalidInput),
         ),
@@ -340,6 +406,12 @@ fn a_part_of_a_closed_stream_is_received_but_not_closed() {
         projection(0, CLOSED_STREAM),
         prefix(1, part),
     ]);
+    let claiming = |claim_closed_prefix| PhysicalOperatorKind::RequirePrefix {
+        input: 1,
+        requirement: part,
+        claim_closed_prefix,
+    };
+    plan.nodes[2].operator = claiming(true);
     assert_eq!(
         validate_physical_plan(&plan),
         Err(PlanRefusalReason::PrematurePrefixClosure {
@@ -348,11 +420,7 @@ fn a_part_of_a_closed_stream_is_received_but_not_closed() {
         })
     );
 
-    plan.nodes[2].operator = PhysicalOperatorKind::RequirePrefix {
-        input: 1,
-        requirement: part,
-        claim_closed_prefix: false,
-    };
+    plan.nodes[2].operator = claiming(false);
     let summary = accepted(&plan);
     let run = completed(&plan);
     assert_eq!(forecast(&summary), used_by(run.answer().expect("a result")));
@@ -383,7 +451,13 @@ fn an_object_that_was_sent_counts_only_once_it_is_authenticated() {
 
     // All of this is fine with an object that is read where it is.
     let projected = vec![capture(CLOSED_STREAM), projection(0, CLOSED_STREAM)];
-    let arrived = object_from(0, arrived_requirement());
+    let arrived = object_from(
+        0,
+        FrontierRequirement {
+            stage: FrontierStage::Captured,
+            ..closed_requirement()
+        },
+    );
     for (name, steps, node_index) in [
         ("the bytes", projected[..1].to_vec(), 0),
         ("their projection", projected.clone(), 1),
@@ -490,7 +564,7 @@ fn a_plan_may_use_its_limits_and_not_one_unit_more() {
             vec![checkpoint(3, CLOSED_STREAM, lossless())],
         ),
         with(
-            object_from(5, arrived_requirement()),
+            object_from(5, short_requirement()),
             vec![joined(vec![4, 8], EXACT)],
         ),
     ));
@@ -544,10 +618,7 @@ fn a_probe_of_an_approximate_copy_needs_an_exact_fallback() {
             encoded_bytes: 32,
             decoded_bytes: 48,
             requirement: DecodeRequirement::ApproximateValue { profile_id: 3 },
-            law: DecodeLaw::Lossy {
-                profile_id: 3,
-                error_bound_id: 99,
-            },
+            law: lossy(),
         },
         context(
             RequirementClass::ApproximateValue,
@@ -573,24 +644,42 @@ fn a_probe_of_an_approximate_copy_needs_an_exact_fallback() {
         ])),
         Err(PlanRefusalReason::UnsatisfiedFallback { node_index: 6 })
     );
+    // All messages of another stream are exact. The first ones of a stream are not all of it.
+    let fallback = |source, requirement| {
+        probed(vec![
+            capture(source),
+            projection(5, source),
+            prefix(6, requirement),
+            measurement(4, 71, 9, Some(7)),
+        ])
+    };
+    accepted(&fallback(SHORT_STREAM, short_requirement()));
+    assert_eq!(
+        validate_physical_plan(&fallback(OPEN_STREAM, arrived_requirement())),
+        Err(PlanRefusalReason::UnsatisfiedFallback { node_index: 8 })
+    );
 }
 
 #[test]
 fn a_missing_message_leaves_the_plan_waiting_and_no_later_step_is_taken() {
-    let steps = [
-        capture(OPEN_STREAM),
-        projection(0, OPEN_STREAM),
-        prefix(1, open_requirement()),
-        verification(2, OPEN_STREAM, SOURCE_GENERATION),
-        checkpoint(3, OPEN_STREAM, lossless()),
-        refinement(4),
-    ];
-    for length in 3..=steps.len() {
+    // The second message is missing. Or everything that was asked for is here, and only the end of
+    // the stream is missing.
+    let only_the_end = FrontierRequirement {
+        through: 1,
+        ..open_requirement()
+    };
+    let waits = [open_requirement(), only_the_end].into_iter();
+    for (missing, length) in waits.flat_map(|missing| (3..=6).map(move |length| (missing, length)))
+    {
+        let steps = with(
+            object_from(0, missing),
+            vec![checkpoint(3, OPEN_STREAM, lossless()), refinement(4)],
+        );
         let plan = plan(steps[..length].to_vec());
         assert_eq!(
             validate_physical_plan(&plan),
             Ok(Knowledge::Pending {
-                frontiers: vec![open_requirement()],
+                frontiers: vec![missing],
                 expected_cost: 1,
             })
         );
@@ -600,7 +689,7 @@ fn a_missing_message_leaves_the_plan_waiting_and_no_later_step_is_taken() {
         assert_eq!(run.held_at(), Some(2));
         assert_eq!(
             answer_of(run.output(2).expect("the step that waits")),
-            Answer::Waiting(vec![open_requirement()])
+            Answer::Waiting(vec![missing])
         );
         assert!((3..length).all(|later| run.output(later).is_none()));
         assert_eq!(lab.reads, [Read::Capture(OPEN_STREAM)]);

@@ -1062,6 +1062,8 @@ impl<'a> Parts<'a> {
             .profile()
             .map(|profile| observe::program(profile).map(|program| program.paths()))
             .transpose()?;
+        let keys = runner.iter().flat_map(|places| &places.errands);
+        first.extend(keys.map(|(_, key)| (key.clone(), true)));
         // A program reads settings of its own, and they may name a key.
         let others_programs = runner
             .iter()
@@ -1138,6 +1140,11 @@ fn survey(
                 "no command leaves a program running; the runner has no cleanup that would end it"
                     .into(),
             );
+        }
+        for (name, _) in &places.errands {
+            on_trust.push(format!(
+                "the program of the errand {name} takes the AI's text as data and never as instructions"
+            ));
         }
         match &request.commands_as {
             None => survey.findings.push(Finding {

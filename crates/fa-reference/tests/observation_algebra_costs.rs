@@ -13,9 +13,9 @@ use fa_reference::{
         MAX_OPERATOR_BYTES, MAX_OPERATOR_CANDIDATES, MAX_OPERATOR_DECODED_BYTES,
         MAX_OPERATOR_FRONTIERS, MAX_OPERATOR_INPUTS, MAX_OPERATOR_OUTPUTS, MAX_OPERATOR_WITNESSES,
         Obligation, ObligationKind, ObservationRequirement, OperatorContext, PrivacyRestrictions,
-        ProjectionSpec, ProofStates, ReadWitness, RequirementClass, ResourceEnvelope, ScopedProof,
-        Transfer, UncertaintyClass, authorize_projection, await_closed_scope, decode,
-        join_evidence, probe, require_prefix, tap, verify_object,
+        ProjectionSpec, ProofStates, ReadWitness, RegisteredLaw, RegisteredLaws, RequirementClass,
+        ResourceEnvelope, ScopedProof, Transfer, UncertaintyClass, authorize_projection,
+        await_closed_scope, decode, join_evidence, probe, require_prefix, tap, verify_object,
     },
     product_frontier::{
         FrontierRequirement, FrontierStage, ProductFrontiers, ProjectionKey, TrustedClosingMarker,
@@ -113,18 +113,42 @@ fn context(
 
 fn prefix_frontiers() -> (ProductFrontiers, FrontierRequirement) {
     let mut frontiers = ProductFrontiers::new(1, 4).expect("fixed frontier bounds");
+    for stage in [FrontierStage::Captured, FrontierStage::Authenticated] {
+        frontiers
+            .accept(key(), stage, 1)
+            .expect("the only message of the source");
+    }
     frontiers
-        .accept(key(), FrontierStage::Captured, 1)
-        .expect("captured prefix evidence");
+        .record_close(TrustedClosingMarker {
+            key: key(),
+            final_sequence: 1,
+            marker_generation: 43,
+        })
+        .expect("the end of the source");
     (
         frontiers,
         FrontierRequirement {
             key: key(),
             stage: FrontierStage::Captured,
             through: 1,
-            closure: None,
+            closure: Some(43),
         },
     )
+}
+
+/// Every law that is used below. One of them leads to another generation.
+fn laws() -> RegisteredLaws {
+    let law =
+        |law_id, from, to| LawDeclaration::new(law_id, from, to, PROFILE_ID).expect("a named law");
+    let lossless = |law_id, to| DecodeLaw::RegisteredLossless(law(law_id, CODEC_EPOCH, to));
+    RegisteredLaws::new(vec![
+        RegisteredLaw::Verifies(law(83, SOURCE_GENERATION, SEMANTIC_GENERATION)),
+        RegisteredLaw::Decodes(lossless(89, SEMANTIC_GENERATION)),
+        RegisteredLaw::Decodes(lossless(107, SEMANTIC_GENERATION)),
+        RegisteredLaw::Decodes(lossless(107, SEMANTIC_GENERATION + 1)),
+        RegisteredLaw::Decodes(lossless(109, SEMANTIC_GENERATION)),
+    ])
+    .expect("a few laws")
 }
 
 fn verified_control() -> Transfer<fa_reference::observation_algebra::VerifiedObject> {
@@ -170,6 +194,7 @@ fn verified_control() -> Transfer<fa_reference::observation_algebra::VerifiedObj
     )
     .expect("fixed prefix");
     verify_object(
+        &laws(),
         &prefix,
         fa_reference::observation_algebra::ObjectDeclaration {
             object_id: SOURCE_ID,
@@ -265,12 +290,14 @@ fn full_chain() -> Result<(Transfer<JoinedEvidence>, u128), Error> {
         vec![],
     );
 
+    let laws = laws();
     let started = Instant::now();
     let captured = tap(input, capture_context)?;
     let projection = authorize_projection(&captured, projection_spec, projection_context)?;
     let prefix = require_prefix(&projection, &frontiers, prefix_requirement, prefix_context)?;
-    let verified = verify_object(&prefix, declaration, verifier_law, verify_context)?;
+    let verified = verify_object(&laws, &prefix, declaration, verifier_law, verify_context)?;
     let decoded = decode(
+        &laws,
         &verified,
         encoded,
         decoded_bytes,
@@ -409,6 +436,7 @@ fn changed_profile_or_generation_refuses_without_consuming_the_control_transfer(
     };
     let decoded_bytes = b"decoded".to_vec();
     let accepted_decode = decode(
+        &laws(),
         &verified,
         encoded.clone(),
         decoded_bytes.clone(),
@@ -439,8 +467,10 @@ fn changed_profile_or_generation_refuses_without_consuming_the_control_transfer(
         SEMANTIC_GENERATION,
         vec![],
     );
+    let laws = laws();
     let started = Instant::now();
     let changed_generation = decode(
+        &laws,
         &verified,
         encoded,
         decoded_bytes,
@@ -477,8 +507,10 @@ fn near_decode_limit_and_failed_closed_scope_keep_exact_outcomes_and_obligations
         SEMANTIC_GENERATION,
         vec![],
     );
+    let laws = laws();
     let started = Instant::now();
     let decoded_result = decode(
+        &laws,
         &verified,
         near_limit_encoded,
         near_limit,
@@ -500,6 +532,7 @@ fn near_decode_limit_and_failed_closed_scope_keep_exact_outcomes_and_obligations
     );
     assert_eq!(
         decode(
+            &laws,
             &verified,
             EncodedObject {
                 object_id: SOURCE_ID,

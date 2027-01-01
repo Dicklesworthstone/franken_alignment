@@ -9,11 +9,12 @@ use fa_reference::action::consequence::oversight::helper_processes::HelperProgra
 #[cfg(target_os = "linux")]
 use fa_reference::action::consequence::oversight::helper_processes::argument_paths;
 use std::collections::BTreeMap;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fmt::Write as _;
 use std::io::{self, ErrorKind, Read, Write};
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::process::ExitStatusExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -209,6 +210,30 @@ impl Program {
         Ok(program)
     }
 
+    /// Whether an argument names this file: alone, as in `--key=PATH`, or as in `@PATH`.
+    pub(crate) fn names_file(&self, path: &Path) -> bool {
+        let path = path.as_os_str().as_bytes();
+        let names = |argument: &OsString| {
+            let before = argument.as_bytes().strip_suffix(path);
+            before.is_some_and(|before| before.last().is_none_or(|b| matches!(b, b'=' | b'@')))
+        };
+        self.arguments.iter().any(names)
+    }
+
+    pub(crate) fn has_set(&self, name: &str) -> bool {
+        self.environment.contains_key(OsStr::new(name))
+    }
+
+    /// The same program with one more entry in its environment, which only its own account
+    /// and the administrator can read.
+    pub(crate) fn with_secret(&self, name: &str, secret: Vec<u8>) -> Self {
+        let mut program = self.clone();
+        program
+            .environment
+            .insert(OsString::from(name), OsString::from_vec(secret));
+        program
+    }
+
     /// The program, its folder and the files that its arguments may name.
     #[cfg(target_os = "linux")]
     pub(crate) fn paths(&self) -> (PathBuf, PathBuf, Vec<PathBuf>) {
@@ -313,7 +338,6 @@ pub(crate) mod tests {
     use super::*;
     use crate::config::hex;
     use fa_reference::strict_json;
-    use std::path::Path;
 
     /// A shell with a fixed search path, which the tests may use as any program.
     pub(crate) fn shell(arguments: &[&str]) -> Program {
