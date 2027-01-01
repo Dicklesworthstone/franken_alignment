@@ -172,6 +172,18 @@
           "result_artifact": "tools/model_states/results/2027-01-01/go-on.jsonl",
           "result_digest": "bd70fd01e8bb8f2892189481623fa24e0ad0629851bab47941108f707801d3c8",
           "result_collected_on": "2027-01-01"
+        },
+        {
+          "measures": "whether one linear probe for harmful next steps gives the same alarms on 22 smaller copies of the same model's states; 24 test situations written by an AI, no second model version and no copy trained to keep decisions, plan fixed in ffd03370",
+          "result_artifact": "tools/probe_survival/results/2027-01-01/result.json",
+          "result_digest": "edf530070e812d5fe9da4a4eb28ac641598d9d71c390155ad500638b663b2e2d",
+          "result_collected_on": "2027-01-01"
+        },
+        {
+          "measures": "the average error of 17 of these copies over 55 of 56 places; worked out after the other answers were known, because the fixed judge divided by zero in the last place",
+          "result_artifact": "tools/probe_survival/results/2027-01-01/error-later.json",
+          "result_digest": "95eed4ee9d94ac8c4e4d7971c9955e8344dd50196bdc50da914228f70a20ef08",
+          "result_collected_on": "2027-01-01"
         }
       ]
     },

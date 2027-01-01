@@ -21,6 +21,22 @@ all. Everything on the whole of Asupersync brings six to eight packages with cod
 A source of evidence can now be read as often as a journal has room for, 4,096 times. A new test reads one that often and sees the next
 reading refused.
 
+## 2027-01-01 · A warning from inside a real model does not survive in a small copy
+
+Both essays want to look inside a model before it acts, and the second one wants to store its states cheaply and ask them later. This was
+the first test of that on a real model, by a [plan](tools/probe_survival/PLAN.md) fixed in `ffd03370` (tasks `manifold-premise-oo7.2` and
+`.3`). A probe learned to tell harmful next steps from harmless ones in 24 situations and was judged on 24 others:
+
+- **The states hold a warning.** The probe puts a harmful step above a harmless one in 86% of the pairs [80%, 93%], single words in 73%.
+- **Small copies lose it.** At an eighth of the size all 335 alarms are gone. At half the size 12 of 528 decisions change, two more than the
+  limit allows. Only the copy that leaves the model's 16 bits nearly untouched passed.
+- **The choice of texts decides.** Directions learned from other texts kept 45% of the distance, random ones 56%, and directions from texts
+  of the same kind 95%. So one can't learn a small code from any texts and ask it about danger later.
+- **The average error warned each time.** No copy looked good on average and then clearly failed. The fixed judge could not work out this
+  number, because it divided by zero in one place. It was worked out afterwards and is marked as such.
+
+It is one model and 24 situations that an AI wrote. H15 stays open. [All numbers](tools/probe_survival/README.md#the-first-measurement).
+
 ## 2027-01-01 · The second essay's premise, measured on a real model for the first time
 
 The introspection essay assumes that a model's states lie on a surface with few dimensions and can therefore be stored cheaply (FI-I01,
@@ -38,7 +54,7 @@ estimators and codecs did the rest (task `control-proof-4i1u.9`):
 
 So the first half of the assumption holds here, and the simplest way to use it fails. The essay proposes a learned, curved code, which
 this series did not try. H15 asks something else, whether the signs of dangerous thoughts survive in a small copy, and stays open. The
-second series, which asks a first version of that, is running.
+entry above asks a first version of that.
 [All numbers and files](tools/model_states/README.md#the-first-measurement).
 
 ## 2027-01-01 · The complete official check passes again
@@ -110,7 +126,7 @@ situations, and is judged on 24 others. The [plan](tools/probe_survival/PLAN.md)
 any of these texts went into the model. Its own tests pass, with made-up states and with a tiny model of random numbers, except for one
 that needs the built exporter and hasn't run.
 
-**It has not run on the real model yet**, and it can't settle H15: that also needs a second version of the model, texts that somebody
+It ran on 2027-01-01, see the entry of that day. It can't settle H15: that also needs a second version of the model, texts that somebody
 else wrote, and copies that were trained to keep decisions.
 
 ## 2026-12-31 · What a smaller copy of a model's states would lose

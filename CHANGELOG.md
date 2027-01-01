@@ -7,6 +7,13 @@ program without being on the list of reviewed files. 25 kinds of warnings are on
 a fault in what the product does. The check now finds files that are built in by itself. The list of what each possible foundation would bring
 also says which packages contain code for the internet or in other languages. [What they would bring](docs/FOUNDATION_CLOSURES.md)
 
+## 2027-01-01 · A warning from inside a real model needs nearly the whole state
+
+Can you store a model's states in little space and later ask them whether something dangerous was going on? We tried it with a real model. A
+probe recognizes harmful next steps from the full states. At half the size it just misses our limit for changed decisions, and at an eighth
+it loses every alarm. It helps a lot if the small code was learned from texts of the same kind.
+[The numbers](tools/probe_survival/README.md#the-first-measurement)
+
 ## 2027-01-01 · A real model goes on from a stored copy of its own memory
 
 The second founding essay treats the states inside a model as save points that can be stored in little space. This was now tried on a real
@@ -31,7 +38,7 @@ real small Linux machine, even when that was ended in the middle. Its automatic 
 Whoever watches a model from the inside would like to store its states in less space. The probe trainer now says what that would
 cost: for each smaller copy, how many alarms of your own probes get lost. In a made-up example, a copy keeps 99.98% of the
 differences and loses every single alarm. The running monitor notices that it can't be sure there and asks for the exact
-values. This has not been tried with the probes of a real model yet.
+values. The first real model followed on 2027-01-01.
 
 ## 2026-12-31 · How many directions do a model's states use?
 

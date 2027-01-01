@@ -115,6 +115,10 @@ So on this model the essay's assumption holds. But a small flat copy is not enou
 of the directions was kept, 27 of 100 words that the model wrote next were different. Whole numbers with 8 bits
 changed one in a hundred. [All results](../tools/model_states/README.md#the-first-measurement).
 
+A second series asked whether a warning survives in such copies. At an eighth of the size a probe for harmful steps
+lost all of its alarms, and directions learned from other texts kept no more of the warning than random ones.
+[Its results](../tools/probe_survival/README.md#the-first-measurement).
+
 ## What it does not show
 
 - One small model with short English texts was measured. Others may differ.
