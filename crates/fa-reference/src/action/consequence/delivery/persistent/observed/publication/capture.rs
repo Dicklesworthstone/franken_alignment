@@ -9,7 +9,7 @@ pub mod completion;
 pub mod deferred;
 pub mod heartbeat;
 use super::super::{
-    Event, FileOversight, JournalError, JournalFailure, JournalIo, Machine, Transition, journal,
+    Event, FileOversight, JournalError, JournalFailure, JournalIo, Transition, journal,
 };
 use super::witness_gate::WitnessEvent;
 use super::witnesses::{

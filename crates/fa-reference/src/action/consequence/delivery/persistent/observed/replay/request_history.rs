@@ -161,13 +161,12 @@ impl FileOversight {
                 .map_err(|_| Error::Overflow)?
                 .checked_add(1)
                 .ok_or(Error::Overflow)?;
-            if let Event::Begin(attempt, round, ..) = event {
-                if *attempt == 0
+            if let Event::Begin(attempt, round, ..) = event
+                && (*attempt == 0
                     || *round == 0
-                    || begins.insert(*round, (*attempt, revision)).is_some()
-                {
-                    return Err(Error::Binding.into());
-                }
+                    || begins.insert(*round, (*attempt, revision)).is_some())
+            {
+                return Err(Error::Binding.into());
             }
             let Some(round) = super::finish_round(event) else {
                 continue;

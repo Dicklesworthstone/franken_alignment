@@ -3,7 +3,6 @@
 use super::*;
 mod capacity;
 use super::super::super::canonical::replay::CanonicalRead;
-use super::*;
 use crate::action::consequence::delivery::persistent::observed::shutdown::recovery::FileStopRecoveryProgress;
 
 impl FileShutdownCoordinator {

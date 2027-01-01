@@ -1,3 +1,6 @@
+// Several test modules include this file, and each of them uses only a part of it.
+#![allow(dead_code)]
+
 #[allow(unused_imports)]
 use super::super::*;
 use crate::Snapshot;

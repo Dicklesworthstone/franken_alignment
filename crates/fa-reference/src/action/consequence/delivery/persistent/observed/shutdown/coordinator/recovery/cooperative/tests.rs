@@ -326,7 +326,6 @@ fn both_stores_preserve_their_distinct_failure_and_acknowledgment_boundaries() {
     }
 }
 
-#[allow(dead_code)]
 #[path = "../../../recovery/fixture.rs"]
 mod effect_fixture;
 

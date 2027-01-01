@@ -16,7 +16,6 @@ use crate::action::consequence::delivery::persistent::observed::{
 use crate::action::consequence::delivery::persistent::{JournalIo, Reconciliation};
 // Reuse exact original generator, journal and whole-input/two-key fixtures.
 // Some fixture utilities target other profiles and are not called here.
-#[allow(dead_code)]
 #[path = "../../../decoder/learned/tests/fixture.rs"]
 mod fixture;
 use fixture::*;

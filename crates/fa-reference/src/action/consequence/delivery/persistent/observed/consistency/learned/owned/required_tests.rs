@@ -24,7 +24,6 @@ use crate::action::consequence::delivery::persistent::{
 };
 use crate::action::consequence::oversight::learned_source::LearnedEvidenceLimits;
 use crate::action::{ActionSpec, ElapsedTick, ResolvedTarget, VERSION};
-#[allow(dead_code)]
 #[path = "../../../decoder/learned/config/text/intake/tests/fixture.rs"]
 mod fixture;
 use fixture::*;

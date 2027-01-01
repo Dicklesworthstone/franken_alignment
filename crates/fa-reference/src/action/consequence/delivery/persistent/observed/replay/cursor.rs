@@ -163,21 +163,6 @@ pub(super) fn read_events(
     Ok(journal::decode(profile, &identity, &bytes)?)
 }
 
-pub(super) fn is_round_finish(event: &Event, round: u64) -> bool {
-    matches!(
-        event,
-        Event::Finish(id, ..)
-            | Event::Decoder(super::super::decoder::DecoderEvent::Learned(
-                super::super::decoder::learned::LearnedEvent::Sidecar(
-                    super::super::decoder::learned::sidecar::SidecarEvent::Finish {
-                        round: id,
-                        ..
-                    },
-                ),
-            )) if *id == round
-    )
-}
-
 impl FileReviewReplayCursor {
     // Only existing acknowledged history or fully decoded canonical input enters
     // this constructor. It is not a public event/claim import or replay shortcut.

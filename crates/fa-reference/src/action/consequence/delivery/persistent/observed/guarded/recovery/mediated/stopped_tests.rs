@@ -20,7 +20,6 @@ use crate::action::consequence::mediation::{
 };
 use crate::perimeter::*;
 use std::{cell::Cell, fs};
-#[allow(dead_code)]
 #[path = "../reconciled/fixture.rs"]
 mod fixture;
 use fixture::*;

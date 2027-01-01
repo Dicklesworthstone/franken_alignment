@@ -4,11 +4,9 @@ use super::*;
 use crate::action::consequence::delivery::persistent::JournalIo;
 use crate::action::consequence::delivery::persistent::observed::shutdown::recovery::FileStopRecoveryStatus;
 use std::{cell::RefCell, fs};
-#[allow(dead_code)]
 #[path = "recovery/test_support.rs"]
 mod fixture;
 use fixture::{BARRIERS, Directory};
-#[allow(dead_code)]
 #[path = "../recovery/fixture.rs"]
 mod effect_fixture;
 

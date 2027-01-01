@@ -28,7 +28,6 @@ use crate::action::consequence::oversight::learned_source::LearnedEvidenceLimits
 use crate::action::{ResolvedTarget, Scope};
 use crate::perimeter::*;
 
-#[allow(dead_code)]
 #[path = "../../../../../../decoder/learned/config/text/intake/tests/fixture.rs"]
 mod text_fixture;
 

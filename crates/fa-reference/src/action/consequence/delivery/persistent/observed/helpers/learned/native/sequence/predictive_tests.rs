@@ -39,7 +39,6 @@ use crate::action::consequence::oversight::{
     sidecar::{SidecarCongressBudget, SidecarIdentity},
 };
 
-#[allow(dead_code)]
 #[path = "../../../../decoder/learned/config/text/intake/tests/fixture.rs"]
 mod fixture;
 use fixture::*;

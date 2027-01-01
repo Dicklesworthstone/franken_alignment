@@ -8,7 +8,6 @@ use super::super::test_support::{BARRIERS, Directory, JournalIo};
 use super::*;
 use crate::action::consequence::delivery::StopReceipt;
 
-#[allow(dead_code)]
 #[path = "../../../recovery/fixture.rs"]
 mod effect_fixture;
 use effect_fixture::Ready;

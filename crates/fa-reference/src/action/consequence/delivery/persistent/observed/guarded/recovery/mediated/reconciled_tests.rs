@@ -19,7 +19,6 @@ use crate::action::consequence::mediation::{
 use crate::perimeter::*;
 use std::{cell::Cell, fs};
 // Reuse the original native test fixture; only part of its helper API is needed.
-#[allow(dead_code)]
 #[path = "../reconciled/fixture.rs"]
 mod fixture;
 use fixture::*;

@@ -311,7 +311,7 @@ fn hf_special_only_prompt_needs_no_bpe_merge_budget_but_never_truncates() {
     };
     let input = t.encode(b"<eos>", budget).unwrap();
     assert_eq!(input.tokens(), &[263]);
-    assert_eq!(input.spans(), &[0..5]);
+    assert_eq!(input.spans(), std::slice::from_ref(&(0..5)));
     let refusal = t.encode(b"allow<eos>", budget).unwrap_err();
     assert_eq!(refusal.error, Error::Limit);
     assert_eq!(refusal.work.input_bytes, 10);

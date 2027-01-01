@@ -16,7 +16,6 @@ use crate::action::consequence::delivery::persistent::{
 use crate::action::{ActionState, ElapsedTick};
 use std::{cell::Cell, collections::BTreeMap, fs, os::unix::net::UnixStream, path::PathBuf};
 
-#[allow(dead_code)]
 #[path = "../../../../../decoder/learned/tests/fixture.rs"]
 mod fixture;
 use fixture::*;

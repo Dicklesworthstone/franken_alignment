@@ -1,8 +1,8 @@
 //! Durable nonpermitting observations of a valid but lagging producer image.
 //! Only the original journal acknowledgment makes this result usable as history.
 use super::{
-    Event, FileOversight, JournalError, JournalFailure, JournalIo, Machine, Transition,
-    WitnessEvent, journal,
+    Event, FileOversight, JournalError, JournalFailure, JournalIo, Transition, WitnessEvent,
+    journal,
 };
 use super::{FileCaptureError, FileCaptureIdentity, FilePublicationCapture, PublicationInputFile};
 use crate::Error;

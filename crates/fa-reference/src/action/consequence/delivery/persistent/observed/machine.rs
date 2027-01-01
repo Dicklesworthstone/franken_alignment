@@ -9,7 +9,7 @@ use super::super::{
     project_status,
 };
 use super::{
-    FileOversightProfile, JournalError,
+    FileOversightProfile,
     journal::{Event, HumanDecision},
     views::{Supplied, Views},
 };
@@ -640,10 +640,6 @@ impl Machine {
         self.broker.abandon_unknown(request.attempt)?;
         self.envelopes.remove(&request.attempt);
         Ok(Transition::Abandoned(self.abandonments.record(prepared)))
-    }
-
-    pub(super) fn abandonment_receipt(&self, operation: u64) -> Option<&FileAbandonReceipt> {
-        self.abandonments.receipt(operation)
     }
 
     fn apply_core(&mut self, event: &BaseEvent) -> Result<Transition, Error> {

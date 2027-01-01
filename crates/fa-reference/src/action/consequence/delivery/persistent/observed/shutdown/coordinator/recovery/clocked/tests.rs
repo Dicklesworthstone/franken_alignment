@@ -14,7 +14,6 @@ fn binding() -> FileShutdownClockBinding {
 fn coordinator(root: &Directory, plan: &FileShutdownPlan) -> FileShutdownCoordinator {
     FileShutdownCoordinator::create(root.store(), plan, MAX_JOURNAL_BYTES).unwrap()
 }
-#[allow(dead_code)]
 #[path = "../../../recovery/fixture.rs"]
 mod effect_fixture;
 

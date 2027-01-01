@@ -17,7 +17,6 @@ use std::{
     panic::{AssertUnwindSafe, catch_unwind},
 };
 
-#[allow(dead_code)]
 #[path = "../reconciled/fixture.rs"]
 mod fixture;
 use fixture::*;

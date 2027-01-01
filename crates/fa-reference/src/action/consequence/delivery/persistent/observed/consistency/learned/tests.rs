@@ -116,9 +116,10 @@ fn consumed_refusal_and_lifetime_remainder_survive_recovery_and_a_new_capture() 
         position: 1,
         ..row()
     };
-    let mut lifetime = LearnedMonitorBudget::default();
-    lifetime.encoded_bytes =
-        first.report().base_encoded_bytes + second.report().base_encoded_bytes - 1;
+    let lifetime = LearnedMonitorBudget {
+        encoded_bytes: first.report().base_encoded_bytes + second.report().base_encoded_bytes - 1,
+        ..LearnedMonitorBudget::default()
+    };
     let config = configuration(&first, vec![0.0, 0.0], lifetime);
     let (mut host, _, observer) = owner(&root, config.clone());
     let first_report = predict(&mut host, &observer, &first).unwrap().unwrap();

@@ -1,4 +1,7 @@
 //! Synthetic weights exercise actual ByteBpe, inference, learned codec and gate.
+// Several test modules include this file, and each of them uses only a part of it.
+#![allow(dead_code)]
+
 use super::*;
 use crate::action::consequence::activation::monitor::decoder::sampled::generation::tokenizer::{
     ByteBpe, TokenBytes, TokenizationBudget,

@@ -19,7 +19,6 @@ use crate::action::consequence::delivery::stream::StreamProfile;
 use crate::action::consequence::oversight::learned_source::LearnedEvidenceLimits;
 use crate::action::{ElapsedTick, ResolvedTarget};
 
-#[allow(dead_code)]
 #[path = "../../../decoder/learned/config/text/intake/tests/fixture.rs"]
 mod fixture;
 use fixture::*;

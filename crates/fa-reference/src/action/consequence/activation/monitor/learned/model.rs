@@ -292,19 +292,11 @@ impl LearnedModelReport {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct LearnedAuditPreparationBudget {
     pub compression: CompressionBudget,
     /// Full retained representation, including residuals not subsequently used.
     pub source_check: CheckedKvBudget,
-}
-impl Default for LearnedAuditPreparationBudget {
-    fn default() -> Self {
-        Self {
-            compression: CompressionBudget::default(),
-            source_check: CheckedKvBudget::default(),
-        }
-    }
 }
 #[derive(Clone, Debug)]
 pub struct LearnedCheckpointAudit {
