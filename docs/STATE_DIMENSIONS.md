@@ -44,6 +44,41 @@ One JSON line for each head:
 `"too few different states"` means that nearly every state has an exact copy in another text. The first layer
 does this, because its states depend only on the word.
 
+## States from another program
+
+`state_dimensions_from_checkpoint` runs the model itself, so it takes only Llama models with up to 16.7 million
+parameters. For a larger or a different model, let the model's own software write the states into files.
+[`tools/model_states`](../tools/model_states/README.md) does that for models that run with `transformers`. Then:
+
+```bash
+model_states_from_files dimensions MANIFEST_JSON
+model_states_from_files copy MANIFEST_JSON exact|leading:BITS|whole|learned:DIRECTIONS NEW_DIRECTORY
+```
+
+- **`dimensions`** prints the same lines as above.
+- **`copy`** stores each measured text in a smaller way and writes what comes back, so that the model can go on from it.
+  One line for each layer says how many bits a value takes and how much of the spread is left.
+
+| Copy | Bits for each value | What is kept |
+|---|---|---|
+| `exact` | 32 | everything |
+| `leading:BITS` | 9 and as many more | sign, exponent and so many bits of the fraction |
+| `whole` | 8, and 32 for each head and token | a whole number from -127 to 127 |
+| `learned:DIRECTIONS` | 32 for each direction, divided by the width | the directions with the most spread in the texts under `fit` |
+
+The manifest names the model, its layers and every text:
+
+```json
+{"schema":"fa.model-states/1",
+ "model":{"tenant":1,"model":2,"model_generation":1,"layers":28,"query_heads":12,"heads":2,"channels":128},
+ "fit":[{"file":"1.states","stream":1,"tokens":[785,2266]}],
+ "measured":[{"file":"2.states","stream":2,"tokens":[9707,1879]}]}
+```
+
+A file is refused if its layers, model, text or number of tokens differ from the manifest. The tokens themselves
+can't be checked, because states don't say which words they came from. Nothing proves that the states are genuine:
+whoever writes the files can write any numbers.
+
 ## One trap that it avoids
 
 The states of one text follow one another. The nearest state is often just the word before, so the usual
@@ -71,6 +106,7 @@ all states changes nothing.
 - **It has not run on a real model yet.** The numbers above come from made-up surfaces, and the checkpoint in the
   tests is a tiny made-up one.
 - A small dimension doesn't mean that a small summary is enough. What matters for safety may lie in the part
-  that the summary throws away. That is the decisive question of H15, and this command doesn't answer it.
+  that the summary throws away. That is the decisive question of H15. The probe trainer answers it for your
+  probes and your codec, with [`--codec-rungs`](TRAIN_LEARNED_KV_PROBES_COMMAND.md#what-smaller-copies-would-lose).
 - It measures a model that runs here. It can't say whether another copy of the model is the same one.
 - It gives no permission and judges nothing.

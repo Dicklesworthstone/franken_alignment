@@ -68,6 +68,8 @@ pub(super) struct Plan {
     pub cases: Vec<LabelledPrefix>,
     pub taps: BTreeMap<KvTap, LayerPolicy>,
     pub settings: KvMonitorSettings,
+    /// Products for running the held-out texts once more (`--codec-rungs`).
+    pub codec_rungs: Option<u64>,
     capture: KvCaptureBudget,
     campaign: KvCampaignBudget,
     captured: Option<KvCaptureWork>,
@@ -327,6 +329,7 @@ impl Plan {
             taps,
             capture,
             campaign,
+            codec_rungs: None,
             captured: None,
             started: false,
             settings: KvMonitorSettings {

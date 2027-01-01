@@ -1,5 +1,29 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-31 · What a smaller copy of a model's states would lose
+
+A small copy of a model's states can look nearly perfect and still have lost the one thing that a safety probe listens for. The
+introspection essay warns about this, and H15 asks how often it happens. The code can now answer that for your own probes (tasks
+`manifold-premise-oo7.2` and `.3`):
+
+- **The table** is `activation/dimension/rungs.rs` in `fa-reference`. It stores held-out states in smaller and smaller ways: with fewer
+  bits of the fraction, as whole numbers, and with the learned codec. For each way it says how much of the spread is left, and how
+  many alarms of a probe are lost or added. It also says how often the running monitor could prove its decision from the small
+  copy alone, and how much of the probe's own direction was thrown away.
+- **The probe trainer** prints this table for every probe that it accepts, with `--codec-rungs`. A codec is never judged on texts that
+  it was fitted on.
+- **In a made-up case with a known answer**, a copy keeps 99.98% of the spread and loses all 20 alarms of a quiet probe. The monitor's
+  proof covers none of the lost alarms, so the running monitor would have asked for the exact values.
+- **Models that are too large for the reference decoder** write their states with their own software, and the new command
+  `model_states_from_files` reads them (task `control-proof-4i1u.9`). It counts the directions and writes smaller copies, from which
+  the model can go on. States of another layer, model, text or length are refused. So that a model with 1.5 billion parameters fits, a
+  caller may now ask for 32 times as much work when directions are fitted. Nobody gets more without asking.
+
+On build machines, five tests of the table, four of the new command and the trainer's tests passed, among them two new ones, and
+Clippy has no warnings in the whole workspace. The test of the larger allowance is waiting for a machine. **There is
+no table from a real model with trained probes yet**, so H15 stays open. The first series on a real model is planned in
+[PLAN.md](tools/model_states/PLAN.md), fixed in `0d3d2b35` before its first measurement.
+
 ## 2026-12-31 · The second essay's premise can be measured
 
 The introspection essay assumes that the states inside a model lie on a low-dimensional surface (FI-I02). Hypothesis H15 is to

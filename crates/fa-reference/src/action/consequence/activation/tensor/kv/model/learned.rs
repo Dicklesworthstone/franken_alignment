@@ -4,8 +4,8 @@
 mod fit;
 pub mod replay;
 pub use fit::{
-    FitBudget, FitEstimate, FitReport, GroupFitReport, MAX_FIT_SCRATCH_VALUES, MAX_FIT_WORK,
-    MAX_LEARNED_GROUPS, MAX_TRAINING_ROWS, MAX_TRAINING_SOURCES, TrainingSource,
+    DEFAULT_FIT_WORK, FitBudget, FitEstimate, FitReport, GroupFitReport, MAX_FIT_SCRATCH_VALUES,
+    MAX_FIT_WORK, MAX_LEARNED_GROUPS, MAX_TRAINING_ROWS, MAX_TRAINING_SOURCES, TrainingSource,
 };
 
 use super::super::experiment::{KvCell, KvSide};

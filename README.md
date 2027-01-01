@@ -245,6 +245,7 @@ Each of these is an example program in `crates/fa-reference`, started with
 | Stop a whole fleet and get a report for every member | `shutdown_fleet create` | [Fleet shutdown](docs/FLEET_SHUTDOWN_OPERATOR.md) |
 | Train the activation monitors and cache codec from your own checkpoint | `train_learned_kv_probes_from_checkpoint` | [Training](docs/TRAIN_LEARNED_KV_PROBES_COMMAND.md) |
 | Measure how many directions the stored states of your own model use, next to shuffled copies | `state_dimensions_from_checkpoint` | [State dimensions](docs/STATE_DIMENSIONS.md) |
+| Store the states of a larger model in less space and let the model go on from the copy | `model_states_from_files` | [Model states](tools/model_states/README.md) |
 | Look through a publication history | `alignment_observatory --snapshot CONFIG.json` | [Observatory](docs/OBSERVATORY.md) |
 
 [Operator services](docs/OPERATOR_SERVICES.md) describes the rest: recovery after a

@@ -10,6 +10,8 @@ mod checkpoint_source;
 mod plan;
 #[path = "train_learned_kv_probes_from_checkpoint/report.rs"]
 mod report;
+#[path = "train_learned_kv_probes_from_checkpoint/rungs.rs"]
+mod rungs;
 // Reuse the learned operator's exact binding schema/parser, not a second codec
 // interchange. Its unused recipe helpers remain private to the included module.
 #[path = "supervise_publication/workflow/actor_service/learned/fields.rs"]
@@ -37,7 +39,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 type Failure = Box<dyn std::error::Error>;
-const USAGE: &str = "train_learned_kv_probes_from_checkpoint [--checkpoint-source] CONFIG_JSON WEIGHTS_SAFETENSORS_OR_EXPLICIT_SOURCE_MANIFEST TOKENIZER CAMPAIGN_JSON CODEC_BINDING_JSON CODEC_ARCHIVE NEW_REPORT_NDJSON NEW_MONITOR_ARTIFACT";
+const USAGE: &str = "train_learned_kv_probes_from_checkpoint [--codec-rungs PRODUCT_BUDGET] [--checkpoint-source] CONFIG_JSON WEIGHTS_SAFETENSORS_OR_EXPLICIT_SOURCE_MANIFEST TOKENIZER CAMPAIGN_JSON CODEC_BINDING_JSON CODEC_ARCHIVE NEW_REPORT_NDJSON NEW_MONITOR_ARTIFACT";
 fn invalid(message: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, message.into())
 }
@@ -59,6 +61,7 @@ fn execute(
     }
     assets::require_absent(report_path)?;
     assets::require_absent(monitor_path)?;
+    rungs::admit(plan, &inputs.model)?;
     let mut saved = SavedReport::new(report_path, plan.report_bytes)?;
     report::start(&mut saved, plan, &inputs)?;
     saved.sync()?;
@@ -76,6 +79,8 @@ fn execute(
         saved.sync()?;
         if !campaign.accepted() {
             publish_status(output, &campaign, saved.bytes(), false)?;
+            stage = "codec_rungs";
+            rungs::measure(plan, &inputs.model, &codec, &campaign, output)?;
             return Ok(false);
         }
         stage = "monitor_serialization";
@@ -110,6 +115,8 @@ fn execute(
             artifact.len()
         )?;
         output.flush()?;
+        stage = "codec_rungs";
+        rungs::measure(plan, &inputs.model, &codec, &campaign, output)?;
         Ok(true)
     })();
     if let Err(error) = &result {
@@ -143,6 +150,14 @@ fn publish_status(
 }
 
 fn run(args: &[OsString], output: &mut impl Write) -> Result<bool, Failure> {
+    let (args, codec_rungs) = match args {
+        [switch, products, rest @ ..] if switch == "--codec-rungs" => {
+            let products = products.to_str().and_then(|text| text.parse().ok());
+            let products = products.ok_or_else(|| invalid("--codec-rungs needs a whole number"))?;
+            (rest, Some(products))
+        }
+        _ => (args, None),
+    };
     let (args, source) = if args
         .first()
         .is_some_and(|value| value == "--checkpoint-source")
@@ -155,6 +170,7 @@ fn run(args: &[OsString], output: &mut impl Write) -> Result<bool, Failure> {
         return Err(invalid(USAGE).into());
     }
     let (mut plan, inputs) = assets::load_with_source(args, source)?;
+    plan.codec_rungs = codec_rungs;
     execute(
         &mut plan,
         inputs,

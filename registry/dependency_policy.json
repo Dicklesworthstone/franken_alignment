@@ -115,6 +115,7 @@
           "changes_files": [
             "crates/fa-reference/examples/honeypot.rs",
             "crates/fa-reference/examples/kv_image_restore.rs",
+            "crates/fa-reference/examples/model_states_from_files.rs",
             "crates/fa-reference/examples/native_andon/peer.rs",
             "crates/fa-reference/examples/native_andon/topology.rs",
             "crates/fa-reference/examples/shutdown_fleet/profile/custody.rs",
@@ -159,6 +160,7 @@
             "crates/fa-reference/examples/decoder_from_checkpoint.rs",
             "crates/fa-reference/examples/decoder_monitored_from_checkpoint.rs",
             "crates/fa-reference/examples/kv_image_restore.rs",
+            "crates/fa-reference/examples/model_states_from_files.rs",
             "crates/fa-reference/examples/native_andon/topology.rs",
             "crates/fa-reference/examples/policy_counterfactual.rs",
             "crates/fa-reference/examples/publication_producer/input.rs",
@@ -782,7 +784,7 @@
       "id": "initial-reviewed-workspace",
       "schema": "fa.source_snapshot/1",
       "manifest_path": "registry/source_snapshot.json",
-      "sha256": "f882a834fd969628081f483b490e0e361ebef6012309f702fd961934c1880b40",
+      "sha256": "f73f747780b8424af70ba04cfc4fc2d85143e23c801a9cfc4b1d80a08901c7fe",
       "source_url": "https://github.com/Dicklesworthstone/franken_alignment.git",
       "identity_scope": "reviewed_snapshot_bytes"
     },

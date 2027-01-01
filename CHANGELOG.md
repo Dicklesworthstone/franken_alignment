@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-31 · A small copy can look perfect and still miss every alarm
+
+Whoever watches a model from the inside would like to store its states in less space. The probe trainer now says what that would
+cost: for each smaller copy, how many alarms of your own probes get lost. In a made-up example, a copy keeps 99.98% of the
+differences and loses every single alarm. The running monitor notices that it can't be sure there and asks for the exact
+values. No real model has been tried yet.
+
 ## 2026-12-31 · How many directions do a model's states use?
 
 The second founding essay assumes that the states inside a model lie on a surface with few dimensions. If that is true, watching a

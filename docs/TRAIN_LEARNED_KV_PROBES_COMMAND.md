@@ -19,7 +19,7 @@ It does not close their generalization or alignment research obligations.
 Build and run with the repository's qualified toolchain and verification flow:
 
 ```text
-train_learned_kv_probes_from_checkpoint [--checkpoint-source] \
+train_learned_kv_probes_from_checkpoint [--codec-rungs PRODUCT_BUDGET] [--checkpoint-source] \
   CONFIG_JSON WEIGHTS_SAFETENSORS_OR_EXPLICIT_SOURCE_MANIFEST TOKENIZER CAMPAIGN_JSON \
   CODEC_BINDING_JSON CODEC_ARCHIVE NEW_REPORT_NDJSON NEW_MONITOR_ARTIFACT
 ```
@@ -36,6 +36,9 @@ optional saved static LoRA adapter. Without the switch that operand always
 retains its original single-Safetensors meaning. No filename, file contents or
 parser failure selects the manifest. The existing campaign schema and remaining
 operands are unchanged; the campaign identity names the final effective model.
+
+With `--codec-rungs`, the command also says [what smaller copies of the states would
+lose](#what-smaller-copies-would-lose). The switch comes first.
 
 | Input | Required meaning |
 | --- | --- |
@@ -203,6 +206,38 @@ leaving the completed diagnostic report. A later output failure may occur after
 a new monitor exists; exit `1` does not claim that no bytes were written. A
 concurrent output creation is caught by the final exclusive open, with neither
 replacement nor refit.
+
+## What smaller copies would lose
+
+`--codec-rungs PRODUCT_BUDGET` holds every accepted probe against smaller copies of the
+held-out states. The held-out texts run once more for it, because the campaign keeps only
+the last state of each. What this costs is checked against the budget before anything is
+trained or written. The report and the monitor stay exactly as they are without the switch.
+The lines go to standard output:
+
+```json
+{"kind":"codec_rung","rung":"learned_directions","size":2,"layer":1,"side":"value","bits_per_value":16.000,"texts":5,"states":120,"spread_kept":[0.999833],"probe":3,"alarms":20,"quiet":100,"alarms_lost":20,"alarms_added":0,"texts_changed":5,"proven":100,"outside":1.000000}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `rung`, `size` | How the copy was made. `leading_bits`: sign, exponent and so many bits of the fraction; 23 of them are the exact state and have to keep everything. `whole_numbers`: one byte for each value. `learned_directions`: your codec with its number of directions. |
+| `bits_per_value` | Without headers, error bounds and the fitted directions, which all texts share. The full state has 32. |
+| `spread_kept` | For each stored head, one minus the squared error divided by the squared spread. `null` means that the head never changes. |
+| `alarms`, `quiet` | States above and below the probe's threshold in full. What is left lies exactly on it. |
+| `alarms_lost` | Not quiet in full, but quiet in the copy. Nobody would hear these any more. |
+| `alarms_added` | Quiet in full, but not in the copy. |
+| `texts_changed` | Texts with a lost or an added alarm. The states of one text depend on each other, so count texts. |
+| `proven` | States on which the copy proves the decision by itself. On all others the running monitor asks for the exact values. `null` means that this copy has no error bound. |
+| `outside` | How much of the probe's own direction the codec throws away, from 0 to 1. |
+
+In this example the copy keeps 99.98% of the spread and loses every alarm of the probe. That
+is what the introspection essay warns about, and what hypothesis H15 asks. The numbers come
+from a made-up case with a known answer (`tests/codec_rungs.rs`). `proven` shows that the
+running monitor would not have been fooled: it claims none of the lost alarms.
+
+A codec refuses a text that it was fitted on. If no complete set of probes is accepted, one
+line says so. An alarm here is a probe above its threshold, and not proof of anything harmful.
 
 ## Verification and interpretation
 

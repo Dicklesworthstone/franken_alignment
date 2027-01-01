@@ -10,7 +10,11 @@ use crate::Error;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-pub const MAX_FIT_WORK: u64 = 1_073_741_824;
+/// What a fit may cost unless the caller asks for more.
+pub const DEFAULT_FIT_WORK: u64 = 1_073_741_824;
+/// The most that a caller can ask for. A model with 1.5 billion parameters has 112 heads with
+/// 128 channels each. Finding the directions of all of them takes about 17 billion steps.
+pub const MAX_FIT_WORK: u64 = 32 * DEFAULT_FIT_WORK;
 pub const MAX_TRAINING_SOURCES: usize = 64;
 pub const MAX_TRAINING_ROWS: usize = 16_384;
 pub const MAX_LEARNED_GROUPS: usize = 4096;
@@ -32,7 +36,7 @@ impl Default for FitBudget {
             source_values: MAX_MODEL_KV_VALUES,
             parameter_values: MAX_LEARNED_PARAMETERS,
             scratch_values: MAX_FIT_SCRATCH_VALUES,
-            work_units: MAX_FIT_WORK,
+            work_units: DEFAULT_FIT_WORK,
         }
     }
 }

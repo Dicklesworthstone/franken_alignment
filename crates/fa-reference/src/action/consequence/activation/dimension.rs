@@ -18,6 +18,8 @@
 //! [`StateSample::shuffled`] is the comparison: the same values in every coordinate, without
 //! anything that ties the coordinates to each other.
 
+pub mod rungs;
+
 use super::tensor::kv::experiment::KvSide;
 use super::tensor::kv::model::ModelKvImage;
 use super::tensor::kv::model::learned::GroupKey;
@@ -211,16 +213,7 @@ impl StateSample {
             if image.profile() != first.profile() {
                 return Err(Error::Binding);
             }
-            let layer = image.layer(group.layer)?;
-            let start = layer.descriptor().first_position;
-            let mut frames = Vec::new();
-            for offset in 0..layer.len() as u64 {
-                let token = layer.token(start + offset)?;
-                frames.push(match group.side {
-                    KvSide::Key => token.key(),
-                    KvSide::Value => token.value(),
-                });
-            }
+            let frames = frames(image, group.layer, group.side)?;
             collected.push(Sequence {
                 origin: *origin,
                 frames,
@@ -510,6 +503,20 @@ fn interval(value: f64, without: Vec<f64>) -> Option<[f64; 2]> {
     let squares: f64 = without.iter().map(|one| (one - mean) * (one - mean)).sum();
     let reach = student * ((count - 1.0) / count * squares).sqrt();
     Some([(value - reach).max(0.0), value + reach])
+}
+
+/// The keys or the values of one layer, in the order of their positions.
+fn frames(image: &ModelKvImage, layer: u64, side: KvSide) -> Result<Vec<&SourceFrame>, Error> {
+    let layer = image.layer(layer)?;
+    let start = layer.descriptor().first_position;
+    let token = |offset| {
+        let token = layer.token(start + offset)?;
+        Ok(match side {
+            KvSide::Key => token.key(),
+            KvSide::Value => token.value(),
+        })
+    };
+    (0..layer.len() as u64).map(token).collect()
 }
 
 fn total(mut lengths: impl Iterator<Item = usize>) -> Result<usize, Error> {

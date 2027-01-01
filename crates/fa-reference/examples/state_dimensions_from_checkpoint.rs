@@ -5,16 +5,13 @@
 
 use fa_reference::Error;
 use fa_reference::action::consequence::activation::dimension::{
-    DimensionBudget, DimensionEstimate, MAX_SAMPLE_ROWS, MAX_SAMPLE_SEQUENCES,
-    NEIGHBOUR_ASSUMPTIONS, SPREAD_ASSUMPTIONS, StateSample,
+    DimensionBudget, MAX_SAMPLE_ROWS, MAX_SAMPLE_SEQUENCES,
 };
 use fa_reference::action::consequence::activation::tensor::kv::decoder::safetensors::pretrained::CheckpointFileLimits;
 use fa_reference::action::consequence::activation::tensor::kv::decoder::{
     DecoderBudget, DecoderIdentity, DecoderModel, MAX_DECODER_PRODUCTS,
 };
-use fa_reference::action::consequence::activation::tensor::kv::experiment::KvSide;
 use fa_reference::action::consequence::activation::tensor::kv::model::ModelKvImage;
-use fa_reference::action::consequence::activation::tensor::kv::model::learned::GroupKey;
 use fa_reference::strict_json::{self, Json, Limits};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
@@ -23,6 +20,8 @@ use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::process::ExitCode;
 
+#[path = "support/state_dimensions.rs"]
+mod heads;
 #[cfg(test)]
 #[path = "state_dimensions_from_checkpoint/tests.rs"]
 mod tests;
@@ -30,7 +29,6 @@ mod tests;
 const MAX_TEXTS_BYTES: usize = 262_144;
 /// All states stay in memory until the last head was measured. This is half a gibibyte.
 const MAX_KEPT_VALUES: usize = 134_217_728;
-const SEED: u64 = 1;
 const USAGE: &str = "state_dimensions_from_checkpoint CONFIG_JSON WEIGHTS_SAFETENSORS TEXTS_JSON CONTEXT PRODUCT_BUDGET";
 const IDENTITY: [&str; 5] = [
     "tenant",
@@ -155,31 +153,6 @@ fn admit(model: &DecoderModel, texts: &Texts, products: u64) -> io::Result<()> {
     Ok(())
 }
 
-fn number(estimate: DimensionEstimate) -> String {
-    let interval = estimate.interval.map_or("null".to_owned(), |[low, high]| {
-        format!("[{low:.3},{high:.3}]")
-    });
-    format!(
-        "{{\"value\":{:.3},\"interval\":{interval}}}",
-        estimate.value
-    )
-}
-
-/// If every state has an exact copy in another text, no neighbour says anything.
-/// That is an answer about this head, and the others are still measured.
-fn said(sample: &StateSample) -> Result<String, Error> {
-    match sample.measure(DimensionBudget::default()) {
-        Ok(report) => Ok(format!(
-            "{{\"spread\":{},\"neighbours\":{},\"repeated_rows\":{}}}",
-            number(report.spread),
-            number(report.neighbours),
-            report.repeated_rows
-        )),
-        Err(Error::Incomplete) => Ok("\"too few different states\"".to_owned()),
-        Err(error) => Err(error),
-    }
-}
-
 fn measure(
     model: &DecoderModel,
     texts: &Texts,
@@ -187,12 +160,6 @@ fn measure(
     output: &mut impl Write,
 ) -> io::Result<()> {
     admit(model, texts, products)?;
-    writeln!(
-        output,
-        "{{\"kind\":\"start\",\"schema\":\"fa.state-dimensions/1\",\"texts\":{},\"rows\":{},\"shuffle_seed\":{SEED},\"spread_assumes\":\"{SPREAD_ASSUMPTIONS}\",\"neighbours_assume\":\"{NEIGHBOUR_ASSUMPTIONS}\"}}",
-        texts.texts.len(),
-        texts.rows()
-    )?;
     let budget = DecoderBudget {
         scalar_products: products,
     };
@@ -202,38 +169,7 @@ fn measure(
         let run = model.recompute(name, text, budget).map_err(refused)?;
         states.insert(name, run.cache_image().map_err(refused)?);
     }
-    let mut heads = 0;
-    for (layer, contract) in model.cache_profile().layers() {
-        for (side, name, tensor) in [
-            (KvSide::Key, "key", contract.keys()),
-            (KvSide::Value, "value", contract.values()),
-        ] {
-            for head in 0..tensor.heads() {
-                let group = GroupKey {
-                    layer: *layer,
-                    side,
-                    head,
-                };
-                let sample = StateSample::from_cache(&states, group, DimensionBudget::default())
-                    .map_err(refused)?;
-                let shuffled = sample.shuffled(SEED).map_err(refused)?;
-                writeln!(
-                    output,
-                    "{{\"kind\":\"head\",\"layer\":{layer},\"side\":\"{name}\",\"head\":{head},\"width\":{},\"measured\":{},\"shuffled\":{}}}",
-                    tensor.channels(),
-                    said(&sample).map_err(refused)?,
-                    said(&shuffled).map_err(refused)?
-                )?;
-                output.flush()?;
-                heads += 1;
-            }
-        }
-    }
-    writeln!(
-        output,
-        "{{\"kind\":\"complete\",\"heads\":{heads},\"permission\":\"not_issued\"}}"
-    )?;
-    output.flush()
+    heads::measure(&states, output)
 }
 
 fn read(path: &OsString) -> io::Result<Vec<u8>> {

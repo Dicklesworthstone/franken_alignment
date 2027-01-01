@@ -5,12 +5,18 @@ mod fixture;
 #[path = "support/model_kv_fixture.rs"]
 mod mixed;
 use fa_reference::Error;
+use fa_reference::action::consequence::activation::CaptureProfile;
+use fa_reference::action::consequence::activation::tensor::kv::KvContract;
 use fa_reference::action::consequence::activation::tensor::kv::experiment::{KvCell, KvSide};
 use fa_reference::action::consequence::activation::tensor::kv::model::learned::{
-    CompressionBudget, FitBudget, GroupKey, LearnedKvCodec, LearnedKvPolicy,
+    CompressionBudget, DEFAULT_FIT_WORK, FitBudget, GroupKey, LearnedKvCodec, LearnedKvPolicy,
+    MAX_FIT_WORK,
 };
 use fa_reference::action::consequence::activation::tensor::kv::model::{
-    ModelKvBudget, ModelKvCapture,
+    ModelKvBudget, ModelKvCapture, ModelKvProfile,
+};
+use fa_reference::action::consequence::activation::tensor::{
+    ByteOrder, ScalarEncoding, TensorContract,
 };
 use fixture::{image, line};
 use std::collections::BTreeMap;
@@ -273,6 +279,44 @@ fn exact_fit_and_encoding_budgets_admit_but_each_one_below_refuses_without_mutat
         assert_eq!(fitted.compress(&source, smaller).unwrap_err(), Error::Limit);
     }
     assert_eq!(source.encode().unwrap(), original);
+}
+
+#[test]
+fn a_model_with_a_billion_parameters_is_admitted_only_if_the_caller_asks_for_the_work() {
+    // The stored states of Qwen2.5-1.5B: 28 layers with two heads of 128 channels.
+    let tensor = |tap| {
+        let profile = CaptureProfile {
+            tenant: 1,
+            model: 2,
+            model_generation: 3,
+            tap,
+            layout_generation: 1,
+        };
+        let (encoding, order) = (ScalarEncoding::Binary32, ByteOrder::Little);
+        TensorContract::new(profile, encoding, order, 2, 128).unwrap()
+    };
+    let layer = |n| {
+        (
+            n,
+            KvContract::new(tensor(2 * n - 1), tensor(2 * n), 12).unwrap(),
+        )
+    };
+    let profile = ModelKvProfile::new(1, 1, (1..=28).map(layer).collect()).unwrap();
+    let policy = LearnedKvPolicy::new(1, 1, 64, 16).unwrap();
+    let estimate = |work_units| {
+        let budget = FitBudget {
+            work_units,
+            ..FitBudget::default()
+        };
+        policy.estimate_fit(&profile, 1_152, budget)
+    };
+    assert_eq!(FitBudget::default().work_units, DEFAULT_FIT_WORK);
+    assert_eq!(estimate(DEFAULT_FIT_WORK), Err(Error::Limit));
+    let asked = estimate(MAX_FIT_WORK).unwrap();
+    assert_eq!((asked.groups, asked.work_units), (112, 17_680_359_424));
+    assert_eq!(estimate(asked.work_units), Ok(asked));
+    assert_eq!(estimate(asked.work_units - 1), Err(Error::Limit));
+    assert_eq!(estimate(MAX_FIT_WORK + 1), Err(Error::Limit));
 }
 
 #[test]

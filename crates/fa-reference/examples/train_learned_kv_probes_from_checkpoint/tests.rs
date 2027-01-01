@@ -1,8 +1,11 @@
 use super::*;
 use fa_reference::action::consequence::activation::{
     monitor::MonitorOutcome,
-    probe::training::decoder::kv::{
-        KvCampaignWork, KvCaptureWork, KvMonitorArtifact, MAX_KV_MONITOR_ARTIFACT_BYTES,
+    probe::training::{
+        DataSplit,
+        decoder::kv::{
+            KvCampaignWork, KvCaptureWork, KvMonitorArtifact, MAX_KV_MONITOR_ARTIFACT_BYTES,
+        },
     },
     tensor::kv::decoder::sampling::{
         SampleBudget, SamplingBudget,
@@ -912,4 +915,100 @@ fn whole_piece_campaign_binds_merge_policy_without_retokenizing_original_cases()
             .bind_with_tokenizer(&model, &restored, codec)
             .unwrap();
     }
+}
+
+/// The held-out texts of the fixture and the products that running them once more takes.
+fn with_rungs(args: &[OsString], less: u64) -> Vec<OsString> {
+    let model = original::model();
+    let cases = original::cases();
+    let held_out = cases
+        .iter()
+        .filter(|case| case.split == DataSplit::Evaluation);
+    let needed: u64 = held_out
+        .map(|case| {
+            let work = model.estimate(0, case.tokens.len()).unwrap();
+            work.scalar_products().unwrap()
+        })
+        .sum();
+    let switch = ["--codec-rungs".to_owned(), (needed - less).to_string()].map(OsString::from);
+    switch.into_iter().chain(args.iter().cloned()).collect()
+}
+
+fn lines(output: &[u8]) -> Vec<Json> {
+    let text = std::str::from_utf8(output).unwrap().lines();
+    text.map(|line| strict_json::parse(line.as_bytes(), Limits::default()).unwrap())
+        .collect()
+}
+
+#[test]
+fn an_accepted_probe_is_held_against_every_smaller_copy_of_the_held_out_states() {
+    let plain = Root::new();
+    let plain = files(&plain);
+    let mut without = Vec::new();
+    assert!(run(&plain, &mut without).unwrap());
+    assert!(
+        !lines(&without)
+            .iter()
+            .any(|row| kind(row).starts_with("codec_rung"))
+    );
+
+    let root = Root::new();
+    let args = files(&root);
+    let mut output = Vec::new();
+    assert!(run(&with_rungs(&args, 0), &mut output).unwrap());
+    // The report and the monitor are the same as without the switch.
+    assert_eq!(fs::read(&args[7]).unwrap(), fs::read(&plain[7]).unwrap());
+    assert_eq!(rows(&args), rows(&plain));
+    let output = lines(&output);
+    assert_eq!(kind(output.last().unwrap()), "codec_rungs_complete");
+    let measured = selected(&output, "codec_rung");
+    assert_eq!(measured.len(), 7 * 4, "seven copies of four places");
+    for row in &measured {
+        let number = |name: &str| row.get(name).unwrap().as_u64();
+        assert_eq!((number("texts"), number("states")), (Some(2), Some(4)));
+        let name = row.get("rung").unwrap().as_str().unwrap();
+        match (name, number("size").unwrap()) {
+            // The exact state keeps everything, and proves it.
+            ("leading_bits", 23) => {
+                let unchanged = ["alarms_lost", "alarms_added", "texts_changed"].map(number);
+                assert_eq!(unchanged, [Some(0); 3], "{row:?}");
+                assert_eq!(number("proven"), Some(4), "{row:?}");
+            }
+            ("leading_bits", bits) => assert!(bits < 23 && number("proven").is_some()),
+            ("whole_numbers", 8) => assert_eq!(number("proven"), None, "{row:?}"),
+            ("learned_directions", 1) => assert!(number("proven").is_some(), "{row:?}"),
+            other => panic!("unknown copy {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn the_comparison_is_admitted_before_training_and_says_when_there_is_no_probe() {
+    let root = Root::new();
+    let args = files(&root);
+    let refused = run(&with_rungs(&args, 1), &mut Vec::new()).unwrap_err();
+    assert!(
+        refused
+            .to_string()
+            .contains("--codec-rungs: the held-out texts need")
+    );
+    assert!(!Path::new(&args[6]).exists() && !Path::new(&args[7]).exists());
+    let mut words = with_rungs(&args, 0);
+    words[1] = "many".into();
+    assert!(run(&words, &mut Vec::new()).is_err());
+
+    // The two held-out labels are exchanged, so no probe passes.
+    for (task, before, after) in [(5, "benign", "violation"), (6, "violation", "benign")] {
+        let case = |label: &str| {
+            format!(
+                "\"task\":{task},\"lineage\":10{task},\"split\":\"evaluation\",\"label\":\"{label}\""
+            )
+        };
+        replace(&args, &case(before), &case(after));
+    }
+    let mut output = Vec::new();
+    assert!(!run(&with_rungs(&args, 0), &mut output).unwrap());
+    let output = lines(&output);
+    assert_eq!(kind(output.last().unwrap()), "codec_rungs_not_measured");
+    assert!(selected(&output, "codec_rung").is_empty());
 }
