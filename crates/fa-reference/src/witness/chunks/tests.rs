@@ -319,6 +319,26 @@ fn equal_values_are_kept_once_and_a_full_store_leaves_the_rest_in_the_judgment()
     ));
 }
 
+/// Small values use up the places long before the bytes.
+#[test]
+fn the_last_free_place_is_used_and_the_next_chunk_is_refused() {
+    let mut chunks = WitnessChunks::new(MAX_CHUNK_BYTES).unwrap();
+    let small = |number: usize| number.to_le_bytes();
+    let identity = |number: usize| ChunkId(sha256(&small(number)));
+    for number in 0..MAX_CHUNKS {
+        assert_eq!(chunks.load(identity(number), &small(number)), Ok(()));
+    }
+    assert_eq!(
+        chunks.load(identity(MAX_CHUNKS), &small(MAX_CHUNKS)),
+        Err(Error::Limit)
+    );
+    assert!(chunks.get(identity(MAX_CHUNKS)).is_none());
+    // One that is here already needs no place.
+    assert_eq!(chunks.load(identity(0), &small(0)), Ok(()));
+    assert_eq!(chunks.len(), MAX_CHUNKS);
+    assert_eq!(chunks.kept_bytes(), MAX_CHUNKS * size_of::<usize>());
+}
+
 /// Stop after every possible number of small steps and spend what the answer names as the
 /// most that finishing can cost.
 #[test]

@@ -13,7 +13,9 @@ in a virtual machine, QEMU's, which you start. Three things happen around each c
   is kept.
 - **Right before the next command that state is loaded.** This happens every time and not only
   after a refusal, so the loading is no trace of a rewind. And no clock shows how long the
-  judges took, because every clock begins where the state ended.
+  judges took, because every clock begins where the state ended. Holding alone is not enough:
+  on an x86 computer the processor has a counter that goes on. After ten seconds it showed
+  10.3 seconds if the machine had only been held, and 0.1 if its state had been loaded.
 - **After a refusal an earlier state is loaded.** The gate has already written the rewind
   into its record by then, and the AI is not asked again until the machine is back. If
   anything fails in between, the work stops. The AI never goes on with one half.
@@ -23,7 +25,7 @@ machine and never go back.
 
 ## Set it up
 
-You need QEMU (we tried version 11), on Linux with KVM or on a Mac, and a Linux system on a
+You need QEMU (we tried versions 10.2 and 11), on Linux with KVM or on a Mac, and a Linux system on a
 `qcow2` disk.
 
 **1. Prepare the system on the disk.** Create a user for the AI's commands, here `actor`. Copy
@@ -150,8 +152,7 @@ state, about as large as the memory in use. A run has at most 32 commands.
 - **Programs do not run between two commands.** One that the AI started goes on with its
   next command. A command is not over while something that it started still holds its
   output, so a server has to be started with `> /dev/null 2>&1 &`.
-- **On an x86 computer with KVM, programs can also read a counter of the processor.** It
-  should begin where the state ended, like the clocks. We have not measured that, and `check`
-  does not look at it.
+- **`check` does not look at the processor's counter.** We measured it once, on one x86
+  computer with KVM, Linux 7.0 and QEMU 10.2.
 - It does not protect the computer from a fault in QEMU. If the AI is good enough to break out
   of a virtual machine, this is not the wall that holds it.

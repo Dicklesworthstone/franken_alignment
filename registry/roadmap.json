@@ -42,7 +42,7 @@
       "id": "FA-002",
       "gate": "G0",
       "title": "Freeze threat and effect-perimeter inventory",
-      "status": "in_progress",
+      "status": "reference_semantics_qualified_2027_01_01",
       "depends_on": [],
       "invariants": [
         "FA-INV-008",
@@ -68,7 +68,8 @@
         "crates/fa-reference/src/perimeter/reach.rs",
         "crates/fa-reference/examples/supervise_publication/workflow/actor_service/perimeter.rs",
         "docs/PERIMETER_CHECK.md",
-        "artifacts/execution/2026-12-30-official-check-receipt.json"
+        "artifacts/execution/2026-12-30-official-check-receipt.json",
+        "artifacts/execution/2027-01-01-official-check-receipt.json"
       ]
     },
     {
@@ -1720,7 +1721,8 @@
         "artifacts/execution/2026-09-07-epoch5-receipt.json",
         "artifacts/execution/2026-09-07-epoch5-attempt1.log",
         "artifacts/execution/2026-12-30-official-check-receipt.json",
-        "registry/foundation_closures.json"
+        "registry/foundation_closures.json",
+        "artifacts/execution/2027-01-01-official-check-receipt.json"
       ]
     },
     {
@@ -1741,7 +1743,8 @@
       "owner_role": "systems",
       "result_artifacts": [
         "artifacts/execution/2026-09-07-epoch7-receipt.json",
-        "artifacts/execution/2026-09-07-epoch7-attempt4.log"
+        "artifacts/execution/2026-09-07-epoch7-attempt4.log",
+        "artifacts/execution/2027-01-01-official-check-receipt.json"
       ]
     },
     {
@@ -1864,7 +1867,7 @@
       "id": "FA-060",
       "gate": "G2",
       "title": "Build bounded witness refinement",
-      "status": "in_progress",
+      "status": "reference_semantics_qualified_2027_01_01",
       "depends_on": [
         "FA-059"
       ],
@@ -1880,7 +1883,8 @@
         "docs/WITNESS_REFINEMENT.md",
         "crates/fa-reference/src/witness/refinement.rs",
         "crates/fa-reference/src/witness/chunks.rs",
-        "crates/fa-reference/tests/witness_refinement_costs.rs"
+        "crates/fa-reference/tests/witness_refinement_costs.rs",
+        "artifacts/execution/2027-01-01-official-check-receipt.json"
       ]
     },
     {

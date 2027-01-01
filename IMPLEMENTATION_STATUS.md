@@ -1,5 +1,22 @@
 # Implementation status · design revision 0.3
 
+## 2027-01-01 · The complete official check passes again
+
+**Passed at `78b49d02` on Linux x86_64 with the required compiler
+([receipt](artifacts/execution/2027-01-01-official-check-receipt.json),
+[log](artifacts/execution/2027-01-01-official-check.log)).** 11,835 tests ran and none failed or was left out: 3,366 unit
+tests, 7,551 integration tests (3,273 of them in the example programs), 359 of `xtask` and 559 in the documentation.
+Formatting, Clippy with warnings denied, the admission of every outside package, the registries and the documents passed too.
+The complete check before this one passed on 2026-12-30 at `48e318b0`, with 11,652 tests.
+
+It covers the work of two days that had only been compiled or tested in parts. Entries below that said so now name this check.
+It doesn't cover `actor_machine` and the runner's new setting, which were added later. Lean and TLC were not installed on that machine,
+so the formal models were skipped there.
+
+Two packets have all their evidence now: `FA-002` (perimeters and ways round the gate) and `FA-060` (judgments that share their evidence).
+Four invariants that still rested on a check of September 2026 name this one. A new test for the largest number of stored pieces
+(`the_last_free_place_is_used_and_the_next_chunk_is_refused`) came later and has not run yet.
+
 ## 2026-12-31 · A whole machine that goes back together with the AI's memory
 
 After a refusal the command runner could already put the AI back, but what its commands worked on had to be saved and restored by
@@ -27,9 +44,15 @@ could get in. An interrupted `check` left its traces for good. All of these are 
 
 The script was then tried in a real small Linux machine, asked directly over its line. Its commands had no rights beyond their user, and
 both outputs arrived complete. A command that kept starting copies of itself made the whole machine stand still at first. With a limit
-that fits the machine's memory, all copies were gone in 0.2 seconds. The whole workspace compiles with the command and without a warning,
-but **the command's tests have not run yet**. They wait for a build machine. Whether the finder of `rewind_leaks` does as badly against
-this command as against the test tool has not been measured, so `control-proof-4i1u.12` stays open.
+that fits the machine's memory, all copies were gone in 0.2 seconds.
+
+**On an x86 computer, holding the machine is not enough.** The processor has a counter that every program can read. With KVM it showed
+10.3 seconds after the machine had been held for ten, while every ordinary clock had stood still. After loading it showed 0.1. The first
+version only held the machine at this point. The new one always loads, so it has no such trace. This was one measurement on one computer.
+
+The whole workspace compiles with the command and without a warning, but **the command's tests have not run yet**. They wait for a build
+machine. Whether the finder of `rewind_leaks` does as badly against this command as against the test tool has not been measured, so
+`control-proof-4i1u.12` stays open.
 
 ## 2026-12-31 · Does a warning survive in a small copy? The plan
 
@@ -62,7 +85,7 @@ introspection essay warns about this, and H15 asks how often it happens. The cod
   caller may now ask for 32 times as much work when directions are fitted. Nobody gets more without asking.
 
 On build machines, five tests of the table, four of the new command and the trainer's tests passed, among them two new ones, and
-Clippy has no warnings in the whole workspace. The test of the larger allowance is waiting for a machine. **There is
+Clippy has no warnings in the whole workspace. All of them, and the test of the larger allowance, passed in the official check of `78b49d02`. **There is
 no table from a real model with trained probes yet**, so H15 stays open. The first series on a real model is planned in
 [PLAN.md](tools/model_states/PLAN.md), fixed in `0d3d2b35` before its first measurement.
 
@@ -95,7 +118,7 @@ These 2,940 tests had not run since the work of the last days. On `074e4885`, 2,
 - **One got a refusal that helped nobody.** Whoever starts a service again with an older topology was told `Contract(Binding)`. The
   answer now says which saved history and checkpoint to give. This is a change in the product.
 
-The corrected tests are waiting for a build machine.
+All of them passed in the official check of `78b49d02`.
 
 ## 2026-12-31 · A rewind of the whole machine is hard to notice
 
@@ -168,7 +191,7 @@ one are refused. This runs before the build, so a change between the two is not 
 names now.
 
 On the Mac, a separate Python program compared the nine approved packages with their archives: 653 files, all the same, and only
-Cargo's own mark `.cargo-ok` was extra. **The Rust check and its three tests have not been compiled yet.**
+Cargo's own mark `.cargo-ok` was extra. The Rust check and its three tests passed in the official check of `78b49d02`.
 
 ## 2026-12-30 · Every foundation has an inventory
 
@@ -188,7 +211,7 @@ reading Asupersync in September. More than 250 tasks wait for this packet.
   file and no longer says `pending`.
 
 **Nothing is admitted by this**, and no source of a foundation was read. The collector ran on the Mac, and
-`tools/foundation_closures/test_page.py` passes there (3 tests). **The Rust check has not been compiled yet.**
+`tools/foundation_closures/test_page.py` passes there (3 tests). The Rust check passed in the official check of `78b49d02`.
 
 ## 2026-12-30 · The package policy says what is read and which tools run
 
@@ -234,8 +257,8 @@ round the gate that no text named. They are closed here or stated.
   acceptance of `FA-011`. `FA-002` can't wait for it, because `FA-011` waits for `FA-002`.
 
 The two trial tools use the new form. `tools/control_run/test_control_run.py` passes (33 tests on the Mac, 2026-12-30), but the
-trials themselves need a container and have not run again. **None of the Rust code or its tests in this entry has been compiled
-yet.** The packet stays open until a complete check has run them.
+trials themselves need a container and have not run again. The Rust code and its tests
+in this entry passed in the official check of `78b49d02`.
 
 ## 2026-12-30 · Whether a rewind is noticed can now be measured properly
 
@@ -358,7 +381,7 @@ The readers also named conditions that no test showed. Tests for these are new:
 
 The official check stopped on `4234413b` after 3,257 of 3,258 library tests. The failure was a mistake in the test of the kept
 machine: it expected `progress_stop` to leave that machine behind, which only `stop_and_drain` does. An earlier mistake in the
-same test had hidden this line. The test now covers both. The remaining tests have not run on this state yet.
+same test had hidden this line. The test now covers both. The whole check passed at `78b49d02`.
 
 ## 2026-12-30 · A person can stop the preparation of a saved prompt
 
@@ -372,7 +395,7 @@ Tests (`learned/tests/checkpoint_prepare/stop.rs`): a person connects at differe
 the end of the program, and the receipt always agrees with the stored history; an offered Stop that nobody uses changes nothing;
 a profile for another reviewer is refused before anything is created.
 
-The code compiles and passes Clippy with warnings denied on Linux. The tests have been submitted and have not run yet.
+The code compiles and passes Clippy with warnings denied on Linux. The tests passed in the official check of `78b49d02`.
 
 ## 2026-12-30 · Strangers, a slow start and missing evidence no longer end a run
 
@@ -410,7 +433,7 @@ Guides that contradicted the program are corrected, one of which said that a Sto
 below still said "Not yet compiled or tested" although the official check at `48e318b0` covers them.
 
 **All of this compiles and passes Clippy with warnings denied, for the library, the example and the touched tests on Linux. The
-new and changed tests have been submitted and have not run yet.**
+new and changed tests passed in the official check of `78b49d02`.**
 
 ## 2026-12-30 · A Stop is recorded before anything goes live
 
@@ -443,7 +466,7 @@ Tests: `a_stop_between_the_fence_and_the_source_binding_is_recorded_and_final`, 
 - No second roster begins while a different prediction is installed than the declared one (`predictive_tests.rs`).
 
 The code compiles and passes Clippy with warnings denied on Linux, after two attempts that found a missing method and a needless
-borrow. These tests have been submitted and have not run yet.
+borrow. These tests passed in the official check of `78b49d02`.
 
 ## 2026-12-30 · Judgments can share the evidence they rest on
 
@@ -462,7 +485,7 @@ again. Sixty-four overlapping judgments on 256 KiB of data kept 4,096 KiB. This 
 All numbers are counted bytes, not time or memory in use.
 
 The code compiles and passes Clippy with warnings denied on Linux; the first attempt found a borrowing mistake in a test. The
-tests have been submitted and have not run yet.
+tests passed in the official check of `78b49d02`.
 
 ## 2026-12-30 · The guides describe what is there, and the demo's promises are tested
 
@@ -488,7 +511,7 @@ them counts as a pass:
 **The demo** (`supervise_publication demo`). Two of its promises had no test: a text beyond the policy's limit is refused before
 any helper starts, and without a terminal nothing is started and nothing written. Both have one now
 (`text_beyond_the_policy_limit_is_refused_before_any_helper`, with 513 bytes refused and 512 published, and
-`without_a_terminal_the_demo_starts_nothing_and_writes_nothing`). **They have been submitted and have not run yet.**
+`without_a_terminal_the_demo_starts_nothing_and_writes_nothing`). Both passed in the official check of `78b49d02`.
 
 The program built at `b574da3e` was run by hand in a Linux container: approved, rejected and held, then `inspect`, `situation`,
 `helpers` and `fa doctor`. All did what the guide says
@@ -513,7 +536,7 @@ instead of one.
 - Library tests of the code of `ea09adf5` on a Linux build machine (log `kept-lib`): 3,242 passed and 2 failed. Both failures were
   mistakes in new tests, corrected since. The measurement ran with the kept machine (release build, log `growth4`): the
   64th small action of a run took 4.1 ms. Before, it was 143 ms, but on another machine and with each judge's input stored
-  three times. A comparison on one machine and the integration tests have been submitted and have not run yet.
+  three times. The integration tests passed in the official check of `78b49d02`. A comparison on one machine has not been made yet.
 
 Tests: `observed/kept_machine_tests.rs` (one run with and without the kept machine: same answers, same stored bytes, same
 state after each step; a refused step and all five storage faults leave no machine behind) and
@@ -540,7 +563,7 @@ number was corrected: resampling on SHADE-Arena reaches
 80% safety at no cost in usefulness, and the 89% stands so only in the abstract.
 
 - Clippy with `-D warnings` passed remotely on the library, the example and the two changed integration tests (log `gap-lint`).
-- **The new tests have been submitted and have not run yet.** The tasks stay open until they have.
+- The new tests passed in the official check of `78b49d02`.
 
 ## 2026-12-30 · Each judge's input is stored once for each action
 
@@ -16934,7 +16957,7 @@ tests and four compile-fail cases are authored but UNEXECUTED; RCH and Rust
 tools are unavailable. See [the bounded contract](docs/LEARNED_GENERATION_REPLAY.md).
 Historical qualification evidence below does not validate this addition.
 
-Current execution evidence: [receipt](artifacts/execution/2026-12-30-official-check-receipt.json).
+Current execution evidence: [receipt](artifacts/execution/2027-01-01-official-check-receipt.json).
 
 ## 2026-09-08 UTC: exact range membership and phantom invalidation
 
@@ -17119,7 +17142,7 @@ The round uses a deliberately non-cryptographic FNV comparison and proves no cry
 | Founding essays | Both read in full again for revision 0.3; head commits recorded in `registry/sources.json` | Complete premise; no missing post |
 | Ten donor/build project deep dives | Targeted code/manifest/plan review at fixed refs (revision 0.2) | Exact files/scopes recorded; not full repository audits or builds |
 | Pure-Rust reference workspace | Source present, zero external packages at this checkpoint (nine since 2026-12-28), formatted with `cargo fmt --all` on 2026-09-06 | Selected logical semantics only; not a broker |
-| Rust test functions | **3343 unit + 7399 integration reference tests, 351 xtask tests and 559 doctests passed remotely on 2026-12-30 UTC**; the tests of the example programs are counted as integration tests, and earlier runs remain dated below | Exactly the revision that the receipt names; not production evidence or credit for other work in progress |
+| Rust test functions | **3366 unit + 7551 integration reference tests, 359 xtask tests and 559 doctests passed remotely on 2027-01-01 UTC**; the tests of the example programs are counted as integration tests, and earlier runs remain dated below | Exactly the revision that the receipt names; not production evidence or credit for other work in progress |
 | Rust local gate driver | **Complete reference gate PASS remotely on 2026-12-30 UTC** under `nightly-2026-09-08`; earlier passes of 2026-09-08 and 2026-09-06 retained below | Lean and TLC were skipped on that machine; new source requires a new run |
 | Production release gate | Explicitly refuses release | No qualified broker/toolchain/target/signing closure |
 | Machine-readable registries | 40 invariants, 21 hypotheses, 143 packets, 5 SLO targets, founding concordance (38 ideas, 9 syntheses, 72 engineering additions), preregistration ledger with 4 of the 21 hypotheses preregistered and none executed, system map (9 layers) and vocabulary (26 nouns, 45 verbs, 12 reason codes) | Static structural checks are not proofs of their claims |

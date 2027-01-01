@@ -1,0 +1,52 @@
+{
+  "schema": "fa.execution_receipt/1",
+  "scope": "complete official check of the reference workspace",
+  "executed_at_utc": "2027-01-01T04:27:27Z",
+  "base_commit": "78b49d02a2b3479bd6639b72a5f7554b82082e99",
+  "source_tree": "55b76be1fa8efbf40ca7190aee4a5221c884ecd9",
+  "worker": "ovh-b",
+  "host": "x86_64-unknown-linux-gnu",
+  "toolchain": "nightly-2026-09-08",
+  "rustc_commit": "cea272fa356e94bd2ee2cadf376630aa0683867a",
+  "command": [
+    "cargo",
+    "+nightly-2026-09-08",
+    "run",
+    "--locked",
+    "-j",
+    "1",
+    "-p",
+    "xtask",
+    "--",
+    "check"
+  ],
+  "result": {
+    "exit_code": 0,
+    "format": "passed",
+    "check": "passed",
+    "clippy": "passed; warnings denied",
+    "tests": {
+      "reference_unit": 3366,
+      "reference_integration": 7551,
+      "of_these_in_example_programs": 3273,
+      "xtask": 359,
+      "doctests": 559,
+      "total_passed": 11835,
+      "failed": 0
+    }
+  },
+  "skipped": [
+    "formal_model",
+    "race_model"
+  ],
+  "log": "artifacts/execution/2027-01-01-official-check.log",
+  "raw_log_sha256": "5043196e1115a838975161f2ac628bbe39222e46480ea056487f8a0716e94b1f",
+  "raw_log_bytes": 2577288,
+  "boundaries": [
+    "Exactly this commit; no file was laid over it.",
+    "Lean and TLC are not installed on this machine, so neither checked the formal models here.",
+    "Code that is compiled only on systems other than Linux was not compiled here.",
+    "Models in these tests are scripted. Nothing here measures a real model.",
+    "No production adapter, release target or signature."
+  ]
+}
