@@ -62,7 +62,17 @@ So the command does not yet do what the test tool does, and the condition of tas
 
 **What gives it away.** Two numbers lean in both measurements, and both belong to the moment when the machine goes on. The longest pause in the first look was 28 instead of 30 milliseconds in the first measurement and 33 instead of 35 in the second (medians), and the processor had been idle for slightly less time since the look before. Nothing else leans as much. We looked at this after the judging.
 
-**What we think the cause is.** A machine that was left alone was *saved* last, and one that was put back was *loaded* last. Loading once more before the next command doesn't seem to remove all of that. [`command_cause.py`](command_cause.py) tries two remedies. If one of them works, the command gets it, and a new measurement with a new finder and a new plan follows.
+**The cause.** A machine that was left alone was *saved* last, and one that was put back was *loaded* last. Loading once more before the next command, as the program always did, doesn't remove all of that. [`command_cause.py`](command_cause.py) compared three ways of keeping a state, in 5,184 new sessions on the same computer:
+
+| The state after each command is | The longest pause in the first look: area |
+|---|---|
+| kept, as it was in both measurements | 0.44 [0.42, 0.46] |
+| kept, and then loaded at once in the same steps as a rewind | 0.51 [0.50, 0.53] |
+| kept a second time right before the next command | 0.49 [0.46, 0.52] |
+
+0.5 means no difference, and less means that the pause was shorter after a rewind. We compared nine numbers, each as it was and as its change since the look before. Without a remedy five of the 18 leaned, all of them about time, and this pause is one of the clearest. With either remedy none did ([all of them](results/command-cause.txt)). The command now has the first remedy: a step without a rewind goes exactly the way of one with a rewind. It costs one more loading after each command.
+
+That was an experiment to find the cause. Whether a finder that looks at everything still notices a rewind has to be measured anew, [by a plan of its own](SECOND_COMMAND_PLAN.md). That hasn't happened yet.
 
 **Both runs count.** In each, the finder found all 96 markers and all 96 sessions in which only files were put back, and the two groups that were left alone did not differ (0.50 and 0.51). No block is missing. Five attempts at a block were set aside each time because the computer was busy. Keeping a state took 0.8 and 1.1 seconds, putting the machine back 0.5 and 0.7.
 
@@ -165,6 +175,13 @@ The two measurements of the real command, about a minute each:
 ```
 xz -dk results/command-final.jsonl.xz results/command-again.jsonl.xz
 python3 command_judge.py judge command_finder.json results/command-final.jsonl     # then the same with command-again.jsonl
+```
+
+The experiment about the cause, a few seconds:
+
+```
+xz -dk results/command-cause.jsonl.xz
+python3 command_cause.py show results/command-cause.jsonl
 ```
 
 The four new runs about the two leans:
