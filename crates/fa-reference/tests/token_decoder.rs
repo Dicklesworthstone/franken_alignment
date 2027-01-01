@@ -192,7 +192,7 @@ fn nonzero_multilayer_gqa_matches_independent_layer_major_full_sequence() {
                 .as_chunks::<4>()
                 .0
                 .iter()
-                .map(|b| f32::from_le_bytes(b.try_into().unwrap()))
+                .map(|b| f32::from_le_bytes(*b))
                 .collect();
             close(&decoded[..p.cache_width()], &keys[layer][position]);
             close(&decoded[p.cache_width()..], &vals[layer][position]);

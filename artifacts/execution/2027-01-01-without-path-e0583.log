@@ -1,0 +1,22 @@
+What happens without the line `#[path = "fixture.rs"]` (task address-resolver-bridge-compile-and-test-green-0bzr)
+
+Source: fcbc6d3842ee47ce611141fdff6ce8dac5a896ee, which is 865ac61f with this one line removed from
+crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/recovery/publication/tests.rs
+Command: cargo check --locked -j 1 --config profile.dev.debug=0 --config profile.test.debug=0 -p fa-reference --lib --tests
+Compiler: rustc 1.100.0-nightly (6eeff9a52 2026-09-23), Linux x86_64, started 2027-01-01T04:48:43Z
+Exit status: 101
+Raw log: 2061501 bytes, SHA-256 c7aa994fc44f7163266bbb1ca9ef4df5541cf22512d765c7b6eb612fb4f758da, kept outside the repository
+
+The first error:
+
+error[E0583]: file not found for module `fixture`
+  --> crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/recovery/publication/tests.rs:17:1
+   |
+17 | mod fixture;
+   | ^^^^^^^^^^^^
+   |
+   = help: to create the module `fixture`, create file "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/recovery/publication/tests/fixture.rs" or "crates/fa-reference/src/action/consequence/delivery/persistent/observed/guarded/recovery/publication/tests/fixture/mod.rs"
+   = note: if there is a `mod fixture` elsewhere in the crate already, import it with `use crate::...` instead
+
+All errors: error 1, error[E0425] 41, error[E0433] 8, error[E0583] 1. The E0425 and E0433 are names that this module would have brought.
+With the line, the same tree compiles for all targets without a warning.

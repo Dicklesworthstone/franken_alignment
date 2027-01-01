@@ -30,14 +30,14 @@ impl Tensor {
                 .as_chunks::<4>()
                 .0
                 .iter()
-                .map(|b| f32::from_le_bytes(b.try_into().unwrap()))
+                .map(|b| f32::from_le_bytes(*b))
                 .collect(),
             "BF16" => self
                 .bytes
                 .as_chunks::<2>()
                 .0
                 .iter()
-                .map(|b| f32::from_bits(u32::from(u16::from_le_bytes(b.try_into().unwrap())) << 16))
+                .map(|b| f32::from_bits(u32::from(u16::from_le_bytes(*b)) << 16))
                 .collect(),
             "F16" => self
                 .bytes
@@ -45,7 +45,7 @@ impl Tensor {
                 .0
                 .iter()
                 .map(|b| {
-                    let word = u16::from_le_bytes(b.try_into().unwrap());
+                    let word = u16::from_le_bytes(*b);
                     let exponent = i32::from((word >> 10) & 31);
                     assert_ne!(exponent, 31);
                     let fraction = u32::from(word & 1023);

@@ -206,7 +206,7 @@ fn decode(bytes: &[u8]) -> Tensors {
                 .as_chunks::<4>()
                 .0
                 .iter()
-                .map(|word| f32::from_le_bytes(word.try_into().unwrap()))
+                .map(|word| f32::from_le_bytes(*word))
                 .collect();
             (name.clone(), (shape, values))
         })

@@ -83,7 +83,7 @@ pub fn words(tensor: &Tensor) -> Vec<f32> {
         .as_chunks::<4>()
         .0
         .iter()
-        .map(|word| f32::from_le_bytes(word.try_into().unwrap()))
+        .map(|word| f32::from_le_bytes(*word))
         .collect()
 }
 pub fn adapter(rank: usize, zero: bool, targets: &[&str]) -> Vec<Tensor> {
