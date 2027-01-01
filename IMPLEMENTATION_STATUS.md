@@ -1,5 +1,85 @@
 # Implementation status · design revision 0.3
 
+## 2027-01-01 · The official check stopped at a fault of its own
+
+The complete check of `3cb16732` ended with an error. All tests of the product had passed. One of the 332 tests of the checker itself had not.
+
+- **The fault.** Since this morning an invariant can cite a test that only runs on Linux (`47732a6d`). The checker threw away everything in quotes
+  before it looked at the condition, so `target_os = "linux"` never fitted, and every such citation was refused. Nothing wrong was let through. It
+  reads the quotes now.
+- **A third crashed judge.** The same log had a judge that crashed because the gate had already closed the line: nobody was waiting for its
+  answer any more. Whether that happens depends on timing. Our synthetic judge now ends quietly then, as the crash check below would otherwise
+  fail at random. It still crashes at everything else.
+
+@TESTS3@
+
+## 2027-01-01 · Why a rewind showed, and what was done about it
+
+With `actor_machine` a program inside could notice a rewind a little more often than by guessing (see below). Now we know why. A machine that was left
+alone had been *saved* last, and one that was put back had been *loaded* last. The first pause after saving is a little longer, and loading once
+more before the next command doesn't remove that.
+
+- **The experiment.** 5,184 sessions of a real small machine, in three kinds (`tools/rewind_leaks/command_cause.py`). As it was, the longest pause in
+  the first look told a rewind apart: area 0.44 [0.42, 0.46], where 0.5 is no difference. If the state is loaded as soon as it was kept, it is 0.51
+  [0.50, 0.53]. If it is kept once more before the next command, 0.49 [0.46, 0.52]. Of 18 comparisons five leaned before, and none with a remedy.
+- **The change.** `actor_machine save` now ends what runs and loads what it has just kept, the same steps as a rewind. So a command that is followed by
+  nothing goes the same way as one that is taken back. It costs one more loading for each command.
+- **What is not shown yet.** That a finder which looks at everything no longer notices it. A new measurement with a new finder has
+  [its own plan](tools/rewind_leaks/SECOND_COMMAND_PLAN.md) and hasn't run. The task `control-proof-4i1u.12` stays open until then.
+
+@TESTS@
+
+## 2027-01-01 · The AI can hand something in outside without holding the key
+
+Approved commands run without a network and without a key. So an AI behind the gate could work, and could never hand in a result: for that the
+operator had to give the commands a key, and then the AI could read it, keep it and use it where nobody looks.
+
+Now there are **errands** ([guide](docs/COMMAND_RUNNER.md#errands-what-needs-a-key), `FA-011`). The operator gives one a name, one program with
+fixed arguments, a key file and a limit for the text. The AI asks for `errand report` and writes its text below.
+
+- **Nothing new decides.** It is an ordinary proposal. Policy, judges and person see these exact words, and it is done at most once, with a time
+  limit, ended by a stop, and unknown if the runner dies.
+- **Did it arrive?** If the runner dies while a text is on its way, nobody knows, and the AI might send it twice. The operator can name a second
+  program that asks outside whether that text is there. Only a clear yes counts. Then the AI is told that it arrived.
+- **The key goes from its file to that one program**, freshly read each time. Take the file away and no further errand starts. If others than its
+  owner could open it, none starts either.
+- **Talkative servers.** If the key is in what the program prints, as it is or as hexadecimal or base64 text, none of it is shown or kept.
+- **The perimeter check** looks at each key and each program, for the AI's account and for that of approved commands.
+- **Not together with a rewind** that takes finished commands back: a sent text can't be taken back, and the AI would forget it and send it again.
+
+`tools/errands` tries it with a real SSH server that writes down who came. The trial held all its 24 points, also when the runner
+was killed in the middle ([log](artifacts/execution/2027-01-01-errand-trial.log)). The three models in it are scripts. The tests are in `carry/tests/errands.rs`: @TESTS2@
+
+## 2027-01-01 · A crashed judge passed for one that says no
+
+Every complete run of the last weeks, the one that counted included, had two lines in its log that nobody could explain: two judges had crashed,
+and all tests had passed. Now we know why, and it was a test that showed nothing.
+
+- **The case.** The operator takes a right away while a person is being asked, and right after that the world changes. The test expected the run to
+  end there. It did, but only because our synthetic judges crash when they are shown a text they don't know.
+- **What really happens** is something else since judges may look a second time: they judge the changed world, and a person is asked anew. That was
+  not tested in this combination. Two runs now do it, and they differ in one line of the evidence. If the judges are content, a person
+  gets a new question, and the first yes is not enough. If they say no, nobody is asked and nothing goes out.
+- **The two limits that the same test checks**, on connections and on questions, now have to be named in the error. Any other failure
+  ends a run as well.
+- **The complete check refuses such a run from now on.** If all tests pass and yet a panic shows up in the output, no test has looked at it. The
+  check then fails and names it (`xtask/src/unnoticed_crashes.rs`). In the log of the last complete check these two are the only ones.
+
+These tests have not run yet.
+
+## 2027-01-01 · Early verdicts and the price of looking are held against real runs
+
+- **Early verdicts of a probe (`FA-087`).** A linear probe can be read before all bits of the numbers are there. Then it says "certainly above",
+  "certainly below" or "not yet known". `tests/linear_margin_bounds.rs` leaves up to five bits open, tries every value they can have, and
+  works each one out a second time in whole numbers. What was called certain has to hold for all of them, also exactly at the threshold and one
+  smallest step beside it. `tests/linear_margin_costs.rs` counts how often more bits are needed, for three kinds of thresholds.
+- **The price of looking (`FA-071`).** The ledger of costs had been tested rule by rule, with objects that a test made up in memory.
+  `tests/observation_cost_report.rs` runs plans over real files: a first look, a file that is missing, the repair, an attack and a wait. Every
+  byte read, every step and every question to a judge in the report has to match what the files and the judge counted themselves. A second run
+  fills the ledger to its last place.
+
+The packet `FA-087` can't be closed before `FA-086`, which needs a numerical package from outside. These tests have not run yet.
+
 ## 2027-01-01 · With the real command a rewind still shows a little
 
 Our test tool could put an AI's machine back so that a program inside did not notice. The product does it with `actor_machine`, and whether that
@@ -17,6 +97,25 @@ good.** In 3,456 sessions each, the finder was right 55% [53%, 56%] and 54% [52%
 Both runs count by the rules of the plan: all markers were found, and the groups that were left alone did not differ. The task stays open. The results
 and all 12,480 sessions are in [`tools/rewind_leaks`](tools/rewind_leaks/README.md#result-with-the-real-command).
 
+## 2027-01-01 · Four packets whose tests showed less than they said
+
+An independent reader compared the exact policies (`FA-008`), the rewrites of observation plans (`FA-070`), the sparse planner of cuts
+(`FA-074`) and the batch evaluator for standing findings (`FA-077`) with their tasks. None could have been closed, even with a green check.
+
+- **One finding was a defect.** The planner refuses a graph that needs more than a fixed number of search steps. We built an admitted graph, 172
+  nodes with 64 gates and all 4,096 edges, that needs 4.6 million. The ceiling was 4.2 million, so this graph could have had no plan at all. It is
+  8.4 million now. That every admitted graph fits is not shown ([the seesaw](docs/MEDIATION_PLANNING.md)).
+- **Old results can be refused.** Nobody checked whether a kept result of the standing oversight was still the newest. `require_current` does:
+  the rules, the number of the cut, the findings and their precision have to be those of the engine.
+- **Cold runs were warm.** The costs of policies, rewrites and cuts were measured after the same work had been done in the same process, those of
+  votes not at all, and memory was calculated and not measured. Now each of these cases runs in a process of its own, and its memory at the peak is
+  checked. The graphs with 100,000 nodes and the processor time of the standing oversight still share a process.
+- **Refusals without a test have one:** a second vote and a missing one in the count of votes, a permission that is passed by in a rewritten plan,
+  each of the nine numbers that name a question, a plan that is cut off after each of its steps, and a finding that was spoiled between two cuts.
+- **The report on faults printed a zero as text.** It now counts the comparisons and the differences, over all three ways to keep a finding.
+
+These tests have not run yet.
+
 ## 2027-01-01 · The last check before sending lasts for a whole run
 
 Just before an action goes out, the gate compares everything that the judges relied on with the world as it is now. A
@@ -26,10 +125,14 @@ the program does not compile if the three differ. A test fills all 128 places an
 on: only that one has to be looked at again (`tests/publication_delivery.rs`).
 
 What the check costs while the world keeps changing is measured too (`tests/publication_schedules.rs`, packet `FA-062`).
-Four actions have to go out while the rules, the evidence, the clock or the service itself change under them, not at
-all, once or before every action, and once twice before each. The test holds the number of judgments in vain to the
-number of changes that matter, and the bytes of every attempt to twice those of a quiet one. Times and comparisons are
-printed next to those of a service that does not look again. These tests have not run yet.
+Four actions have to go out while the rules, the evidence, the clock or the service itself change under them, between
+never and seven times for each. The test holds the number of judgments in vain to the number of changes that matter, and
+the work and bytes of every attempt to twice those of a quiet one. It prints what all three looks compared, for every
+proposal and for every action that went out, over all actions and over the attacked ones alone, with the reasons of the
+refusals, the time of a new start from the history, and the memory
+([what it measures](docs/PUBLICATION_VALIDATION.md#what-it-costs)). A second reader had found that the first version
+left out two of the looks, the action's own deadline and the memory. Another test lets an action out in its last tick
+and refuses it one tick later. These tests have not run yet.
 
 ## 2027-01-01 · The rules for standing findings are held against the engine
 
@@ -68,9 +171,15 @@ authenticated (`UnauthenticatedTransfer`): no check, no refinement, no result. A
 It never reads the object locally instead. The same object by both routes is one piece of evidence.
 
 An independent reader had compared the task with its tests and found this gap. Tests were also missing for a stream that is still open, for
-step numbers used twice, for an approximate copy without an exact fallback, and for four of the plan's limits. They are written now. The
-check believes the laws that a plan declares: a lossy codec that is declared lossless passes, because there is no list of admitted laws yet.
-No ATP transfer takes place anywhere. All of it compiles without a warning on Linux. Its tests have not run yet.
+step numbers used twice, for an approximate copy without an exact fallback, and for four of the plan's limits. They are written now.
+
+A second reader found two ways around the check. A plan could take the beginning of a stream for the whole object, so an exact restart point
+could have been made from half of the messages. Now an object counts as read only if its source has closed the stream exactly there
+(`PrematurePrefixClosure`), and a probe cannot fall back on a part either. And the laws that a plan declares were believed: a lossy codec
+that was called lossless passed. Now the host lists which laws may verify, refine or decode (`RegisteredLaws`), and any other is refused
+(`UnregisteredLaw`), in the check of a plan and in the operators themselves. Whether a listed law is true remains the host's word.
+
+No ATP transfer takes place anywhere. The tests of all this have not run yet.
 
 ## 2027-01-01 · A past decision can't be decided again
 
@@ -245,8 +354,8 @@ state was refused as lost. A command that only copied itself was ended from outs
 states took 0.8 GB with 512 MB of memory.
 
 The whole workspace compiles with the command and without a warning, but **the command's own tests have not run yet**. They wait for a
-build machine. Whether the finder of `rewind_leaks` does as badly against this command as against the test tool has not been measured,
-so `control-proof-4i1u.12` stays open.
+build machine. Whether the finder of `rewind_leaks` does as badly against this command as against the test tool was measured on the next day:
+it does a little better. So `control-proof-4i1u.12` stays open.
 
 ## 2026-12-31 · Does a warning survive in a small copy? The plan
 
@@ -1126,7 +1235,8 @@ each family, and both rules compare that. The limits for narrowing and suspendin
 
 `tests/vote_rule.rs` counts the votes a second time without dividing, over all small committees, and has to notice five
 wrong ways to count, the old one among them. `tests/policy_language.rs` reads exact policies a second time from their
-definition, over all policies of up to four nodes in all worlds of three keys and over random ones of up to 128 nodes
+definition, over all policies of up to four nodes that six different facts allow, in all worlds of three keys, and over
+random ones of up to 128 nodes with every kind of fact (an earlier version of this sentence said "all policies")
 (`franken_alignment-fa-008-full-irm5`, FA-INV-004, FA-INV-021). It has to notice seven wrong readings, and it drives the
 real gate: a permission lasts exactly as long as everything that the policy looked at is unchanged.
 
@@ -1163,8 +1273,12 @@ one buffer (`franken_alignment-fa-085-full-l4s5`, FA-085). It does not touch a r
 **Corrected on 2027-01-01:** two parsers that face the AI were missing, its question about what it may ask and the messages of a stream. Both are
 attacked now. Canonical documents had been compared only with their own encoder; now their three formats are written down a second time, and the
 attack has to get as far as a number that is too large and a name that occurs twice. What the largest documents cost is measured now too, time
-and memory, in a fresh process (`tests/canonical_json_memory.rs`): the largest one that is taken, one that is refused only at its last value, and
-ones that are too long. These additions have not run yet.
+and memory, each in a process of its own (`tests/canonical_json_memory.rs`): the largest one that is taken, one that is refused only at its last
+value, and ones that are too long. The files that a source of evidence writes for the last check before sending had not been attacked either: its
+sign of life, the changes of its world, what it saw, and a bundle of all three (`tests/hostile_evidence_files.rs`). The first two are read a second
+time by a parser written from the description of the format. And what it costs to refuse input is measured: 1,000 requests for a full queue, 64 MiB
+in one line, and 64 MiB of questions from somebody who reads no answer may take less than 1 MiB of memory (`tests/refused_input_costs.rs`). These
+additions have not run yet.
 
 These are random attacks without coverage guidance: they show faults, not their absence.
 

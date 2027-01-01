@@ -1,16 +1,48 @@
 # Changelog
 
+## 2027-01-01 · A normal step now looks like a rewind
+
+We found out why a program inside the AI's machine could sometimes tell that it had been put back. The machine pauses a little longer after it was
+saved than after it was loaded. `actor_machine` now also loads each state right after saving it, so both ways are the same. In an experiment the
+difference was gone. A complete new measurement still has to show it.
+
+## 2027-01-01 · The AI can hand in its work without getting the key
+
+Until now an approved command had no way to deliver anything outside, unless you gave it a key that the AI could then read. An errand does it
+with a key that only the gate holds: you choose the program and where it goes, and the AI writes the text. Judges and person see that text
+before it is sent. If a server repeats the key, the AI doesn't get to see it. If something breaks while a text is on its way, the gate can ask
+the server whether it arrived.
+
+## 2027-01-01 · A crashed judge no longer passes for one that says no
+
+One test expected a request to be stopped, and it was, but only because the judges in the test had crashed. Now the test shows what really
+happens if the world changes right after the operator has taken a right away: the judges look again, and if they agree, a person is asked
+again. The complete check now fails if anything crashes that no test has looked at.
+
+## 2027-01-01 · Early warnings and costs are held against real runs
+
+A simple probe of a model can give a certain answer before it has read all the numbers. That answer is now compared with every value the missing
+part could have. The report on what it costs to look at an AI is compared with what really was read and asked, including a failure, a repair
+and an attack.
+
 ## 2027-01-01 · The real command leaves a small trace of a rewind
 
 If an AI tries something forbidden, `actor_machine` can put its whole machine back to an earlier moment. We measured twice whether a program inside
 can tell. It was right 54% and 55% of the time, where guessing gives 50%. Only tiny differences in time give it away, and the program could not
 find out why it was put back. Our test tool had left no such trace. We are trying out how to remove it.
 
+## 2027-01-01 · Four parts whose tests showed less than they said
+
+The system can work out the cheapest set of checkpoints that every way to a protected exit has to pass. A map within the allowed size could
+have needed more search than the program permits itself, and then there was no answer. It may now search twice as long. An old result of the
+standing oversight can now be told from the newest one. Several measurements of time and memory start from a cold process, and refusals that
+no test had covered have one.
+
 ## 2027-01-01 · The last check before sending lasts for a whole run
 
 Before an action goes out, the gate looks once more whether anything that the judges relied on has changed. A run with
 this check could do 16 actions and then nothing more. Now it can do 128, like every other run. What the check costs
-while rules and evidence keep changing is measured by a new test.
+while rules and evidence keep changing is measured by a new test, in comparisons, time, memory and stored bytes.
 
 ## 2027-01-01 · A host has to say which tensor it shows
 
@@ -22,8 +54,9 @@ by name instead of being guessed at.
 ## 2027-01-01 · A plan says how an object gets here
 
 Before the system looks at evidence it can write down a plan and have it checked. The plan now says whether a file is read on the spot or
-was sent by somebody else. What was sent may not be used until it is known to be what the sender sent. Nothing is transferred yet. This is
-the rule for it.
+was sent by somebody else. What was sent may not be used until it is known to be what the sender sent, and the beginning of a message no
+longer passes for the whole. A plan also can't call a method exact that the operator has not listed as exact. Nothing is transferred yet.
+These are the rules for it.
 
 ## 2027-01-01 · A past decision can't be decided again
 

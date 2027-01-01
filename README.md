@@ -227,6 +227,7 @@ Each of these is an example program in `crates/fa-reference`, started with
 | Let the agent submit over its own authenticated socket, while a reviewer and a Stop operator each hold theirs | `supervise_publication serve-create` (Linux) | [Live service](docs/LIVE_ACTOR_SERVICE.md) |
 | Be the person with the second key: sit at a terminal that rings when the gate needs your answer | `supervise_publication review-peer PROFILE REQUEST... --wait` (Linux) | [Waiting for questions](docs/PEER_CHECKED_PUBLICATION_CLI.md#waiting-for-questions) |
 | Let an AI act one approved command at a time, and take it back to before a refused one | `supervise_publication carry` with `work` and `ask` (Linux) | [Command runner](docs/COMMAND_RUNNER.md) |
+| Let the AI hand something in outside, with a key that it never holds | `errands` in the profile of `supervise_publication carry` | [Errands](docs/COMMAND_RUNNER.md#errands-what-needs-a-key) |
 | Give the AI a whole virtual machine that goes back with its memory, programs and clock | `actor_machine` | [Actor's machine](docs/ACTOR_MACHINE.md) |
 | Let a program of yours watch the world, so that the judges don't decide on an old picture | `supervise_publication observe` | [World observer](docs/WORLD_OBSERVER.md) |
 | Find out whether the AI's own account could get round the gate, before you start it | `supervise_publication perimeter` (Linux) | [Perimeter check](docs/PERIMETER_CHECK.md) |
