@@ -41,9 +41,28 @@ The model must be one that keeps one key and one value for every token. A model 
 
 ## The first measurement
 
-[PLAN.md](PLAN.md) fixes the first series: one real model with 1.5 billion parameters, 40 human-written texts, eleven copies, and what counts as an answer. `series.sh` runs it, and `judge.py` answers the three questions.
+[PLAN.md](PLAN.md) fixed the first series before it ran: one real model with 1.5 billion parameters, 40 human-written texts, eleven copies, and what counts as an answer. `series.sh` ran it on 2027-01-01, and `judge.py` answered the three questions:
 
-**It hasn't run yet.**
+1. **The chain works.** From an exact copy, without its own memory of the text, the model wrote the same 64 words for all 40 texts, with no difference in any score.
+2. **The states use few directions.** Each of the 112 heads uses fewer than the same numbers in shuffled order. In the middle head it's 52 of 128 instead of 90, and by the distance to the nearest states only 13 instead of 54. One head missed by the second count, because its interval was too wide.
+3. **Half the space is enough, an eighth isn't, at least not this way.** The smallest copy that is good enough stores whole numbers from -127 to 127. That is 8.25 bits for each number, where the model itself uses 16.
+
+| Copy | Bits | Spread kept | Same word [95%] | Lost bits for each word | Good enough |
+|---|---|---|---|---|---|
+| `leading:7` | 16 | 100.00% | 99.9% [99.8%, 100.0%] | 0.000 | yes |
+| `learned:64` | 16 | 74.23% | 72.8% [70.0%, 75.8%] | 0.662 | no |
+| `leading:3` | 12 | 99.90% | 97.6% [97.0%, 98.2%] | 0.011 | yes |
+| `leading:0` | 9 | 92.53% | 3.2% [2.5%, 4.1%] | 10.048 | no |
+| `whole` | 8.25 | 99.99% | 98.7% [98.1%, 99.2%] | 0.005 | yes |
+| `learned:32` | 8 | 53.30% | 59.9% [56.2%, 63.4%] | 1.594 | no |
+| `learned:8` | 2 | 26.46% | 53.8% [50.0%, 57.6%] | 2.593 | no |
+| States of another text | | | 62.2% [59.3%, 65.0%] | 1.636 | |
+
+**Keeping only the strongest directions fails.** With half of them, more than a quarter of the words change. With a quarter of them or fewer, the model does no better than with the states of a completely different text. So the states lie on a surface with few dimensions, but it isn't flat enough for this simple code, or 1,152 tokens are too few to find it. Both were expected in the plan.
+
+The essay proposes a learned, curved code, and this doesn't test one. It also says nothing about H15, which asks whether the signs of dangerous thoughts survive.
+
+The files are in [`results/2027-01-01`](results/2027-01-01). `python3 judge.py results/2027-01-01` gives the same answer again.
 
 ## Tests
 

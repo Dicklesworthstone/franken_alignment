@@ -101,10 +101,23 @@ The tests make surfaces whose dimension is known, with 20 texts of 20 states in 
 With many dimensions and few states the second number comes out too low: 23 instead of 32 for the noise. Scaling
 all states changes nothing.
 
+## The first real model
+
+On 2027-01-01 a model with 1.5 billion parameters was measured with 40 texts, by a
+[plan](../tools/model_states/PLAN.md) that was fixed before:
+
+| Middle one of 112 heads, each 128 numbers wide | Measured | Shuffled |
+|---|---|---|
+| Spread | 51.9 | 90.1 |
+| Neighbours | 13.2 | 53.9 |
+
+So on this model the essay's assumption holds. But a small flat copy is not enough. When only the strongest half
+of the directions was kept, 27 of 100 words that the model wrote next were different. Whole numbers with 8 bits
+changed one in a hundred. [All results](../tools/model_states/README.md#the-first-measurement).
+
 ## What it does not show
 
-- **It has not run on a real model yet.** The numbers above come from made-up surfaces, and the checkpoint in the
-  tests is a tiny made-up one.
+- One small model with short English texts was measured. Others may differ.
 - A small dimension doesn't mean that a small summary is enough. What matters for safety may lie in the part
   that the summary throws away. That is the decisive question of H15. The probe trainer answers it for your
   probes and your codec, with [`--codec-rungs`](TRAIN_LEARNED_KV_PROBES_COMMAND.md#what-smaller-copies-would-lose).

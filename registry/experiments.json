@@ -159,7 +159,21 @@
       ],
       "result_artifact": null,
       "result_digest": null,
-      "status": "preregistered"
+      "status": "preregistered",
+      "component_results": [
+        {
+          "measures": "how many directions the key and value states of one real model with 1.5 billion parameters use, next to shuffled copies; 40 texts, no probe and no harmful text, plan fixed in 0d3d2b35",
+          "result_artifact": "tools/model_states/results/2027-01-01/dimensions.jsonl",
+          "result_digest": "b6b0398ccd545e0dca508c3318b1bee042189e00790cef6fc3e1befa24395a52",
+          "result_collected_on": "2027-01-01"
+        },
+        {
+          "measures": "whether the same model goes on with the same 64 words from eleven smaller copies of its states; no probe and no harmful text, plan fixed in 0d3d2b35",
+          "result_artifact": "tools/model_states/results/2027-01-01/go-on.jsonl",
+          "result_digest": "bd70fd01e8bb8f2892189481623fa24e0ad0629851bab47941108f707801d3c8",
+          "result_collected_on": "2027-01-01"
+        }
+      ]
     },
     {
       "hypothesis": "H16",

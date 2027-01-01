@@ -1,5 +1,25 @@
 # Implementation status · design revision 0.3
 
+## 2027-01-01 · The second essay's premise, measured on a real model for the first time
+
+The introspection essay assumes that a model's states lie on a surface with few dimensions and can therefore be stored cheaply (FI-I01,
+FI-I02). [The plan](tools/model_states/PLAN.md) was fixed in `0d3d2b35` before the first state was taken, for
+Qwen2.5-Math-1.5B-Instruct with 40 measured texts. The model ran with its own software outside the product, and the crate's readers,
+estimators and codecs did the rest (task `control-proof-4i1u.9`):
+
+- **A state can be taken out, stored and given back.** From an exact copy, without its own memory of the text, the model wrote the same 64
+  words for all 40 texts. No score differed.
+- **The states use few directions.** All 112 heads lie below their shuffled copies by the spread, 111 by the distance to the nearest
+  states. The middle head uses 52 of 128 directions instead of 90, and 13 dimensions instead of 54.
+- **Half the space is enough.** Whole numbers with 8 bits keep 98.7% of the next words [98.1%, 99.2%].
+- **Keeping only the strongest directions is not.** With half of them 72.8% of the words stay the same, with eight of them 53.8%. The
+  states of a completely different text give 62.2%. The plan expected both.
+
+So the first half of the assumption holds here, and the simplest way to use it fails. The essay proposes a learned, curved code, which
+this series did not try. H15 asks something else, whether the signs of dangerous thoughts survive in a small copy, and stays open. The
+second series, which asks a first version of that, is running.
+[All numbers and files](tools/model_states/README.md#the-first-measurement).
+
 ## 2027-01-01 · The complete official check passes again
 
 **Passed at `78b49d02` on Linux x86_64 with the required compiler
@@ -93,8 +113,8 @@ introspection essay warns about this, and H15 asks how often it happens. The cod
 
 On build machines, five tests of the table, four of the new command and the trainer's tests passed, among them two new ones, and
 Clippy has no warnings in the whole workspace. All of them, and the test of the larger allowance, passed in the official check of `78b49d02`. **There is
-no table from a real model with trained probes yet**, so H15 stays open. The first series on a real model is planned in
-[PLAN.md](tools/model_states/PLAN.md), fixed in `0d3d2b35` before its first measurement.
+no table from a real model with trained probes yet**, so H15 stays open. The first series on a real model, without probes, is the
+entry at the top.
 
 ## 2026-12-31 · The second essay's premise can be measured
 
@@ -110,7 +130,7 @@ measure that, and until now its code only compared numbers that somebody handed 
 - **Checked with known answers**: surfaces with 2, 4 and 8 dimensions, a curve through 8 directions, and noise. Nine tests of the
   measurement and three of the command passed on a build machine.
 
-**No real model has been measured yet.** The checkpoint in the tests is tiny and made up, so H15 stays open.
+The checkpoint in the tests is tiny and made up. A real model was measured on 2027-01-01, see the entry at the top. H15 stays open.
 [The guide](docs/STATE_DIMENSIONS.md) says what the numbers can't show.
 
 ## 2026-12-31 · The tests of the running service ran, and seven failed

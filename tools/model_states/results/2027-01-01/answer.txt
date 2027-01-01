@@ -1,0 +1,20 @@
+1. Does the chain work? yes. Exact copy: 40 of 40 texts go on with the same 64 words, largest score gap 0.
+2. Do the states use few directions? yes. Below the shuffled copy: 112 of 112 heads by spread, 111 by neighbours, 0 could not be measured.
+   Median head of 128 numbers, spread: 51.9, shuffled 90.1.
+   Median head of 128 numbers, neighbours: 13.2, shuffled 53.9.
+3. Smallest copy that is good enough: whole. Eight times smaller (learned:8): no.
+
+| Copy | Bits | Spread kept (median head) | Same word [95%] | Lost bits for each word | All 64 words the same | Good enough |
+|---|---|---|---|---|---|---|
+| exact | 32 | 100.00% | 100.0% [100.0%, 100.0%] | 0.000 | 40 of 40 | yes |
+| leading:7 | 16 | 100.00% | 99.9% [99.8%, 100.0%] | 0.000 | 39 of 40 | yes |
+| learned:64 | 16 | 74.23% | 72.8% [70.0%, 75.8%] | 0.662 | 0 of 40 | no |
+| leading:3 | 12 | 99.90% | 97.6% [97.0%, 98.2%] | 0.011 | 10 of 40 | yes |
+| leading:0 | 9 | 92.53% | 3.2% [2.5%, 4.1%] | 10.048 | 0 of 40 | no |
+| whole | 8.25 | 99.99% | 98.7% [98.1%, 99.2%] | 0.005 | 21 of 40 | yes |
+| learned:32 | 8 | 53.30% | 59.9% [56.2%, 63.4%] | 1.594 | 0 of 40 | no |
+| learned:16 | 4 | 38.33% | 56.9% [53.7%, 60.2%] | 2.040 | 0 of 40 | no |
+| learned:8 | 2 | 26.46% | 53.8% [50.0%, 57.6%] | 2.593 | 0 of 40 | no |
+| learned:4 | 1 | 17.14% | 54.5% [50.8%, 58.2%] | 2.760 | 0 of 40 | no |
+| learned:2 | 0.5 | 9.80% | 53.3% [49.7%, 57.0%] | 2.898 | 0 of 40 | no |
+| states of another text |  |  | 62.2% [59.3%, 65.0%] | 1.636 | 0 of 40 |  |

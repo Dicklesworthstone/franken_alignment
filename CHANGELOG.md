@@ -1,5 +1,12 @@
 # Changelog
 
+## 2027-01-01 · A real model goes on from a stored copy of its own memory
+
+The second founding essay treats the states inside a model as save points that can be stored in little space. This was now tried on a real
+model with 1.5 billion parameters. From an exact copy it went on with the same words in all 40 texts. Its states do use few directions, as the
+essay assumes. Half the space is enough to go on nearly unchanged. Keeping only the strongest directions is not: with half of them, more
+than a quarter of the next words change. [The numbers](tools/model_states/README.md#the-first-measurement)
+
 ## 2027-01-01 · The complete official check passes again
 
 11,835 tests passed on Linux and none failed ([receipt](artifacts/execution/2027-01-01-official-check-receipt.json)). That covers two days
@@ -17,14 +24,14 @@ real small Linux machine, even when that was ended in the middle. Its automatic 
 Whoever watches a model from the inside would like to store its states in less space. The probe trainer now says what that would
 cost: for each smaller copy, how many alarms of your own probes get lost. In a made-up example, a copy keeps 99.98% of the
 differences and loses every single alarm. The running monitor notices that it can't be sure there and asks for the exact
-values. No real model has been tried yet.
+values. This has not been tried with the probes of a real model yet.
 
 ## 2026-12-31 · How many directions do a model's states use?
 
 The second founding essay assumes that the states inside a model lie on a surface with few dimensions. If that is true, watching a
 model from the inside becomes cheap. A new command measures it: give it your own checkpoint and some texts, and it says for every
 part of the model's memory how many directions are in use, with an interval and a comparison. It gives the right answer for surfaces
-whose dimension is known. It has not been used on a real model yet.
+whose dimension is known. The first real model followed on 2027-01-01.
 
 ## 2026-12-31 · The running service is tested again
 
