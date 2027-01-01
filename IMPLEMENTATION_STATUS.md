@@ -1,5 +1,16 @@
 # Implementation status · design revision 0.3
 
+## 2027-01-01 · The rules for standing findings are held against the engine
+
+A standing finding, such as "this AI can reach that exit without passing a gate", rests on supports: the facts that have to be there and those
+that must be absent. The rules for adding and withdrawing supports (packet `FA-076`) were written down and tested, but only their own tests
+used them. The engine follows the same rules in code of its own. Now the tests of its updates compare every closed cut with the rules, also where a
+finding has more supports than fit.
+
+New tests cover supports that differ only in what must be absent, the way back out of a shortened list, and 400 random histories against a
+definition written a second time. Another one takes 600 changing authority graphs and compares the findings with the separate checker of cuts.
+A finding keeps at most 512 supports; there was no limit before. An independent reader had found these gaps. The tests have not run yet.
+
 ## 2027-01-01 · A host has to say which tensor it shows
 
 The gate can look at numbers from inside a model. Until now it knew their shape and took the caller's word for the rest, so a tensor of the

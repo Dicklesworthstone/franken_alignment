@@ -242,7 +242,7 @@ Each of these is an example program in `crates/fa-reference`, started with
 | Measure how well the AI could tell from a clock who stopped it, and what hiding that would cost | `supervise_publication actor-leakage CONFIG WORK_RESULT` | [What a clock gives away](docs/ACTOR_LEAKAGE.md) |
 | Take votes and their reasons out of a real history to train or test later judges, with a permission and without named secrets | `supervise_publication export-learning` | [Learning sets](docs/LEARNING_SETS.md) |
 | Ask whether the control system itself is drifting | `risk_theater HISTORY.json` | [Risk theater](docs/RISK_THEATER_RUNNER.md) |
-| Keep fleet-wide questions answered as evidence arrives and is withdrawn | `standing_oversight REPLAY.json` | [Standing oversight](docs/STANDING_OVERSIGHT_REFERENCE.md) |
+| Keep fleet-wide questions answered while facts from a file are added and withdrawn | `standing_oversight REPLAY.json` | [Standing oversight](docs/STANDING_OVERSIGHT_REFERENCE.md) |
 | Stop a whole fleet and get a report for every member | `shutdown_fleet create` | [Fleet shutdown](docs/FLEET_SHUTDOWN_OPERATOR.md) |
 | Train the activation monitors and cache codec from your own checkpoint | `train_learned_kv_probes_from_checkpoint` | [Training](docs/TRAIN_LEARNED_KV_PROBES_COMMAND.md) |
 | Measure how many directions the stored states of your own model use, next to shuffled copies | `state_dimensions_from_checkpoint` | [State dimensions](docs/STATE_DIMENSIONS.md) |

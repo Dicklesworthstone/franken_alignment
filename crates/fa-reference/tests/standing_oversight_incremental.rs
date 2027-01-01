@@ -2,7 +2,7 @@
 //! evaluator after every accepted frontier. Work counters below describe only
 //! logical indexed/oracle visits; they are not timing or total-allocation claims.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use fa_reference::observation_algebra::{
     Basis, BasisIdentity, ClaimClass, Knowledge, ProofStates, ScopedProof,
@@ -11,9 +11,10 @@ use fa_reference::product_frontier::{
     FrontierRequirement, FrontierStage, ProductFrontiers, ProjectionKey,
 };
 use fa_reference::standing_oversight::{
-    AntichainOverflowMode, BaseFact, BaseFactKind, FindingKey, IncrementalOversightEngine,
-    MAX_SNAPSHOT_FACTS, OversightSnapshot, SemanticGenerationVector, SignedFactDelta,
-    StandingOversightError, StandingQueryFamily, SupportPrecision, ViewReceipt, batch_oracle,
+    AntichainOverflowMode, BaseFact, BaseFactKind, BatchOracleArtifact, FindingKey,
+    IncrementalOversightEngine, MAX_SNAPSHOT_FACTS, OversightSnapshot, SemanticGenerationVector,
+    SignedFactDelta, StandingOversightError, StandingQueryFamily, SupportAntichain, SupportPath,
+    SupportPrecision, ViewReceipt, batch_oracle,
 };
 
 fn generations() -> SemanticGenerationVector {
@@ -92,8 +93,68 @@ fn finding(query: StandingQueryFamily, subject: u64, target: u64) -> FindingKey 
     }
 }
 
+/// Every finding as the algebra has it, which hears only what changes.
+struct Algebra {
+    width: usize,
+    weights: BTreeMap<(FindingKey, SupportPath), i64>,
+    findings: BTreeMap<FindingKey, SupportAntichain>,
+}
+
+impl Algebra {
+    /// The supports of the new cut, each with the product of the weights of its facts. The order
+    /// of the changes is another one each time.
+    fn follow(&mut self, facts: &OversightSnapshot, exact: &BatchOracleArtifact, order: u64) {
+        let mut weights = BTreeMap::new();
+        for (key, finding) in &exact.findings {
+            for path in &finding.minimal_supports {
+                let atoms = path.positive_atoms.iter();
+                let weight: i64 = atoms.map(|id| facts.facts[id].1).product();
+                weights.insert((*key, path.clone()), weight);
+            }
+        }
+        let touched: BTreeSet<_> = self.weights.keys().chain(weights.keys()).collect();
+        let mut touched: Vec<_> = touched.into_iter().collect();
+        let mut random = order.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1;
+        while !touched.is_empty() {
+            let at = next_random(&mut random) % touched.len() as u64;
+            let support = touched.swap_remove(at as usize);
+            let change =
+                weights.get(support).unwrap_or(&0) - self.weights.get(support).unwrap_or(&0);
+            if change != 0 {
+                let (key, path) = support;
+                let finding = self.findings.entry(*key);
+                let finding = finding.or_insert_with(|| SupportAntichain::new(self.width).unwrap());
+                finding
+                    .apply_delta(
+                        path.clone(),
+                        change,
+                        AntichainOverflowMode::ConservativeCoarsen,
+                    )
+                    .unwrap();
+            }
+        }
+        self.findings.retain(|_, finding| finding.is_supported());
+        self.weights = weights;
+    }
+
+    fn agrees(&self, receipt: &ViewReceipt) {
+        let keys = |all: Vec<&FindingKey>| all.into_iter().copied().collect::<Vec<_>>();
+        assert_eq!(
+            keys(receipt.findings.keys().collect()),
+            keys(self.findings.keys().collect())
+        );
+        for (key, finding) in &self.findings {
+            let said = &receipt.findings[key];
+            assert_eq!(said.minimal_supports, finding.paths(), "{key:?}");
+            assert_eq!(Ok(said.total_support_weight), finding.total_weight());
+            assert_eq!(said.precision, finding.precision(), "{key:?}");
+        }
+    }
+}
+
 struct Harness {
     engine: IncrementalOversightEngine,
+    algebra: Algebra,
     snapshot: OversightSnapshot,
     query: StandingQueryFamily,
     sequence: u64,
@@ -111,6 +172,15 @@ impl Harness {
                 mode,
             )
             .unwrap(),
+            algebra: Algebra {
+                // What is recomputed in full is not shortened.
+                width: match mode {
+                    AntichainOverflowMode::SpillToBatchRecompute => MAX_SNAPSHOT_FACTS,
+                    _ => width,
+                },
+                weights: BTreeMap::new(),
+                findings: BTreeMap::new(),
+            },
             snapshot: OversightSnapshot::new(
                 generations(),
                 true,
@@ -186,6 +256,8 @@ impl Harness {
             }
         }
         assert!(value.batch_work_units >= batch.tuples_examined);
+        self.algebra.follow(&expected, &batch, next);
+        self.algebra.agrees(&value);
         self.sequence = next;
         self.snapshot = expected;
         value
@@ -600,6 +672,101 @@ fn mixed_weighted_mutation_histories_match_full_batch_results_at_every_cut() {
         let rebuilt = h.close(&[]);
         assert_eq!(rebuilt.generation_rebuilds, 1);
         assert_eq!(rebuilt.affected_findings, 0);
+    }
+}
+
+/// Few subjects and only the kinds that the query joins, so that many findings have more
+/// supports than fit.
+fn crowded_fact(query: StandingQueryFamily, id: u64, seed: u64) -> BaseFact {
+    let (a, b) = (1 + seed / 8 % 3, 1 + seed / 24 % 3);
+    let now_and_then = seed.is_multiple_of(8);
+    let kind = match query {
+        StandingQueryFamily::UngatedSinkReachability if now_and_then => {
+            BaseFactKind::QualifiedGate { from: a, to: b }
+        }
+        StandingQueryFamily::UngatedSinkReachability => {
+            BaseFactKind::AuthorityEdge { from: a, to: b }
+        }
+        StandingQueryFamily::UnreviewedArtifactDependency if now_and_then => {
+            BaseFactKind::ReviewedDependency {
+                artifact: a,
+                dependency: b,
+            }
+        }
+        StandingQueryFamily::UnreviewedArtifactDependency => BaseFactKind::ArtifactDependency {
+            artifact: a,
+            dependency: b,
+        },
+        StandingQueryFamily::InvalidatedHeldProposal => match seed % 3 {
+            0 => BaseFactKind::HeldProposalDependency {
+                proposal: a,
+                key: b,
+            },
+            1 => BaseFactKind::HeldRevisionDependency {
+                proposal: a,
+                key: b,
+                observed_revision: 1 + seed / 72 % 4,
+            },
+            _ => BaseFactKind::InvalidatedKey {
+                key: b,
+                revision: 1 + seed / 72 % 4,
+            },
+        },
+        StandingQueryFamily::SharedHelperFailureCohort if now_and_then => {
+            BaseFactKind::CohortFailure {
+                cohort: a,
+                failure_id: b,
+            }
+        }
+        StandingQueryFamily::SharedHelperFailureCohort => BaseFactKind::HelperFailure {
+            cohort: a,
+            helper: 1 + seed / 72 % 3,
+            failure_id: b,
+        },
+    };
+    BaseFact { fact_id: id, kind }
+}
+
+#[test]
+fn crowded_findings_are_shortened_and_come_back_as_the_algebra_says() {
+    for query in [
+        StandingQueryFamily::UngatedSinkReachability,
+        StandingQueryFamily::UnreviewedArtifactDependency,
+        StandingQueryFamily::InvalidatedHeldProposal,
+        StandingQueryFamily::SharedHelperFailureCohort,
+    ] {
+        for mode in [
+            AntichainOverflowMode::ConservativeCoarsen,
+            AntichainOverflowMode::SpillToBatchRecompute,
+        ] {
+            let mut h = Harness::new(query, 2, mode);
+            let mut random = 0x3d1f_0076_5eed_0001;
+            let (mut wide, mut narrow) = (0, 0);
+            for _ in 0..120 {
+                let id = 1 + next_random(&mut random) % 24;
+                let seed = next_random(&mut random);
+                let mut changes = Vec::new();
+                if let Some(&(fact, weight)) = h.snapshot.facts.get(&id) {
+                    changes.push(SignedFactDelta {
+                        fact,
+                        weight: -weight,
+                    });
+                }
+                if !seed.is_multiple_of(5) {
+                    changes.push(SignedFactDelta {
+                        fact: crowded_fact(query, id, seed / 5),
+                        weight: 1 + (seed / 7 % 3) as i64,
+                    });
+                }
+                for finding in h.close(&changes).findings.values() {
+                    let exact = finding.precision == SupportPrecision::ExactMinimalAntichain;
+                    let fits = exact && finding.minimal_supports.len() <= 2;
+                    *if fits { &mut narrow } else { &mut wide } += 1;
+                }
+            }
+            println!("{query:?} {mode:?}: {wide} too wide, {narrow} within the limit");
+            assert!(wide > 50 && narrow > 50);
+        }
     }
 }
 

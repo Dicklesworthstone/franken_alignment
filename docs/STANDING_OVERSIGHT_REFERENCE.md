@@ -1,8 +1,10 @@
 # Atomic standing oversight at closed boundaries
 
 The bounded standing-oversight reference in
-`crates/fa-reference/src/standing_oversight.rs` implements FA-076–080 under plan
-§§7.9, 14.9, 15.8 and 22.2. Its consumers are the four registered reference
+`crates/fa-reference/src/standing_oversight.rs` is the code for the packets
+FA-076–080 (plan §§7.9, 14.9, 15.8 and 22.2), which are still open. It answers
+questions about facts that a caller states in a file. No feed from a running
+system is connected to it. Its consumers are the four registered reference
 queries: ungated two-hop sink reachability, unreviewed artifact dependencies,
 invalidated held proposals and shared helper failure cohorts. A finding is an
 observation with support; it cannot supply an execution permit or change policy.
@@ -43,6 +45,18 @@ empty result by filtering malformed records out of the relation.
 the nonempty positive support and the 16-atom limits. Width failure preserves the
 original weight map, visible paths and precision. A rejected support cannot
 reappear after another support is subsequently retracted.
+
+`SupportAntichain` states these rules for one finding and keeps at most 512
+supports, with those that a more general one makes redundant. The engine does not
+store such values. It joins the supports of a finding anew and keeps only as many
+as the configured width. `standing_oversight_incremental.rs` therefore holds every
+result against the algebra, which hears only the changed supports, in any order.
+
+Facts can come from an authority graph (`action::consequence::mediation`): each
+edge is an `AuthorityEdge`, and each edge into an enforcer is a `QualifiedGate`
+too. `standing_oversight_algebra.rs` does this for 600 changing graphs. The
+findings and the named routes agree there with the separate checker of the cuts.
+No command makes this translation yet.
 
 Semantic-generation advancement stages the new generation and support rebuild
 together. A failed rebuild retains the original generation and rebuild count;

@@ -24,6 +24,8 @@ use crate::{
 pub const MAX_SNAPSHOT_FACTS: usize = 512;
 pub const MAX_SUPPORT_ATOMS_PER_PATH: usize = 16;
 pub const MAX_DEFAULT_ANTICHAIN_WIDTH: usize = 16;
+/// Supports that one [`SupportAntichain`] keeps, with those that another one makes redundant.
+pub const MAX_RETAINED_SUPPORTS: usize = 512;
 pub const MAX_DELTA_BATCH_LEN: usize = 256;
 
 /// Complete semantic generation vector binding model, codec, monitor, policy,
@@ -199,6 +201,10 @@ pub enum SupportPrecision {
 }
 
 /// Bounded support antichain for a standing finding (`FA-076`, `FA-079`).
+///
+/// This states the rules for one finding, one change at a time. [`IncrementalOversightEngine`]
+/// does not keep these values. It joins the supports of a finding anew, in less memory, and its
+/// tests hold every result against this type.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SupportAntichain {
     max_width: usize,
@@ -262,6 +268,9 @@ impl SupportAntichain {
             .ok_or(StandingOversightError::WeightOverflow)?;
         if next < 0 {
             return Err(StandingOversightError::LostRetractionOrNegativeWeight);
+        }
+        if current == 0 && self.support_weights.len() >= MAX_RETAINED_SUPPORTS {
+            return Err(StandingOversightError::SupportLimitExceeded);
         }
         // A rejected width expansion must not leave a hidden support in the
         // weight map which a later retraction could expose.
@@ -340,6 +349,7 @@ pub enum StandingOversightError {
     UnclosedNegativeDomain,
     IncompleteProductFrontier,
     SnapshotLimitExceeded,
+    SupportLimitExceeded,
     DeltaBatchLimitExceeded,
     AntichainWidthExceeded {
         width: usize,
