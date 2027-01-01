@@ -166,6 +166,7 @@
             "crates/fa-reference/examples/shutdown_fleet/profile.rs",
             "crates/fa-reference/examples/shutdown_fleet/profile/custody.rs",
             "crates/fa-reference/examples/standing_oversight.rs",
+            "crates/fa-reference/examples/state_dimensions_from_checkpoint.rs",
             "crates/fa-reference/examples/supervise_publication/carry.rs",
             "crates/fa-reference/examples/supervise_publication/config.rs",
             "crates/fa-reference/examples/supervise_publication/demo.rs",
@@ -781,7 +782,7 @@
       "id": "initial-reviewed-workspace",
       "schema": "fa.source_snapshot/1",
       "manifest_path": "registry/source_snapshot.json",
-      "sha256": "67eacded7690d68f6a5f9b6917f00994c201c9fef916f087699825b207c68ddd",
+      "sha256": "f882a834fd969628081f483b490e0e361ebef6012309f702fd961934c1880b40",
       "source_url": "https://github.com/Dicklesworthstone/franken_alignment.git",
       "identity_scope": "reviewed_snapshot_bytes"
     },

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-31 · How many directions do a model's states use?
+
+The second founding essay assumes that the states inside a model lie on a surface with few dimensions. If that is true, watching a
+model from the inside becomes cheap. A new command measures it: give it your own checkpoint and some texts, and it says for every
+part of the model's memory how many directions are in use, with an interval and a comparison. It gives the right answer for surfaces
+whose dimension is known. It has not been used on a real model yet.
+
 ## 2026-12-31 · The running service is tested again
 
 2,933 of the service's 2,940 tests passed, and seven failed. Six were mistakes in the tests. The seventh showed an answer that helped

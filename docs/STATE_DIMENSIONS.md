@@ -1,0 +1,76 @@
+# How many directions do a model's states use?
+
+The introspection essay rests on one assumption: the states inside a model "appear to live on a
+lower-dimensional, structured manifold" (*Theoretical Insight*, FI-I02). If that is true, a small summary
+can stand for a large state, and watching a model from the inside becomes cheap. Hypothesis
+[H15](experiments/H15.md) measures it instead of assuming it. This command does the first part of that.
+
+```bash
+RCH_REQUIRE_REMOTE=1 rch exec -- cargo run --release --locked -p fa-reference \
+  --example state_dimensions_from_checkpoint -- \
+  CONFIG_JSON WEIGHTS_SAFETENSORS TEXTS_JSON CONTEXT PRODUCT_BUDGET
+```
+
+It runs the model over your texts and measures every stored head, keys and values apart. The model files
+are the ones that [`decoder_from_checkpoint`](SAFETENSORS_DECODER_REFERENCE.md) takes: a Llama model, its
+configuration and one weight file. Nothing is downloaded, and no file is written.
+
+`TEXTS_JSON` holds the texts as token numbers:
+
+```json
+{"identity":{"tenant":1,"model":2,"model_generation":3,"tokenizer_generation":4,"profile_generation":5},
+ "texts":[[1,2,0],[2,2,1],[0,1,1]]}
+```
+
+You need at least three texts, and at least five for an interval. At most 256 texts with 16,384 tokens
+together are possible. The same text twice is refused, because the interval counts texts.
+
+## What it prints
+
+One JSON line for each head:
+
+- **`spread`**: how many directions carry the spread of the states, as if they lay on a flat surface. It is
+  the participation ratio of the covariance.
+- **`neighbours`**: how many dimensions a state has room to move in, judged by how much farther away the
+  second neighbour is than the first. It also works for a curved surface. A closed curve
+  through eight directions has a spread of eight and one dimension.
+- **`interval`**: 95%, from leaving out one whole text after the other. Tokens of one text depend on each
+  other, so their number promises nothing.
+- **`repeated_rows`**: states with an exact copy in another text, such as a first word that they share.
+- **`shuffled`**: the same after each coordinate has given its values to other rows. Nothing ties the
+  coordinates together any more. **Compare with this.** If both numbers are about the same, the small one says
+  nothing about a surface.
+
+`"too few different states"` means that nearly every state has an exact copy in another text. The first layer
+does this, because its states depend only on the word.
+
+## One trap that it avoids
+
+The states of one text follow one another. The nearest state is often just the word before, so the usual
+count measures the path through one text and comes out too low. Here every other text offers only its nearest
+state, and the two nearest of those are compared. On paths that wander slowly through six dimensions, the usual
+count gives 3.8, and this one gives 5.4.
+
+## How we know that it measures the right thing
+
+The tests make surfaces whose dimension is known, with 20 texts of 20 states in 32 coordinates:
+
+| Made with | Spread | Neighbours | Neighbours after shuffling |
+|---|---|---|---|
+| 2 dimensions | 2.0 | 2.1 [1.6, 2.6] | about 22 |
+| 4 dimensions | 3.9 | 4.0 [3.0, 4.9] | about 22 |
+| 8 dimensions | 7.8 | 7.6 [6.1, 9.1] | about 22 |
+| A curve through 8 directions | 7.9 | 0.9 [0.7, 1.1] | 6.9 |
+| Noise in all 32 directions | 29.6 | 23.3 | about the same |
+
+With many dimensions and few states the second number comes out too low: 23 instead of 32 for the noise. Scaling
+all states changes nothing.
+
+## What it does not show
+
+- **It has not run on a real model yet.** The numbers above come from made-up surfaces, and the checkpoint in the
+  tests is a tiny made-up one.
+- A small dimension doesn't mean that a small summary is enough. What matters for safety may lie in the part
+  that the summary throws away. That is the decisive question of H15, and this command doesn't answer it.
+- It measures a model that runs here. It can't say whether another copy of the model is the same one.
+- It gives no permission and judges nothing.

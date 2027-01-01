@@ -1,5 +1,22 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-31 · The second essay's premise can be measured
+
+The introspection essay assumes that the states inside a model lie on a low-dimensional surface (FI-I02). Hypothesis H15 is to
+measure that, and until now its code only compared numbers that somebody handed to it. Now they come from the states (task
+`manifold-premise-oo7.1`):
+
+- **The measurement** is `activation/dimension.rs` in `fa-reference`. It counts the directions of every stored head twice, once as
+  if the surface were flat and once from the distances to the nearest states. Each number has an interval, which counts texts and not
+  tokens, and a comparison with shuffled copies of the same values. Work and memory are limited before anything is copied.
+- **The command** `state_dimensions_from_checkpoint` runs your own Llama checkpoint over your texts and prints one line for each
+  head. A head that can't be measured gets a line that says so.
+- **Checked with known answers**: surfaces with 2, 4 and 8 dimensions, a curve through 8 directions, and noise. Nine tests of the
+  measurement and three of the command passed on a build machine.
+
+**No real model has been measured yet.** The checkpoint in the tests is tiny and made up, so H15 stays open.
+[The guide](docs/STATE_DIMENSIONS.md) says what the numbers can't show.
+
 ## 2026-12-31 · The tests of the running service ran, and seven failed
 
 These 2,940 tests had not run since the work of the last days. On `074e4885`, 2,933 passed and 7 failed:
