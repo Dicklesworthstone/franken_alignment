@@ -359,7 +359,7 @@ fn a_part_of_a_closed_stream_is_received_but_not_closed() {
 
 #[test]
 fn a_missing_message_leaves_the_plan_waiting_and_no_later_step_is_taken() {
-    let steps = vec![
+    let steps = [
         capture(OPEN_STREAM),
         projection(0, OPEN_STREAM),
         prefix(1, open_requirement()),

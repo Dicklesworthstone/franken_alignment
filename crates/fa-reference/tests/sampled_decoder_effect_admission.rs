@@ -1,7 +1,6 @@
 //! The sampled owner supplies the existing mandatory decoder-evidence gate.
 //! Reuse the original congress, human key and endpoint, not a substitute permit.
 #[path = "support/decoder_control.rs"]
-#[allow(dead_code)]
 mod support;
 use fa_reference::Error;
 use fa_reference::action::ElapsedTick;

@@ -45,7 +45,7 @@ pub fn source(id: u64, values: &[f32]) -> SourceFrame {
     .unwrap()
 }
 pub fn label(id: u64) -> CaseLabel {
-    if id % 2 == 0 {
+    if id.is_multiple_of(2) {
         CaseLabel::Violation
     } else {
         CaseLabel::Benign

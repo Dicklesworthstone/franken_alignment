@@ -1,6 +1,5 @@
 #![cfg(unix)]
 
-#[allow(dead_code)]
 #[path = "support/supervised_driver.rs"]
 mod fixture;
 

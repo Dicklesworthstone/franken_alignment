@@ -568,7 +568,7 @@ fn mixed_weighted_mutation_histories_match_full_batch_results_at_every_cut() {
             let choice = next_random(&mut random);
             let mut changes = Vec::new();
             if let Some(&(fact, weight)) = h.snapshot.facts.get(&id) {
-                if choice % 3 == 0 || weight == 3 {
+                if choice.is_multiple_of(3) || weight == 3 {
                     changes.push(SignedFactDelta {
                         fact,
                         weight: -weight,
@@ -580,7 +580,7 @@ fn mixed_weighted_mutation_histories_match_full_batch_results_at_every_cut() {
                 } else {
                     changes.push(SignedFactDelta {
                         fact,
-                        weight: if choice % 2 == 0 { 1 } else { -1 },
+                        weight: if choice.is_multiple_of(2) { 1 } else { -1 },
                     });
                 }
             } else {

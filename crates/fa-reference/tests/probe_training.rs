@@ -1,5 +1,4 @@
 #[path = "support/probe_corpus.rs"]
-#[allow(dead_code)]
 mod fixture;
 use fa_reference::Error;
 use fa_reference::action::consequence::activation::probe::ProbeOutcome;

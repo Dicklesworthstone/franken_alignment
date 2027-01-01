@@ -1,10 +1,8 @@
 //! Existing congress/endpoint fixture plus an actual, identity-matched decoder.
 #![allow(dead_code, unused_imports)]
 #[path = "two_key_delivery.rs"]
-#[allow(dead_code)]
 pub mod delivery_fixture;
 #[path = "monitored_source.rs"]
-#[allow(dead_code)]
 pub mod numerical;
 pub use delivery_fixture::Fixture;
 use fa_reference::Snapshot;

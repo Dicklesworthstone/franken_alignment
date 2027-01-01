@@ -2,7 +2,6 @@
 #![cfg(unix)]
 
 #[path = "support/supervised_driver.rs"]
-#[allow(dead_code)]
 mod support;
 
 use fa_reference::Error;

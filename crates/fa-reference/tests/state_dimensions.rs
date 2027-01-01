@@ -1,5 +1,4 @@
 //! States on surfaces whose dimension is known, and states that must not look like one.
-#[allow(dead_code)]
 #[path = "support/restart_model.rs"]
 mod support;
 

@@ -137,7 +137,7 @@ fn an_unobserved_candidate_branch_cannot_be_approved_even_with_relaxation_consen
             .report()
             .cases()
             .iter()
-            .all(|case| case.missing_nodes() == &[1])
+            .all(|case| case.missing_nodes() == [1])
     );
     let before = broker.inspect();
     assert_eq!(

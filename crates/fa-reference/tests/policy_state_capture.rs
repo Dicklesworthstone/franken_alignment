@@ -210,6 +210,35 @@ fn semantic_epoch_changes_require_full_capture_and_can_never_move_backwards() {
     assert_eq!(capture.status().applied_through, 1);
 }
 
+/// Each reading of a source on disk is a journal event, so the two limits are the same number.
+#[test]
+fn a_source_takes_as_many_events_as_a_journal_holds_and_fails_with_the_next() {
+    let most = fa_reference::action::consequence::delivery::persistent::MAX_JOURNAL_EVENTS;
+    assert_eq!(MAX_STATE_EVENTS, most);
+    let (capture, writer) = seeded(StateLimits::default());
+    for sequence in 2..=most as u64 {
+        assert_eq!(writer.record(sequence, &image(1, &[(7, b"a")])), Ok(true));
+    }
+    let last = most as u64;
+    writer.close(last, 2).unwrap();
+    assert!(capture.capture().is_ok());
+    assert_eq!(
+        writer.record(last + 1, &image(1, &[(7, b"a")])),
+        Err(Error::Limit)
+    );
+    assert_eq!(capture.capture(), Err(Error::Limit));
+
+    let limits = |events| StateLimits {
+        events,
+        ..StateLimits::default()
+    };
+    assert!(PolicyStateCapture::new(source(), limits(most)).is_ok());
+    assert!(matches!(
+        PolicyStateCapture::new(source(), limits(most + 1)),
+        Err(Error::Limit)
+    ));
+}
+
 #[test]
 fn source_bounds_never_leave_the_previous_snapshot_eligible_after_dropped_input() {
     let (capture, writer) = seeded(StateLimits {

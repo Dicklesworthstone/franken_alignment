@@ -73,7 +73,7 @@ impl PlanSource for Files<'_> {
     fn object(&mut self, _object_id: u64, _law: DecodeLaw) -> Option<(Vec<u8>, Vec<u8>)> {
         let packed = self.read("packed")?;
         let mut unpacked = Vec::new();
-        for pair in packed.chunks_exact(2) {
+        for pair in packed.as_chunks::<2>().0 {
             unpacked.resize(unpacked.len() + usize::from(pair[0]), pair[1]);
         }
         Some((packed, unpacked))

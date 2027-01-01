@@ -238,10 +238,10 @@ fn by_definition(
                         key: other,
                         revision,
                     } = *kind
+                        && other == key
+                        && (revision > seen || made(Mistake::AnOlderChangeCounts))
                     {
-                        if other == key && (revision > seen || made(Mistake::AnOlderChangeCounts)) {
-                            changes.add(*sum);
-                        }
+                        changes.add(*sum);
                     }
                 }
                 totals[proposal as usize][key as usize].add(held.times(changes));

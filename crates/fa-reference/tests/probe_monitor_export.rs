@@ -1,5 +1,4 @@
 #[path = "support/decoder_probe_campaign.rs"]
-#[allow(dead_code)]
 mod support;
 use fa_reference::Error;
 use fa_reference::action::consequence::activation::monitor::decoder::config::MAX_MONITOR_CONFIG_BYTES;

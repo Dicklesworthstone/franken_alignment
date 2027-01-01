@@ -4,7 +4,6 @@
 #![cfg(unix)]
 #![forbid(unsafe_code)]
 #[path = "support/learned_text_model.rs"]
-#[allow(dead_code)]
 mod numerical;
 
 use fa_reference::Error;

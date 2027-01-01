@@ -1,6 +1,5 @@
 //! Real checkpoint-file loading and fixed held-out campaign integration.
 #[path = "support/decoder_probe_campaign.rs"]
-#[allow(dead_code)]
 mod training;
 use fa_reference::Error;
 use fa_reference::action::consequence::activation::monitor::RefinementBudget;

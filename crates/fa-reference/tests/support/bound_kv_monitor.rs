@@ -1,7 +1,8 @@
 //! Complete byte vocabulary with the existing real, separable GQA K/V signal.
 #![allow(dead_code, unused_imports)]
+// Two of the files that include this one also call it `trained`.
+#[allow(clippy::module_inception)]
 #[path = "decoder_kv_probe_campaign.rs"]
-#[allow(dead_code)]
 pub mod trained;
 use fa_reference::action::consequence::activation::{
     monitor::decoder::sampled::generation::tokenizer::{ByteBpe, Merge, TokenBytes},

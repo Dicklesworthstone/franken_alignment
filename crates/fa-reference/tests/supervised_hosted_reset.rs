@@ -2,10 +2,8 @@
 #![cfg(unix)]
 #![forbid(unsafe_code)]
 #[path = "support/supervised_driver.rs"]
-#[allow(dead_code)]
 mod driving;
 #[path = "support/hosted_decoder.rs"]
-#[allow(dead_code)]
 mod numerical;
 use driving::{Rig, proposal, snapshot, target};
 use fa_reference::Error;

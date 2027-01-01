@@ -27,17 +27,23 @@ impl Tensor {
         match self.dtype.as_str() {
             "F32" => self
                 .bytes
-                .chunks_exact(4)
+                .as_chunks::<4>()
+                .0
+                .iter()
                 .map(|b| f32::from_le_bytes(b.try_into().unwrap()))
                 .collect(),
             "BF16" => self
                 .bytes
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .map(|b| f32::from_bits(u32::from(u16::from_le_bytes(b.try_into().unwrap())) << 16))
                 .collect(),
             "F16" => self
                 .bytes
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .map(|b| {
                     let word = u16::from_le_bytes(b.try_into().unwrap());
                     let exponent = i32::from((word >> 10) & 31);

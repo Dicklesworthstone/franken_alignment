@@ -2,7 +2,6 @@
 //! Host bytes and helper verdicts are fixtures, not a deployed inference host.
 
 #[path = "support/stream_fixture.rs"]
-#[allow(dead_code)]
 mod support;
 use fa_reference::Error;
 use fa_reference::action::consequence::activation::monitor::{

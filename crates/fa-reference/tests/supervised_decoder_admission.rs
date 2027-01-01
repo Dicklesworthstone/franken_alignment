@@ -1,10 +1,8 @@
 //! Numerical inference, socket helpers, original permits and endpoint recovery.
 #![cfg(unix)]
 #[path = "support/decoder_control.rs"]
-#[allow(dead_code)]
 mod control;
 #[path = "support/supervised_driver.rs"]
-#[allow(dead_code)]
 mod driver_support;
 use control::numerical::compute;
 use driver_support::{Rig, snapshot};

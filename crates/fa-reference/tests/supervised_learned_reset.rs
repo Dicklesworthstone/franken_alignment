@@ -6,7 +6,6 @@
 #[path = "support/supervised_learned.rs"]
 mod driving;
 #[path = "support/restart_model.rs"]
-#[allow(dead_code)]
 mod numerical;
 
 use driving::{Rig, proposal, snapshot, target};

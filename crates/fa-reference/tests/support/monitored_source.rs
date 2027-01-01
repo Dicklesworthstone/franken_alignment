@@ -1,7 +1,6 @@
 //! Synthetic numerical parameters/probes, not learned-detector qualification.
 #![allow(dead_code, unused_imports)]
 #[path = "decoder_fixture.rs"]
-#[allow(dead_code)]
 pub mod fixture;
 use fa_reference::action::consequence::activation::monitor::decoder::MonitoredDecoder;
 use fa_reference::action::consequence::activation::monitor::{RefinementBudget, RefinementMonitor};

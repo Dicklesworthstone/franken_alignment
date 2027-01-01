@@ -189,7 +189,9 @@ fn nonzero_multilayer_gqa_matches_independent_layer_major_full_sequence() {
             let encoded = image.layer(layer as u64 + 1).unwrap().encode().unwrap();
             let start = 156 + position * p.cache_width() * 8;
             let decoded: Vec<_> = encoded[start..start + p.cache_width() * 8]
-                .chunks_exact(4)
+                .as_chunks::<4>()
+                .0
+                .iter()
                 .map(|b| f32::from_le_bytes(b.try_into().unwrap()))
                 .collect();
             close(&decoded[..p.cache_width()], &keys[layer][position]);
