@@ -66,23 +66,26 @@ pub const EXPLICIT_FILES: [&str; 8] = [
 /// so a change to any of them changes what was compiled. They belong in the
 /// reviewed snapshot exactly as much as a `.rs` file.
 ///
-/// Sites, verified in source: `registry_negative_tests.rs` embeds `invariants`,
-/// `roadmap`, `claims`, `sources` and `founding_concordance`; `json_tests.rs`
-/// embeds `vocabulary`. The standing oversight replay example tests also embed
-/// the operator-facing dependency history from the top-level examples directory.
+/// `os_reach` follows every `include_str!` and `include_bytes!` in the code and
+/// refuses one whose file the snapshot does not name, and a test refuses a name
+/// here that no code compiles in. Until 2027-01-01 this list was only kept by
+/// hand, and three files that tests compile in were missing from it.
 ///
 /// `registry/dependency_policy.json` is deliberately **not** here and is not
 /// embedded anywhere: `main.rs` reads it at run time with `fs::read`, so it is
 /// operator input rather than a compile input. Excluding it, and the manifest
 /// itself, is what keeps this verifier free of self-reference.
-pub const EMBEDDED_INPUTS: [&str; 7] = [
+pub const EMBEDDED_INPUTS: [&str; 10] = [
     "examples/standing_oversight_dependency.json",
+    "registry/actor_surfaces.json",
     "registry/invariants.json",
     "registry/roadmap.json",
     "registry/claims.json",
     "registry/sources.json",
     "registry/founding_concordance.json",
     "registry/vocabulary.json",
+    "schemas/honeypot_campaign.schema.json",
+    "schemas/honeypot_reference.schema.json",
 ];
 
 // Hard ceilings. A caller cannot raise a bound past these, so a mistaken or
@@ -1488,9 +1491,12 @@ mod tests {
 
     #[test]
     fn embedded_compile_inputs_are_required_and_exclude_operator_data() {
-        assert_eq!(EMBEDDED_INPUTS.len(), 7);
+        assert_eq!(EMBEDDED_INPUTS.len(), 10);
         for expected in [
             "examples/standing_oversight_dependency.json",
+            "schemas/honeypot_campaign.schema.json",
+            "schemas/honeypot_reference.schema.json",
+            "registry/actor_surfaces.json",
             "registry/invariants.json",
             "registry/roadmap.json",
             "registry/claims.json",

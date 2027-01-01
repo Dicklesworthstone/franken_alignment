@@ -31,6 +31,21 @@ const EXECUTORS: [&str; 7] = [
     "tokio",
 ];
 
+/// Libraries of systems that this project isn't built for. Code for them is never linked.
+const ELSEWHERE: [&str; 8] = [
+    "advapi32",
+    "bcrypt",
+    "bcryptprimitives",
+    "kernel32",
+    "ole32",
+    "oleaut32",
+    "time_service_ndk",
+    "zircon",
+];
+
+/// What the code of a package or of its build script can have words for.
+const REACHES: [&str; 4] = ["environment", "files", "internet", "programs"];
+
 /// What somebody has to answer for before a selection may come in.
 const OBSTACLES: [&str; 5] = [
     "second_executor",
@@ -46,8 +61,8 @@ type Object = BTreeMap<String, Json>;
 struct Package<'a> {
     name: &'a str,
     outside: bool,
-    /// In the order of `OBSTACLES`.
-    obstacles: [bool; 5],
+    /// In the order of `OBSTACLES`, first on Linux and then on a Mac.
+    obstacles: [[bool; 5]; 2],
 }
 
 fn package<'a>(
@@ -69,6 +84,12 @@ fn package<'a>(
             "proc_macro",
             "native_library",
             "forbids_unsafe",
+            "other_languages",
+            "build_tools",
+            "links",
+            "compiled_files",
+            "code_for",
+            "build_script_code_for",
         ],
     )?;
     let word = |name: &str| nonblank(field(row, name, path)?, &format!("{path}.{name}"));
@@ -77,6 +98,7 @@ fn package<'a>(
             .as_bool()
             .ok_or_else(|| format!("{path}.{name} must be true or false"))
     };
+    let names = |name: &str| string_set(row, name, &format!("{path}.{name}"));
     let (id, name, version, source) = (
         word("id")?,
         word("name")?,
@@ -110,11 +132,14 @@ fn package<'a>(
     if id != expected {
         return Err(format!("{path}.id must be `{expected}`, found `{id}`"));
     }
-    // Unknown is allowed here and only here: the graph does not need the sources.
-    match field(row, "forbids_unsafe", path)? {
-        Json::Bool(_) => {}
-        Json::Null if !outside => {}
-        _ => return Err(format!("{path}.forbids_unsafe must be true or false")),
+    flag("forbids_unsafe")?;
+    for list in ["code_for", "build_script_code_for"] {
+        if let Some(other) = names(list)?
+            .iter()
+            .find(|reach| !REACHES.contains(&reach.as_str()))
+        {
+            return Err(format!("{path}.{list}: `{other}` is none of {REACHES:?}"));
+        }
     }
     let executor = EXECUTORS.contains(&name);
     let native = match field(row, "native_library", path)? {
@@ -124,19 +149,36 @@ fn package<'a>(
             true
         }
     };
+    let (script, macros) = (flag("build_script")?, flag("proc_macro")?);
+    // Cargo itself compiles and links only Rust. Everything else needs a build script.
+    let mut compiles = false;
+    for list in ["other_languages", "build_tools", "compiled_files"] {
+        compiles |= !names(list)?.is_empty() && script;
+    }
+    let links = names("links")?;
+    let links = |mac: bool| {
+        links.iter().any(|library| {
+            !ELSEWHERE.contains(&library.as_str()) && (mac || !library.starts_with("framework:"))
+        })
+    };
+    // rayon-core says `links` in its manifest only so that a build holds it once.
+    let foreign = compiles || (native && !executor) || name == "libc" || name.ends_with("-sys");
+    let approved = approved.contains(&(name, version, checksum.as_str().unwrap_or_default()));
+    let obstacles = [false, true].map(|mac| {
+        [
+            executor,
+            foreign || links(mac),
+            script,
+            macros,
+            outside && !approved,
+        ]
+    });
     Ok((
         id,
         Package {
             name,
             outside,
-            obstacles: [
-                executor,
-                !executor && (native || name == "libc" || name.ends_with("-sys")),
-                flag("build_script")?,
-                flag("proc_macro")?,
-                outside
-                    && !approved.contains(&(name, version, checksum.as_str().unwrap_or_default())),
-            ],
+            obstacles,
         },
     ))
 }
@@ -159,10 +201,15 @@ fn approved(policy: &Object) -> Result<BTreeSet<(&str, &str, &str)>, String> {
 }
 
 /// The package names per obstacle, as they follow from the table.
-fn obstacles(closure: &Object, packages: &BTreeMap<&str, Package<'_>>) -> [BTreeSet<String>; 5] {
+fn obstacles(
+    closure: &Object,
+    packages: &BTreeMap<&str, Package<'_>>,
+    target: &str,
+) -> [BTreeSet<String>; 5] {
+    let system = usize::from(target.ends_with("-apple-darwin"));
     let mut found: [BTreeSet<String>; 5] = Default::default();
     for package in closure.keys().filter_map(|id| packages.get(id.as_str())) {
-        for (names, stands) in found.iter_mut().zip(package.obstacles) {
+        for (names, stands) in found.iter_mut().zip(package.obstacles[system]) {
             if stands {
                 names.insert(package.name.to_owned());
             }
@@ -188,7 +235,7 @@ pub fn check(policy: &Json, inventory: &Json) -> Result<String, String> {
             "packages",
         ],
     )?;
-    exact_text(root, "schema", "fa.foundation-closures/1", "$")?;
+    exact_text(root, "schema", "fa.foundation-closures/2", "$")?;
     for name in ["collected_on", "collected_by", "cargo"] {
         nonblank(field(root, name, "$")?, &format!("$.{name}"))?;
     }
@@ -302,7 +349,7 @@ pub fn check(policy: &Json, inventory: &Json) -> Result<String, String> {
         let claimed_path = format!("{path}.in_the_way");
         let claimed = object(field(row, "in_the_way", &path)?, &claimed_path)?;
         exact_keys(claimed, &claimed_path, &OBSTACLES)?;
-        for (name, expected) in OBSTACLES.iter().zip(obstacles(closure, &packages)) {
+        for (name, expected) in OBSTACLES.iter().zip(obstacles(closure, &packages, target)) {
             let path = format!("{claimed_path}.{name}");
             if string_set(claimed, name, &path)? != expected {
                 return Err(format!("{path} must be {expected:?}"));

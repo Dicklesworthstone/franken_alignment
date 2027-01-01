@@ -63,6 +63,7 @@ const SNAPSHOT_PATHS: &[&str] = &[
     "crates/fa-reference/src/lib.rs",
     "crates/fa-reference/tests/reference.rs",
     "examples/standing_oversight_dependency.json",
+    "registry/actor_surfaces.json",
     "registry/claims.json",
     "registry/founding_concordance.json",
     "registry/invariants.json",
@@ -70,6 +71,8 @@ const SNAPSHOT_PATHS: &[&str] = &[
     "registry/sources.json",
     "registry/vocabulary.json",
     "rust-toolchain.toml",
+    "schemas/honeypot_campaign.schema.json",
+    "schemas/honeypot_reference.schema.json",
     "xtask/Cargo.toml",
     "xtask/src/main.rs",
     "xtask/tests/reference.rs",
@@ -166,6 +169,9 @@ impl Sandbox {
             ("registry/roadmap.json", ROADMAP),
             ("registry/sources.json", SOURCES),
             ("registry/vocabulary.json", VOCABULARY),
+            ("registry/actor_surfaces.json", b"{}\n".as_slice()),
+            ("schemas/honeypot_campaign.schema.json", b"{}\n".as_slice()),
+            ("schemas/honeypot_reference.schema.json", b"{}\n".as_slice()),
         ] {
             self.write_bytes(path, contents);
         }

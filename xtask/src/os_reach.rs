@@ -293,8 +293,10 @@ struct Declared<'a> {
 struct Contribution<'a> {
     code: Vec<RustToken<'a>>,
     modules: Vec<Declared<'a>>,
-    /// With `true`, seen from the folder of the package.
+    /// Rust code. With `true`, seen from the folder of the package.
     includes: Vec<(String, bool)>,
+    /// Files whose bytes are compiled in, named in the same way.
+    embeds: Vec<(String, bool)>,
 }
 
 impl<'a> Contribution<'a> {
@@ -343,6 +345,12 @@ impl<'a> Contribution<'a> {
                 [Word("include"), Punctuation('!'), Punctuation(_), rest @ ..] => {
                     found.includes.push(included(rest)?);
                 }
+                [
+                    Word("include_str" | "include_bytes"),
+                    Punctuation('!'),
+                    Punctuation(_),
+                    rest @ ..,
+                ] => found.embeds.push(included(rest)?),
                 [Punctuation('{'), ..] => depth += 1,
                 [Punctuation('}'), ..] => {
                     if inside.last().is_some_and(|(_, _, at)| *at == depth) {
@@ -359,7 +367,8 @@ impl<'a> Contribution<'a> {
     }
 }
 
-/// The file in `include!("…")` or `include!(concat!(env!("CARGO_MANIFEST_DIR"), "/…"))`.
+/// The file in `include!("…")` or `include!(concat!(env!("CARGO_MANIFEST_DIR"), "/…"))`,
+/// and in the same forms of `include_str!` and `include_bytes!`.
 fn included(argument: &[RustToken<'_>]) -> Result<(String, bool), String> {
     match argument {
         [Text(file), Punctuation(_), ..] => Ok(((*file).to_owned(), false)),
@@ -378,7 +387,7 @@ fn included(argument: &[RustToken<'_>]) -> Result<(String, bool), String> {
             Punctuation(')'),
             ..,
         ] => Ok((file.trim_start_matches('/').to_owned(), true)),
-        _ => Err("`include!` names its file in a way that this check cannot follow".into()),
+        _ => Err("an include names its file in a way that this check cannot follow".into()),
     }
 }
 
@@ -404,6 +413,16 @@ impl Place {
         };
         let parts: Vec<&str> = self.file.split('/').take(depth).collect();
         parts.join("/")
+    }
+
+    /// Where a file lies that this one includes.
+    fn included(&self, (file, from_package): &(String, bool)) -> Result<String, String> {
+        let folder = if *from_package {
+            self.package()
+        } else {
+            self.folder().to_owned()
+        };
+        join(&folder, file).ok_or_else(|| format!("{}: cannot follow an include", self.file))
     }
 
     fn module(&self, declared: &Declared<'_>, files: &BTreeSet<&str>) -> Option<Self> {
@@ -489,12 +508,12 @@ pub(crate) fn roots(metadata: &[u8]) -> Result<BTreeMap<String, bool>, String> {
 }
 
 /// Follows the modules from `roots` in a build with or without tests, and shows each
-/// file that belongs to it to `visit`.
-fn follow<'a>(
-    roots: impl Iterator<Item = &'a String>,
+/// file that belongs to it to `visit`, with the files whose bytes it compiles in.
+fn follow<'a, 'r>(
+    roots: impl Iterator<Item = &'r String>,
     tests: bool,
     sources: &'a BTreeMap<&'a str, String>,
-    mut visit: impl FnMut(&'a str, &[RustToken<'_>]),
+    mut visit: impl FnMut(&'a str, &[RustToken<'_>], Vec<String>),
 ) -> Result<(), String> {
     let files: BTreeSet<&str> = sources.keys().copied().collect();
     let mut waiting: Vec<Place> = roots
@@ -512,21 +531,20 @@ fn follow<'a>(
             .get_key_value(place.file.as_str())
             .ok_or_else(|| format!("{} is not a reviewed Rust file", place.file))?;
         let found = Contribution::of(source, tests).map_err(|error| format!("{file}: {error}"))?;
-        visit(file, &found.code);
+        let embeds: Result<Vec<String>, String> = found
+            .embeds
+            .iter()
+            .map(|embed| place.included(embed))
+            .collect();
+        visit(file, &found.code, embeds?);
         for declared in &found.modules {
             waiting.push(place.module(declared, &files).ok_or_else(|| {
                 format!("{file}: cannot find the file of `mod {}`", declared.name)
             })?);
         }
-        for (include, from_package) in &found.includes {
-            let folder = if *from_package {
-                place.package()
-            } else {
-                place.folder().to_owned()
-            };
+        for include in &found.includes {
             waiting.push(Place {
-                file: join(&folder, include)
-                    .ok_or_else(|| format!("{file}: cannot follow `include!`"))?,
+                file: place.included(include)?,
                 beside: true,
             });
         }
@@ -558,11 +576,28 @@ fn listed(policy: &Json) -> Result<BTreeMap<Reach, BTreeSet<&str>>, String> {
     Ok(lists)
 }
 
-/// Compares the policy with the code. `sources` holds every reviewed Rust file.
+/// Every Rust file that a build with tests compiles, and every other file whose bytes
+/// it compiles in, each with one Rust file that does so.
+pub(crate) fn compiled<'a>(
+    roots: &BTreeMap<String, bool>,
+    sources: &'a BTreeMap<&'a str, String>,
+) -> Result<(BTreeSet<&'a str>, BTreeMap<String, &'a str>), String> {
+    let mut rust = BTreeSet::from([COMPILED_BY_A_TEST]);
+    let mut embedded = BTreeMap::new();
+    follow(roots.keys(), true, sources, |file, _, embeds| {
+        rust.insert(file);
+        embedded.extend(embeds.into_iter().map(|embed| (embed, file)));
+    })?;
+    Ok((rust, embedded))
+}
+
+/// Compares the policy with the code. `sources` holds every reviewed Rust file, and
+/// `reviewed` names every file of the snapshot.
 pub(crate) fn check(
     policy: &Json,
     roots: &BTreeMap<String, bool>,
     sources: &BTreeMap<&str, String>,
+    reviewed: &BTreeSet<&str>,
 ) -> Result<String, String> {
     let mut problems = Vec::new();
     for (file, source) in sources {
@@ -575,12 +610,16 @@ pub(crate) fn check(
             }
         }
     }
-    let mut compiled = BTreeSet::from([COMPILED_BY_A_TEST]);
-    follow(roots.keys(), true, sources, |file, _| {
-        compiled.insert(file);
-    })?;
-    for file in sources.keys().filter(|file| !compiled.contains(*file)) {
+    let (rust, embedded) = compiled(roots, sources)?;
+    for file in sources.keys().filter(|file| !rust.contains(*file)) {
         problems.push(format!("nothing compiles {file}, so no test in it runs"));
+    }
+    for (embed, file) in &embedded {
+        if !reviewed.contains(embed.as_str()) {
+            problems.push(format!(
+                "{file} compiles in {embed}, which the reviewed snapshot does not name"
+            ));
+        }
     }
     let programs = roots.iter().filter(|(_, program)| **program);
     let mut found: BTreeMap<Reach, BTreeSet<&str>> = BTreeMap::new();
@@ -588,7 +627,7 @@ pub(crate) fn check(
         programs.map(|(file, _)| file),
         false,
         sources,
-        |file, code| {
+        |file, code, _| {
             for reach in Reach::ALL {
                 if reach.found_in(code) {
                     found.entry(reach).or_default().insert(file);
@@ -615,8 +654,9 @@ pub(crate) fn check(
     }
     if problems.is_empty() {
         Ok(format!(
-            "{} Rust files, all of them compiled and none with internet; outside tests {}",
+            "{} Rust files, all of them compiled and none with internet; {} other files compiled in, all reviewed; outside tests {}",
             sources.len(),
+            embedded.len(),
             counts.join(", ")
         ))
     } else {

@@ -55,8 +55,8 @@ pub(super) fn expected_header(context: ExpectedContext) -> Result<Vec<u8>, Verif
             "this verifier profile supports configured histories of at most 128 MiB",
         ));
     }
-    if let Some(reserve) = context.recovery {
-        if reserve.records == 0
+    if let Some(reserve) = context.recovery
+        && (reserve.records == 0
             || reserve.records > limits.max_records
             || reserve
                 .records
@@ -64,13 +64,12 @@ pub(super) fn expected_header(context: ExpectedContext) -> Result<Vec<u8>, Verif
                 .is_none_or(|minimum| reserve.bytes < minimum)
             || 120_u64
                 .checked_add(reserve.bytes)
-                .is_none_or(|minimum| minimum > limits.max_total_bytes)
-        {
-            return Err(VerifyError::context(
-                ErrorKind::InvalidContext,
-                "recovery capacity must fit both independently selected lifetime dimensions",
-            ));
-        }
+                .is_none_or(|minimum| minimum > limits.max_total_bytes))
+    {
+        return Err(VerifyError::context(
+            ErrorKind::InvalidContext,
+            "recovery capacity must fit both independently selected lifetime dimensions",
+        ));
     }
     let mut bytes = Vec::with_capacity(if context.recovery.is_some() { 120 } else { 84 });
     bytes.extend_from_slice(b"FARJ\0\0\0");

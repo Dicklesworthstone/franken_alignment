@@ -69,7 +69,7 @@ fn identity(value: &Json, name: &'static str) -> Result<[u8; 32], Failure> {
         _ => unreachable!("all identity bytes were checked before conversion"),
     };
     let mut bytes = [0; 32];
-    for (output, pair) in bytes.iter_mut().zip(text.as_bytes().chunks_exact(2)) {
+    for (output, pair) in bytes.iter_mut().zip(text.as_bytes().as_chunks::<2>().0) {
         *output = (digit(pair[0]) << 4) | digit(pair[1]);
     }
     Ok(bytes)

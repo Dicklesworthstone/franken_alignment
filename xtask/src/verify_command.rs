@@ -106,7 +106,7 @@ fn parse_arguments(arguments: &[OsString]) -> Result<Arguments, Failure> {
     let mut context = None;
     let mut journal = None;
     let mut anchor = None;
-    for pair in arguments[1..].chunks_exact(2) {
+    for pair in arguments[1..].as_chunks::<2>().0 {
         let slot = match pair[0].to_str() {
             Some("--context") => &mut context,
             Some("--journal") => &mut journal,

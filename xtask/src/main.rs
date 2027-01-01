@@ -438,7 +438,8 @@ fn check_admission(root: &Path, snapshot: &source_snapshot::Manifest) -> Result<
     println!("PASS unpacked_packages: {unpacked}");
     let policy = json::parse(&bytes, json::Limits::default())
         .map_err(|error| format!("Invalid dependency policy: {error}"))?;
-    let reach = os_reach::check(&policy, &roots, &rust_sources(root, snapshot)?)?;
+    let reviewed = snapshot.files().collect();
+    let reach = os_reach::check(&policy, &roots, &rust_sources(root, snapshot)?, &reviewed)?;
     println!("PASS code_reach: {reach}");
     let inventory = fs::read(root.join(foundation_closures::FILE))
         .map_err(|error| format!("Cannot read {}: {error}", foundation_closures::FILE))?;

@@ -70,7 +70,48 @@ fn a_gap_a_wrong_name_or_a_hidden_fact_is_refused() {
         assert_ne!(changed, inventory, "nothing was changed");
         check(&policy, &changed).expect_err("one change is one too many")
     };
-    let cases: [(&str, Change, &str); 17] = [
+    let cases: [(&str, Change, &str); 22] = [
+        (
+            "C and assembly that nobody mentions",
+            |root| {
+                let row = object(row(root, "packages", "name", "blake3"));
+                row.insert("other_languages".to_owned(), Json::Array(Vec::new()));
+                row.insert("build_tools".to_owned(), Json::Array(Vec::new()));
+            },
+            "in_the_way.foreign_code must be",
+        ),
+        (
+            "C in a package that had none",
+            |root| {
+                let row = object(row(root, "packages", "name", "portable-atomic"));
+                row.insert("other_languages".to_owned(), Json::Array(vec![word("C")]));
+            },
+            "in_the_way.foreign_code must be",
+        ),
+        (
+            "a framework of a Mac that nobody mentions",
+            |root| {
+                let row = object(row(root, "packages", "name", "objc2-io-kit"));
+                row.insert("links".to_owned(), Json::Array(Vec::new()));
+            },
+            "in_the_way.foreign_code must be",
+        ),
+        (
+            "a reach with a name that nobody knows",
+            |root| {
+                let row = object(row(root, "packages", "name", "slab"));
+                row.insert("code_for".to_owned(), Json::Array(vec![word("network")]));
+            },
+            "code_for: `network` is none of",
+        ),
+        (
+            "nobody looked at what the build script can reach",
+            |root| {
+                let row = object(row(root, "packages", "name", "portable-atomic"));
+                row.remove("build_script_code_for");
+            },
+            "missing fields [build_script_code_for]",
+        ),
         (
             "nobody owns it",
             |root| {

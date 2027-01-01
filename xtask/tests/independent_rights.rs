@@ -410,7 +410,7 @@ impl Read for Fragmented<'_> {
             return Ok(0);
         }
         self.calls += 1;
-        if self.calls % 3 == 0 {
+        if self.calls.is_multiple_of(3) {
             return Err(io::ErrorKind::Interrupted.into());
         }
         let count = output.len().min(self.quantum).min(self.remaining.len());

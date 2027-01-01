@@ -378,17 +378,16 @@ pub(super) fn verify<J: Read, A: Read>(
         prefix.compare(&length, Some(next_sequence), budget)?;
         prefix.compare(&frame, Some(next_sequence), budget)?;
         let event = wire::decode_event(&body[12..], start + 16, next_sequence)?;
-        if let Some(reserve) = expected.recovery {
-            if !event.recovery_eligible()
-                && (head.sequence >= expected.limits.max_records - reserve.records
-                    || end > expected.limits.max_total_bytes - reserve.bytes)
-            {
-                return Err(VerifyError::at(
-                    ErrorKind::LimitExceeded,
-                    at,
-                    "ordinary event would consume the independently reserved recovery tail",
-                ));
-            }
+        if let Some(reserve) = expected.recovery
+            && !event.recovery_eligible()
+            && (head.sequence >= expected.limits.max_records - reserve.records
+                || end > expected.limits.max_total_bytes - reserve.bytes)
+        {
+            return Err(VerifyError::at(
+                ErrorKind::LimitExceeded,
+                at,
+                "ordinary event would consume the independently reserved recovery tail",
+            ));
         }
         ledger.apply(
             event,

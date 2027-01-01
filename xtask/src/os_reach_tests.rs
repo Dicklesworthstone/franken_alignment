@@ -1,8 +1,8 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 
 use crate::json::{Json, Limits, parse};
-use crate::os_reach::{Reach, check, roots};
+use crate::os_reach::{Reach, check, compiled, roots};
 use crate::source_snapshot;
 
 const LINUX: &str = "x86_64-unknown-linux-gnu";
@@ -26,14 +26,25 @@ fn policy_with_readers(
 
 /// Checks a tree that begins at `src/lib.rs`.
 fn tree(policy: &Json, files: &[(&'static str, &str)]) -> Result<String, String> {
-    let sources = files
+    tree_with(policy, files, &[])
+}
+
+/// The same with files in the snapshot that are not Rust.
+fn tree_with(
+    policy: &Json,
+    files: &[(&'static str, &str)],
+    data: &[&'static str],
+) -> Result<String, String> {
+    let sources: BTreeMap<&str, String> = files
         .iter()
         .map(|(file, source)| (*file, (*source).to_owned()))
         .collect();
+    let reviewed = sources.keys().chain(data).copied().collect();
     check(
         policy,
         &BTreeMap::from([("src/lib.rs".to_owned(), true)]),
         &sources,
+        &reviewed,
     )
 }
 
@@ -272,7 +283,7 @@ fn modules_are_found_where_the_compiler_looks_for_them() {
         assert_eq!(
             tree(&policy(&[], &[], &[reached]), &files),
             Ok(format!(
-                "{} Rust files, all of them compiled and none with internet; outside tests changes_files 0, opens_sockets 0, starts_programs 1, reads_files 0",
+                "{} Rust files, all of them compiled and none with internet; 0 other files compiled in, all reviewed; outside tests changes_files 0, opens_sockets 0, starts_programs 1, reads_files 0",
                 files.len()
             )),
             "{label}"
@@ -309,6 +320,44 @@ fn modules_are_found_where_the_compiler_looks_for_them() {
 }
 
 #[test]
+fn a_file_that_is_compiled_in_must_be_a_reviewed_one() {
+    let nothing = policy(&[], &[], &[]);
+    let beside = "const A: &str = include_str!(\"data/a.json\");";
+    let above =
+        "#[cfg(test)]\nmod tests { const A: &[u8] = include_bytes!(\"../shared/a.json\"); }";
+    let package =
+        "const A: &[u8] = include_bytes!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/a.json\"));";
+    for (source, data) in [
+        (beside, "src/data/a.json"),
+        // What only a test compiles in is part of what the official check judges, too.
+        (above, "shared/a.json"),
+        (package, "src/a.json"),
+    ] {
+        let files = [("src/lib.rs", source)];
+        let passed = tree_with(&nothing, &files, &[data]).expect(source);
+        assert!(passed.contains("; 1 other files compiled in, all reviewed;"));
+        let refusal = tree_with(&nothing, &files, &["a.json", "src/b.json"]).unwrap_err();
+        assert!(
+            refusal.ends_with(&format!(
+                "src/lib.rs compiles in {data}, which the reviewed snapshot does not name"
+            )),
+            "{refusal}"
+        );
+    }
+    for source in [
+        "const A: &str = include_str!(concat!(\"a\", \".json\"));",
+        "const A: &str = include_str!(\"../../a.json\");",
+    ] {
+        let refusal = tree_with(&nothing, &[("src/lib.rs", source)], &["a.json"]).unwrap_err();
+        assert!(refusal.contains("cannot follow"), "{refusal}");
+    }
+    // A comment and a text compile nothing in.
+    let words = "// include_str!(\"a\")\nconst A: &str = \"include_bytes!(\\\"a\\\")\";";
+    let passed = tree(&nothing, &[("src/lib.rs", words)]).unwrap();
+    assert!(passed.contains("; 0 other files compiled in"));
+}
+
+#[test]
 fn a_list_must_name_every_file_and_no_other() {
     let files = [("src/lib.rs", "fn f() { fs::write(p, b); }")];
     assert!(tree(&policy(&["src/lib.rs"], &[], &[]), &files).is_ok());
@@ -340,7 +389,7 @@ fn a_file_that_nothing_compiles_is_refused() {
             ("crates/a/src/lib.rs".to_owned(), true),
             ("crates/a/tests/t.rs".to_owned(), false),
         ]);
-        check(&nothing, &roots, &sources)
+        check(&nothing, &roots, &sources, &BTreeSet::new())
     };
     let lib = "#[cfg(test)]\n#[path = \"deep\"]\nmod tests_of_deep { mod tests; }";
     let test = "include!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/shared/fixture.rs\"));";
@@ -358,7 +407,15 @@ fn a_file_that_nothing_compiles_is_refused() {
     }
 }
 
-fn real() -> (Json, BTreeMap<String, bool>, BTreeMap<String, String>) {
+/// The policy, where Cargo begins, the Rust files and all files of the snapshot.
+type Workspace = (
+    Json,
+    BTreeMap<String, bool>,
+    BTreeMap<String, String>,
+    BTreeSet<String>,
+);
+
+fn real() -> Workspace {
     let root = crate::workspace_root().expect("actual invocation workspace");
     let read = |file: &str| fs::read(root.join(file)).expect("a file of the workspace");
     let policy = parse(&read("registry/dependency_policy.json"), Limits::default()).unwrap();
@@ -374,20 +431,22 @@ fn real() -> (Json, BTreeMap<String, bool>, BTreeMap<String, String>) {
         .into_iter()
         .map(|(file, source)| (file.to_owned(), source))
         .collect();
-    (policy, roots(&metadata).unwrap(), sources)
+    let reviewed = snapshot.files().map(str::to_owned).collect();
+    (policy, roots(&metadata).unwrap(), sources, reviewed)
 }
 
 #[test]
 fn the_real_code_matches_the_real_policy_and_one_change_does_not() {
     const LIBRARY: &str = "crates/fa-reference/src/round.rs";
-    let (policy, roots, sources) = real();
+    let (policy, roots, sources, reviewed) = real();
+    let reviewed: BTreeSet<&str> = reviewed.iter().map(String::as_str).collect();
     let verdict = |file: &str, added: &str| {
         let mut sources: BTreeMap<&str, String> = sources
             .iter()
             .map(|(file, source)| (file.as_str(), source.clone()))
             .collect();
         sources.get_mut(file).expect("a real file").push_str(added);
-        check(&policy, &roots, &sources)
+        check(&policy, &roots, &sources, &reviewed)
     };
     let programs = roots.values().filter(|program| **program).count();
     assert_eq!(programs, 26, "{roots:?}");
@@ -412,10 +471,31 @@ fn the_real_code_matches_the_real_policy_and_one_change_does_not() {
         .collect();
     let main = unregistered.get_mut("xtask/src/main.rs").unwrap();
     *main = main.replace("mod os_reach_tests;", "mod json_tests;");
-    let refusal = check(&policy, &roots, &unregistered).unwrap_err();
+    let refusal = check(&policy, &roots, &unregistered, &reviewed).unwrap_err();
     assert!(
         refusal.ends_with("nothing compiles xtask/src/os_reach_tests.rs, so no test in it runs")
     );
+
+    // Each file that lies outside the scanned folders is named because code compiles it
+    // in. Without one of them in the snapshot, the same code is refused.
+    let borrowed: BTreeMap<&str, String> = sources
+        .iter()
+        .map(|(file, source)| (file.as_str(), source.clone()))
+        .collect();
+    let (_, embedded) = compiled(&roots, &borrowed).unwrap();
+    let outside = source_snapshot::EMBEDDED_INPUTS;
+    let mut fewer = reviewed.clone();
+    for named in outside {
+        assert!(embedded.contains_key(named), "no code compiles in {named}");
+        assert!(fewer.remove(named), "{named} is not in the snapshot");
+    }
+    let refusal = check(&policy, &roots, &borrowed, &fewer).unwrap_err();
+    let refused = "which the reviewed snapshot does not name";
+    assert_eq!(refusal.matches(refused).count(), outside.len(), "{refusal}");
+    for named in outside {
+        let line = format!("{} compiles in {named}, {refused}", embedded[named]);
+        assert!(refusal.contains(&line), "{refusal}");
+    }
 
     // The internet is refused in tests as well, and so is a name lookup.
     for (file, added) in [
