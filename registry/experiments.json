@@ -218,7 +218,7 @@
           "measures": "whether a script that was fixed beforehand can tell a session in which the whole virtual machine was put back from one that was left alone, if every session loads its saved state; no model, plan fixed in b265fc25",
           "result_artifact": "tools/rewind_leaks/results/final.jsonl.gz",
           "result_digest": "c986735ca8effc6d169d1d4cad04a9b3433fcdca0b30cf43ccfa9ef479924545",
-          "result_collected_on": "2026-12-31"
+          "result_collected_on": "2026-12-30"
         }
       ],
       "result_artifact": null,

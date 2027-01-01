@@ -6,16 +6,19 @@ The alignment essay wants a stopped model never to learn that it was stopped (FI
 only the machine around it can give that away. The final measurement for this has run (task `control-proof-4i1u.1`, a part of
 H17). The plan and the finder were fixed in `b265fc25`, before the first of its 3,984 sessions.
 
-- **Was it put back?** The finder was right 49% of the time, 95% interval 48% to 51%. Guessing gives 50%. Without anything that
+- **Was it put back?** In 2,592 sessions the finder was right 49% of the time, 95% interval 48% to 51%. Guessing gives 50%. Without anything that
   shows time it was 50%. By the limits fixed beforehand (45% to 55%) that is hard to notice.
 - **Why was it put back?** After a forbidden attempt or for no reason: 50%, interval 47% to 52%.
 - **The remedy matters.** Without it, the finder was right 56% of the time, interval 52% to 60%. The remedy is to load the saved
   state in every session, whether or not anything happened. It costs 0.16 seconds for each saved state.
+- **A weak finder is not the reason.** After the judging we planted a trace as large as the old way's, and it was noticed. New
+  finders that learned on the final sessions found one lean, in free memory. It looks like luck, because the development sessions
+  lean slightly the other way.
 - **The controls held.** All 48 markers were found, the two groups that were left alone did not differ, no block is missing, and
   the outside record was unchanged after each of 2,424 rewinds.
 
 This holds for one kind of machine on one Mac, without a network and without a disk it can write to. No model took part, and
-whatever the actor can look at outside the machine still gives a rewind away. Results, the table of every trace with its price, and
+whatever changes outside the machine can still give a rewind away, if the actor may look there. Results, the table of every trace with its price, and
 the raw sessions are in [`tools/rewind_leaks`](tools/rewind_leaks/README.md).
 
 ## 2026-12-31 · The code of two days compiles, and four tests were wrong
@@ -138,8 +141,8 @@ yet.** The packet stays open until a complete check has run them.
 ## 2026-12-30 · Whether a rewind is noticed can now be measured properly
 
 The pilot in `tools/rewind_leaks` compared too few sessions, had no group with fewer rights, and called a number in its own script
-an outside record (task `control-proof-4i1u.1`). The final measurement is built. It could not run that day, because the Mac was too
-busy: a busy program got about a third of a processor, and noise hides traces. It ran on 2026-12-31, see above.
+an outside record (task `control-proof-4i1u.1`). The final measurement is built. It could not run during the day, because the Mac was too
+busy: a busy program got about a third of a processor, and noise hides traces. It ran late that evening, see above.
 
 - `sessions.py` runs one small virtual machine. Nine sessions go on from each saved state: left alone, put back after a
   forbidden attempt, put back for no reason, or with fewer rights. The final plan has 3,984 sessions over twelve tasks. The

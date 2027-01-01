@@ -2,11 +2,11 @@
 
 ## 2026-12-31 · An AI's machine can be put back without leaving a trace that our test finds
 
-If an AI tries something forbidden, its whole machine can be put back to an earlier moment. In 3,984 sessions, a program that was
+If an AI tries something forbidden, its whole machine can be put back to an earlier moment. In 2,592 sessions, a program that was
 fixed beforehand could not tell whether that had happened: it was right 49% of the time, and guessing gives 50%. One step makes the
 difference: the saved state has to be loaded in every session, also when nothing happened. Without that step the program was right
-56% of the time. This is one kind of machine on one computer, and no AI took part. Anything the AI can see outside its machine still
-tells it.
+56% of the time. This is one kind of machine on one computer, and no AI took part. Anything that changes outside its
+machine can still tell it, if it may look there.
 
 ## 2026-12-31 · The new code compiles
 

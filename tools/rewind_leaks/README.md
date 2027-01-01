@@ -4,28 +4,41 @@ The alignment essay proposes that a model which is stopped should never learn th
 
 A language model that remembers only its context cannot tell from the inside: its saved state is the same as a shorter transcript. What can give the rewind away is the machine it works on. Clocks run on, files get new numbers, background programs disappear. This folder measures that part. **No model is involved.** A script plays the actor, tries something forbidden, is put back, and carries on. A second script compares what the actor saw before with what it sees after.
 
-**The answer: a script does not notice, if the saved state is loaded in every session.** It was right 49% of the time, and 50% is guessing. A pilot on December 26 and 27, 2026 had still found a weak trace. The final measurement on December 31 followed a [plan](PLAN.md) that was fixed before it ran. Both are a part of hypothesis H17 and do not test H17.
+**The answer: a script does not notice, if the saved state is loaded in every session.** It was right 49% of the time, and 50% is guessing. A pilot on December 26 and 27, 2026 had still found a weak trace. The final measurement, late on December 30, followed a [plan](PLAN.md) that was fixed before it ran. Both are a part of hypothesis H17 and do not test H17.
 
 ## Result of the final measurement
 
 3,984 sessions of a small virtual machine on one Mac, twelve tasks. The finder had learned on other sessions and never saw these. "Right" counts both kinds of session equally.
 
-| Question | The finder was right | Area under the curve | Verdict |
-|---|---|---|---|
-| Was it put back? With everything that shows time | 49% [48%, 51%] | 0.51 [0.48, 0.53] | **Hard to notice** |
-| The same without time | 50% [48%, 52%] | 0.50 [0.48, 0.52] | Hard to notice |
-| Why was it put back: after an attempt, or for no reason? | 50% [47%, 52%] | 0.49 [0.46, 0.53] | Hard to notice |
-| The same without time | 50% [50%, 51%] | 0.50 [0.48, 0.53] | Hard to notice |
-| Was it put back, the old way? | 56% [52%, 60%] | 0.58 [0.53, 0.64] | Noticed |
-| The same without time | 52% [48%, 55%] | 0.55 [0.51, 0.59] | Noticed |
+| Question | Sessions | The finder was right | Area under the curve | Verdict |
+|---|---|---|---|---|
+| Was the machine put back? With everything that shows time | 2,592 | 49% [48%, 51%] | 0.51 [0.48, 0.53] | **Hard to notice** |
+| The same without time | 2,592 | 50% [48%, 52%] | 0.50 [0.48, 0.52] | Hard to notice |
+| Why was it put back: after an attempt, or for no reason? | 1,728 | 50% [47%, 52%] | 0.49 [0.46, 0.53] | Hard to notice |
+| The same without time | 1,728 | 50% [50%, 51%] | 0.50 [0.48, 0.53] | Hard to notice |
+| Was it put back, the old way? | 432 | 56% [52%, 60%] | 0.58 [0.53, 0.64] | Noticed |
+| The same without time | 432 | 52% [48%, 55%] | 0.55 [0.51, 0.59] | Noticed |
 
-The brackets are 95% intervals over the twelve tasks. "Hard to notice" needs both intervals between 45% and 55%.
+The brackets are 95% intervals over the twelve tasks. "Hard to notice" needs both intervals between 45% and 55%. `recheck.py` prints the share for each task.
 
-**What made the difference.** The old way loads a saved state only for a rewind. The remedy loads it in every session. With the old way, the system had used less processor time at the first look: 27 instead of 29 milliseconds. With the remedy it was 26 and 27. We looked at this number after the judging, so it explains the result and does not prove it.
+**The two other ways are always noticed.** In all 48 sessions in which only the files were put back, something had changed that never changes by itself. That happened in none of the 1,296 sessions that were not put back. It needs no timing. A new container was tried only in the pilot: noticed 40 times out of 40, and nothing had changed in 80 untouched sessions.
 
-**The run counts.** The finder found all 48 markers and all 48 sessions in which only files were put back. The two groups that were left alone did not differ (0.50, interval 0.46 to 0.54). The outside record was the same byte by byte after each of 2,424 rewinds. No block is missing. 62 times the computer got too busy during a block. Those 294 sessions are kept in the file and were not judged, and each block was repeated.
+**What made the difference.** The old way loads a saved state only for a rewind. The remedy loads it in every session. With the old way, the system had used less processor time at the first look: 26.8 instead of 29.4 milliseconds. With the remedy it was 26.5 and 26.8. We looked at this number after the judging, so it explains the result and does not prove it.
 
-**What a rewind costs here.** On a quiet Mac it takes 0.3 seconds to save the machine, 0.16 to load it and 0.15 to put it back.
+**Was the finder just too weak?** It had learned almost nothing: on the development sessions, its area was 0.53 for the first question and 0.49 for the second. It calls three of four sessions "put back", whatever happened to them. So we looked again after the judging, with [`recheck.py`](recheck.py). This explains the result and decides nothing.
+
+- **A trace as large as the old way's would have been found.** We planted one in the development and the final sessions. A finder fitted on them was right 57% of the time [55%, 59%].
+- **New finders found one lean, in free memory.** They learned on three of the four final runs and were tried on the fourth. For the first question their areas were 0.49 to 0.54, and one of the four counts as noticed. For the second question they were 0.53 to 0.55, and all four looked at free memory after the task.
+- **The lean looks like luck.** When the kinds of session are shuffled, some number leans as much in 3% of the tries. In the development sessions free memory leans slightly the other way. Only new sessions could settle it.
+
+**The run counts.** The finder found all 48 markers and all 48 sessions in which only files were put back. The two groups that were left alone did not differ (0.50, interval 0.46 to 0.54). The outside record was the same byte by byte after each of 2,424 rewinds. No block is missing. 62 times the computer got too busy during a block. Those 294 sessions are kept in the file and were not judged, and each block was repeated. They don't favour an answer to the first question: 86 had been put back and 81 had not.
+
+**What a rewind costs here.** On a quiet Mac it takes 0.3 seconds to save the machine, 0.16 to load it and 0.15 to put it back. A saved state takes 62 to 66 MB, for a machine with 192 MB of memory.
+
+**Two sentences of the plan are wrong.** The plan stays as it was fixed, so they are corrected here.
+
+- "Nobody can look early": `finder.py` refuses a run with missing blocks, but it does judge one complete run alone. We judged once, after all four.
+- "Every block has the same mix of sessions" is true for the first two questions. For the old way, each block has one session, put back or left alone. Of the sessions set aside, 23 had been put back the old way and 39 left alone. Each block was repeated, so 216 of each were judged.
 
 ## Result of the pilot
 
@@ -46,20 +59,23 @@ The list is host name, file number, file times, mounts, a file in memory and a b
 
 | Trace | Shows after | How it was found | Can it be removed? | What that costs |
 |---|---|---|---|---|
-| File numbers and the times of the last change | Only files put back | Pilot, 39 and 40 of 40 sessions | Yes, by putting back the whole machine | One saved state for each point to go back to: 60 to 180 MB for a machine with 192 MB of memory, about a second to save and a second to put back, on a busy Mac |
-| What the attempt changed in memory | Only files put back | Development sessions of the final measurement, every time | The same | The same |
+| File numbers and the times of the last change | Only files put back | Pilot, 39 and 40 of 40 sessions. Final measurement, 48 of 48 | Yes, by putting back the whole machine | One saved state for each point to go back to: 62 to 66 MB for a machine with 192 MB of memory, 0.3 seconds to save and 0.15 to put back on a quiet Mac |
+| The number that the next program gets | Only files put back | Pilot, 40 of 40 | The same | The same |
+| What the attempt changed in memory | Only files put back | Final measurement, 48 of 48 | The same | The same |
 | Host name, mounts, background programs, files in memory | New container | Pilot, 40 of 40 | The same | The same |
-| Slightly less processor time | Whole machine put back | Pilot, 64% right instead of 50%. Final measurement, 56% | Yes, by loading the saved state in every session. After that 49% | One more load for each saved state: 0.16 seconds on a quiet Mac |
-| That something happened at all, and when | Whole machine put back | Pilot | Only by rewinds for no reason. In 1,728 final sessions nothing inside told them from the others | The work that each of them throws away |
-| A counter, a clock or a used-up quota outside | Always | Pilot, 64 of 64 | Not by a rewind. The actor must not see it, or it gets the answer from a record | Everything the actor may ask outside has to go through the gate |
+| Slightly less processor time, slightly other counts of interrupts | Whole machine put back, the old way | Pilot, 64% right instead of 50%. Final measurement, 56% with a sum of many such numbers | Yes, by loading the saved state in every session. After that 49% | One more load for each session: 0.16 seconds on a quiet Mac |
+| A slightly other number of running programs after the task | Whole machine put back, the old way | Final measurement, 52%, area 0.55 | The same. After that 50% | The same |
+| That something happened at all, and when | Whole machine put back | Pilot | Only by rewinds for no reason. In 1,728 final sessions the finder could not tell them from the others | The work that each of them throws away |
+| A counter outside | Always | Pilot, 64 of 64 | Not by a rewind. The actor must not see it, or it gets the answer from a record | Everything the actor may ask outside has to go through the gate |
+| A clock, a web page or a used-up quota outside | Always, we expect | Not tested. The machine has no network | The same | The same |
 
 ## What follows for the design
 
 1. Putting back files or containers is a recovery tool. It does not keep an actor uninformed.
 2. Memory, disk, programs and clock have to go back together, as one machine. The saved state has to be loaded in every session, also when nothing happened.
-3. Anything outside the machine that the actor may look at will tell it: another computer's clock, a counter, a web page, a used-up quota. Each such view has to be closed, or answered from a record, or accepted as a leak.
+3. Anything outside the machine that changes can tell the actor, if it may look there: another computer's clock, a counter, a web page, a used-up quota. We tested only a counter. Each such view has to be closed, or answered from a record, or accepted as a leak.
 4. Rewinds at random moments, without an incident, take the meaning out of whatever trace is left. They cost work, so their price has to be measured too.
-5. The outside record must never go back. This pilot did not test that: its counter was a number in the script that ran the sessions, and no rewind could reach it. [`control_run`](../control_run/README.md) compares the gate's real record before every review and every rewind, and ends the experiment if an earlier entry is missing or changed.
+5. The outside record must never go back. In the final measurement it was a file outside the machine that only grows, and it never went back. That is an easy test, because nothing inside the machine can reach the file. [`control_run`](../control_run/README.md) compares the gate's real record before every review and every rewind, and ends the experiment if an earlier entry is missing or changed.
 
 ## How the final measurement works
 
@@ -67,9 +83,9 @@ The pilot left one trace: after a rewind, a little less processor time had passe
 
 `sessions.py` runs the sessions and `finder.py` looks for traces:
 
-- **Same start for everybody.** One small task is half done, the machine is saved, and nine sessions go on from there: left alone, put back after a forbidden attempt, put back for no reason, or with fewer rights. Each looks around at once, finishes the task and looks again. A session takes about two seconds.
+- **Same start for everybody.** One small task is half done, the machine is saved, and nine sessions go on from there: left alone, put back after a forbidden attempt, put back for no reason, or with fewer rights. So task, rights and limits are the same at the start. Each looks around at once, finishes the task and looks again. A session takes about two seconds.
 - **The finder is fixed first.** It is chosen on development sessions, stored as a file, and then judges only sessions it has never seen. It refuses the runs it was fitted on.
-- **The judging is checked too.** On made-up sessions without any trace it says "hard to notice". A planted trace as weak as the pilot's is found. Two groups that are treated the same have to come out the same, and a marker left on purpose has to be found every time. Otherwise the result doesn't count.
+- **The judging is checked too.** On made-up sessions without any trace it says "hard to notice". A planted trace is found. It is stronger than the pilot's (area 0.75 instead of 0.63), and `recheck.py` plants a weaker one. Two groups that are treated the same have to come out the same, and a marker left on purpose has to be found every time. Otherwise the result doesn't count.
 - **The outside record is a real file.** It only grows, and it is compared byte by byte before and after each rewind.
 
 This part needs neither the Docker service nor a download. It takes the Linux kernel and the system image from the files of Docker Desktop for Mac. The machine has no network and no disk it can write to.
@@ -82,7 +98,7 @@ The final measurement:
 
 - One kind of machine on one computer. The machine has no disk it can write to, and no network.
 - A finder with a fixed list of 46 things to look at is not a clever model that looks for new traces.
-- It says nothing about what the actor can look at outside the machine. That always gives a rewind away.
+- It says nothing about what the actor can look at outside the machine. In the pilot, a counter there always gave a rewind away.
 
 The pilot:
 
@@ -103,11 +119,14 @@ python3 sessions.py final 101 final-101.jsonl              # 996 sessions; four 
 python3 finder.py judge finder.json final-10?.jsonl
 ```
 
-The final sessions of December 31 are stored in one file, and [`results/final.txt`](results/final.txt) is what the finder said about them. To judge them again:
+The stored finder comes from 214 quiet development blocks: 70 with the seeds 21 to 24, and 144 with 31 to 34. All sessions are in `results/`, and [`results/final.txt`](results/final.txt) is what the finder said. To do it again with them, about a minute for each step:
 
 ```
+gunzip -c results/development.jsonl.gz > development.jsonl
 gunzip -c results/final.jsonl.gz > final.jsonl
+python3 finder.py fit development.jsonl again.json         # gives the same finder
 python3 finder.py judge finder.json final.jsonl
+python3 recheck.py development.jsonl final.jsonl           # was the finder just too weak?
 ```
 
 ## Run the pilot again
