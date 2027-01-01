@@ -298,7 +298,7 @@
       "id": "FA-011",
       "gate": "G1",
       "title": "Implement external credential broker and perimeter",
-      "status": "planned",
+      "status": "in_progress",
       "depends_on": [
         "FA-002",
         "FA-007"
@@ -315,7 +315,13 @@
       ],
       "owner_role": "systems",
       "estimated_scope": "One independently reviewable work packet; split before implementation if multiple semantics change.",
-      "result_artifacts": []
+      "result_artifacts": [
+        "crates/fa-reference/examples/supervise_publication/carry/errands.rs",
+        "crates/fa-reference/examples/supervise_publication/carry/tests/errands.rs",
+        "tools/errands/try_errands.py",
+        "artifacts/execution/2027-01-01-errand-trial.log",
+        "docs/COMMAND_RUNNER.md"
+      ]
     },
     {
       "id": "FA-012",
