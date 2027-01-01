@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """What would come into the build with a package of Asupersync or the FrankenSuite?
 
-    collect.py REPOSITORIES WORK OUT.json
+    collect.py REPOSITORIES WORK OUT.json [EARLIER.json]
 
 REPOSITORIES is the folder that holds the checkouts. WORK is an empty or new folder for the manifests.
 For every selection below, Cargo resolves the whole graph at the newest published revision, for both
-targets. OUT.json lists every package in it with its source, checksum, features, build script, procedural
-macro and native library, and says for each selection what keeps it out of this project today.
+targets. With EARLIER.json it takes the revisions of that inventory instead. OUT.json lists every package
+with its source, checksum, features, build script, procedural macro and native library, and with what its
+files show (contents.py). It says for each selection what keeps it out of this project today.
 
-Nothing is compiled, and no source code is needed: the source files in WORK are empty. Cargo may not use
+Nothing is compiled. The source files in WORK are empty, and the real ones are only read. Cargo may not use
 the network. A package that is missing in its local store is an error, not a gap. Cargo reports a feature
 that is asked for on one platform for all of them, so a graph can be larger than the build, never smaller.
 
@@ -23,6 +24,8 @@ import subprocess
 import sys
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
+
+import contents
 
 TARGETS = ["aarch64-apple-darwin", "x86_64-unknown-linux-gnu"]
 POLICY = pathlib.Path(__file__).resolve().parents[2] / "registry/dependency_policy.json"
@@ -58,6 +61,10 @@ SELECTIONS = [
 
 # Plan section 2.1: Asupersync is the only runtime. Rayon starts threads of its own.
 EXECUTORS = {"async-executor", "async-global-executor", "async-std", "rayon", "rayon-core", "smol", "tokio"}
+# Libraries of systems that this project isn't built for. Code for them is never linked here.
+ELSEWHERE = {
+    "advapi32", "bcrypt", "bcryptprimitives", "kernel32", "ole32", "oleaut32", "time_service_ndk", "zircon",
+}
 
 
 def run(*command, **more):
@@ -67,10 +74,12 @@ def run(*command, **more):
     return done.stdout
 
 
-def export(repositories, work, name):
-    """The manifests of the newest published revision, with empty source files."""
+def export(repositories, work, name, earlier):
+    """The manifests of one revision, with empty source files."""
     git = ["git", "-C", str(repositories / name)]
-    revision = run(*git, "rev-parse", "refs/remotes/origin/main").strip()
+    address = run(*git, "remote", "get-url", "origin").strip().removesuffix(".git")
+    revision = earlier.get(address.removeprefix("https://github.com/"), "refs/remotes/origin/main")
+    revision = run(*git, "rev-parse", "--verify", revision + "^{commit}").strip()
     root = work / name
     files = run(*git, "ls-tree", "-r", "-z", "--name-only", revision).split("\0")
     manifests = [file for file in files if file.rsplit("/", 1)[-1] in ("Cargo.toml", "Cargo.lock")]
@@ -81,8 +90,10 @@ def export(repositories, work, name):
             path.write_text("")
     for file in manifests:
         (root / file).write_text(run(*git, "show", f"{revision}:{file}"))
-    address = run(*git, "remote", "get-url", "origin").strip().removesuffix(".git")
-    return {"address": address, "revision": revision, "root": root, "manifests": manifests}
+    return {
+        "address": address, "revision": revision, "root": root, "manifests": manifests,
+        "git": git, "files": files,
+    }
 
 
 def find(repository, package):
@@ -108,16 +119,44 @@ def patches(repository):
     return "\n".join(lines)
 
 
-def forbids_unsafe(manifest_path, root):
-    """Whether the crate itself forbids unsafe code, as its first file says. `None`: not in the store."""
-    if root is not None:
-        return None
-    for name in ("src/lib.rs", "lib.rs"):
-        file = manifest_path.parent / name
-        if file.exists():
-            text = file.read_text(errors="replace")
-            return re.search(r"^\s*#!\[forbid\([^)]*\bunsafe_code\b", text, re.M) is not None
-    return False
+def without_other_packages(files):
+    """A package inside the folder of another one is a package of its own."""
+    inner = [file.removesuffix("Cargo.toml") for file in files if file.endswith("/Cargo.toml")]
+    return [file for file in files if not file.startswith(tuple(inner))]
+
+
+def from_git(repository, folder):
+    """The files of a package in the revision that was exported, and a way to read them."""
+    place = folder.relative_to(repository["root"]).as_posix()
+    start = "" if place == "." else place + "/"
+    files = [file.removeprefix(start) for file in repository["files"] if file and file.startswith(start)]
+    files = without_other_packages(files)
+    wanted = [file for file in files if file.endswith(".rs")]
+    asked = "".join(f"{repository['revision']}:{start}{file}\n" for file in wanted).encode()
+    answer = subprocess.run(
+        [*repository["git"], "cat-file", "--batch"], input=asked, capture_output=True, timeout=300, check=True
+    ).stdout
+    texts, at = {}, 0
+    for file in wanted:
+        line = answer.index(b"\n", at)
+        size = int(answer[at:line].rsplit(b" ", 1)[1])
+        texts[file] = answer[line + 1:line + 1 + size].decode(errors="replace")
+        at = line + size + 2
+    return files, texts.__getitem__
+
+
+def from_store(folder):
+    files = [
+        path.relative_to(folder).as_posix() for path in folder.rglob("*")
+        if path.is_file() and ".git" not in path.parts
+    ]
+    return without_other_packages(files), lambda file: (folder / file).read_text(errors="replace")
+
+
+def look(manifest_path, repository):
+    folder = manifest_path.parent
+    files, read = from_git(repository, folder) if repository else from_store(folder)
+    return contents.facts(files, read, tomllib.loads(manifest_path.read_text()))
 
 
 def closure(work, repositories, selection, target):
@@ -161,10 +200,10 @@ def closure(work, repositories, selection, target):
         row = packages[identity]
         kinds = {kind for part in row["targets"] for kind in part["kind"]}
         path = pathlib.Path(row["manifest_path"])
-        source = row["source"]
+        source, owner = row["source"], None
         if source is None:
-            owner = path.relative_to(work).parts[0]
-            source = f"git+{repositories[owner]['address']}#{repositories[owner]['revision']}"
+            owner = repositories[path.relative_to(work).parts[0]]
+            source = f"git+{owner['address']}#{owner['revision']}"
         found.append({
             "name": row["name"],
             "version": row["version"],
@@ -174,23 +213,32 @@ def closure(work, repositories, selection, target):
             "build_script": "custom-build" in kinds,
             "proc_macro": "proc-macro" in kinds,
             "native_library": row["links"],
-            "forbids_unsafe": forbids_unsafe(path, None if row["source"] else work),
+            "at": (path, owner),
         })
     return found
 
 
-def obstacles(packages, approved):
+def foreign(row, target):
+    """Whether more than Rust comes along: other languages, libraries, or the system's own functions and calls."""
+    links = [
+        name for name in row["links"]
+        if name not in ELSEWHERE and (target.endswith("-apple-darwin") or not name.startswith("framework:"))
+    ]
+    return bool(
+        row["name"] == "libc" or row["name"].endswith("-sys") or links
+        # rayon-core says `links` only so that a build holds it once.
+        or (row["native_library"] and row["name"] not in EXECUTORS)
+        # Cargo itself compiles and links only Rust. Everything else needs a build script.
+        or (row["build_script"] and (row["other_languages"] or row["build_tools"] or row["compiled_files"]))
+    )
+
+
+def obstacles(packages, approved, target):
     """Every name that somebody has to answer for before this selection may come in."""
     outside = [row for row in packages if row["source"].startswith("registry+")]
     named = {
         "second_executor": [row for row in packages if row["name"] in EXECUTORS],
-        # Libraries that are not Rust, and packages that declare the system's own functions or
-        # calls. rayon-core says `links` only so that a build holds it once.
-        "foreign_code": [
-            row for row in packages
-            if row["name"] not in EXECUTORS
-            and (row["native_library"] or row["name"] == "libc" or row["name"].endswith("-sys"))
-        ],
+        "foreign_code": [row for row in packages if foreign(row, target)],
         "build_script": [row for row in packages if row["build_script"]],
         "proc_macro": [row for row in packages if row["proc_macro"]],
         "outside_without_approval": [
@@ -201,9 +249,10 @@ def obstacles(packages, approved):
 
 
 def main():
-    if len(sys.argv) != 4:
+    if len(sys.argv) not in (4, 5):
         raise SystemExit(__doc__)
-    checkouts, work, out = (pathlib.Path(value).resolve() for value in sys.argv[1:])
+    checkouts, work, out = (pathlib.Path(value).resolve() for value in sys.argv[1:4])
+    earlier = json.loads(pathlib.Path(sys.argv[4]).read_text())["repositories"] if len(sys.argv) == 5 else {}
     work.mkdir(parents=True, exist_ok=True)
     if any(work.iterdir()):
         raise SystemExit(f"{work} is not empty")
@@ -211,9 +260,14 @@ def main():
     approved = {(row["name"], row["version"]) for row in policy["admission"]["external_rows"]}
     names = sorted({name for name, *_ in SELECTIONS})
     with ThreadPoolExecutor(4) as pool:
-        repositories = dict(zip(names, pool.map(lambda name: export(checkouts, work, name), names)))
+        repositories = dict(zip(names, pool.map(lambda name: export(checkouts, work, name, earlier), names)))
         wanted = [(selection, target) for selection in SELECTIONS for target in TARGETS]
         closures = list(pool.map(lambda one: closure(work, repositories, *one), wanted))
+        places = {row["at"][0]: row["at"][1] for found in closures for row in found}
+        shown = dict(zip(places, pool.map(lambda place: look(*place), places.items())))
+    for found in closures:
+        for row in found:
+            row.update(shown[row.pop("at")[0]])
     table, rows = {}, []
     for ((name, package, features, wanted_for), target), found in zip(wanted, closures):
         members = {}
@@ -233,11 +287,11 @@ def main():
             "wanted_for": wanted_for,
             "owner": "systems",
             "decision": "not_admitted",
-            "in_the_way": obstacles(found, approved),
+            "in_the_way": obstacles(found, approved, target),
             "closure": members,
         })
     result = {
-        "schema": "fa.foundation-closures/1",
+        "schema": "fa.foundation-closures/2",
         "collected_on": datetime.date.today().isoformat(),
         "collected_by": "tools/foundation_closures/collect.py",
         "cargo": run("cargo", "--version").strip(),
