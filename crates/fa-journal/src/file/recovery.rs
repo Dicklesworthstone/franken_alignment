@@ -173,13 +173,12 @@ impl FileRecovery {
             (reader, journal, None)
         };
         let file = reader.into_inner();
-        if let Some(acknowledged) = &self.acknowledged {
-            if journal.head() != acknowledged.head()
+        if let Some(acknowledged) = &self.acknowledged
+            && (journal.head() != acknowledged.head()
                 || journal.encoded_len() != acknowledged.encoded_len()
-                || journal.rights() != acknowledged.rights()
-            {
-                return Err(crate::Error::Binding.into());
-            }
+                || journal.rights() != acknowledged.rights())
+        {
+            return Err(crate::Error::Binding.into());
         }
         let check_extent = || -> Result<(), Error> {
             if file.metadata()?.len() != journal.encoded_len() {

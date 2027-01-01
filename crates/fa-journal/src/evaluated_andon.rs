@@ -408,7 +408,6 @@ mod tests {
         let receipts = [receipt(1), receipt(2)];
         let mut cursor = EvaluatedAndonImport::begin(&mut journal, &receipts).unwrap();
         let first = cursor.advance(1).unwrap();
-        drop(cursor);
         drop(journal);
         let mut journal = FileAndonLedger::open(temp.path(), identity(), first.head).unwrap();
         let mut cursor = EvaluatedAndonImport::begin(&mut journal, &receipts).unwrap();
@@ -532,7 +531,6 @@ mod tests {
             (0, head, ImportStatus::Failed)
         );
         assert!(cursor.advance(1).is_err());
-        drop(cursor);
         assert!(journal.is_poisoned());
         assert!(journal.ledger().is_err());
         assert!(EvaluatedAndonImport::begin(&mut journal, &[]).is_err());

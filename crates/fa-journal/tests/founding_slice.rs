@@ -109,7 +109,7 @@ fn hex32(bytes: &[u8; 32]) -> String {
 
 fn seeded_bytes(seed: u64, tag: u64) -> [u8; 32] {
     let mut out = [0_u8; 32];
-    for (idx, chunk) in out.chunks_exact_mut(8).enumerate() {
+    for (idx, chunk) in out.as_chunks_mut::<8>().0.iter_mut().enumerate() {
         let mix = seed
             .wrapping_mul(0x9E37_79B9_7F4A_7C15)
             .wrapping_add(tag.wrapping_mul(0xBF58_476D_1CE4_E5B9))
