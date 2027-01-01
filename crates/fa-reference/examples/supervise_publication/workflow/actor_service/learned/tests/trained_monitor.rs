@@ -2,7 +2,6 @@
 //! generation guard. These synthetic cases test this boundary, not model safety
 //! or authentication of the model, codec, labels, or provisioning JSON.
 #[path = "../../../../../../tests/support/decoder_kv_probe_campaign.rs"]
-#[allow(dead_code)]
 mod trained;
 
 use super::super::monitor::MonitorInput;

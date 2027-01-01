@@ -890,8 +890,9 @@ where
             };
         }
     };
-    if !recorded && let Some(custody) = &mut topology_custody {
-        if let Err(error) = custody.bind_live(
+    if !recorded
+        && let Some(custody) = &mut topology_custody
+        && let Err(error) = custody.bind_live(
             &config,
             &mut host,
             &reviewer,
@@ -900,9 +901,9 @@ where
                 .expect("selected native topology owns Stop"),
             &deadline,
             &mut time,
-        ) {
-            return custody.retain(&host, Err(error));
-        }
+        )
+    {
+        return custody.retain(&host, Err(error));
     }
     // This transfer itself performs no journal transition. Its failure may
     // therefore retain this exact capture, never a later stale fallback.
@@ -1306,11 +1307,11 @@ where
         // is scheduled here. Explicit operator commands keep their original
         // bounded grants; they cannot make this loop restart forward execution.
         let mut actor_transport_failed = false;
-        if failure.is_none() && evaluator.is_some() {
+        if failure.is_none()
+            && let Some(evaluator) = &mut evaluator
+        {
             loop {
-                if evaluator
-                    .as_ref()
-                    .is_none_or(super::evaluator::Service::is_retired)
+                if evaluator.is_retired()
                     || deadline.check(time()).is_err()
                     || driver.supervisor().host().map_or(true, |host| {
                         host.storage_failure().is_some() || host.inspect().stop.is_some()
@@ -1351,16 +1352,11 @@ where
                         break;
                     }
                 }
-                evaluator
-                    .as_mut()
-                    .expect("selected original evaluator")
-                    .checkpoint_driver(&mut driver);
-                if !actor_transport_failed {
-                    if let Err(error) = ingress.observe(&mut driver) {
-                        failure.get_or_insert(error);
-                        actor_transport_failed = true;
-                        ingress.pool.revoke_all();
-                    }
+                evaluator.checkpoint_driver(&mut driver);
+                if !actor_transport_failed && let Err(error) = ingress.observe(&mut driver) {
+                    failure.get_or_insert(error);
+                    actor_transport_failed = true;
+                    ingress.pool.revoke_all();
                 }
                 pause(actor.poll_ms);
             }
@@ -1405,17 +1401,15 @@ where
             if let Some(service) = &mut evaluator {
                 service.checkpoint_driver(&mut driver);
             }
-            if !actor_transport_failed {
-                if let Err(error) = ingress.observe(&mut driver) {
-                    failure.get_or_insert(error);
-                    if operator_selection.is_none() && evaluation_selection.is_none() {
-                        break;
-                    }
-                    // A broken actor channel cannot consume the independent
-                    // operator's remaining original opportunity to read its reply.
-                    actor_transport_failed = true;
-                    ingress.pool.revoke_all();
+            if !actor_transport_failed && let Err(error) = ingress.observe(&mut driver) {
+                failure.get_or_insert(error);
+                if operator_selection.is_none() && evaluation_selection.is_none() {
+                    break;
                 }
+                // A broken actor channel cannot consume the independent
+                // operator's remaining original opportunity to read its reply.
+                actor_transport_failed = true;
+                ingress.pool.revoke_all();
             }
             pause(actor.poll_ms);
         }

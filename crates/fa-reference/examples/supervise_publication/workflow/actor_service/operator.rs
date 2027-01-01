@@ -870,11 +870,12 @@ impl Service {
         // governor and its original wall/allowances, but defer its journal work
         // until that opportunity closes. Operator and independent Stop remain
         // live; no governor role, review, approval or budget is reconstructed.
-        if !self.stream_reset_open() && !self.topology_control_open() {
-            if let Some(mut governor) = self.governor.take() {
-                governor.checkpoint_supervisor(supervisor, self);
-                self.governor = Some(governor);
-            }
+        if !self.stream_reset_open()
+            && !self.topology_control_open()
+            && let Some(mut governor) = self.governor.take()
+        {
+            governor.checkpoint_supervisor(supervisor, self);
+            self.governor = Some(governor);
         }
         self.checkpoint();
     }

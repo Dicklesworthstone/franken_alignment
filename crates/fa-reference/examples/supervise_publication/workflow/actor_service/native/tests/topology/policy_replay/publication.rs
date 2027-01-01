@@ -11,7 +11,9 @@ fn without(args: &[String], flag: &str) -> Vec<String> {
     let mut selected = args[..7].to_vec();
     selected.extend(
         args[7..]
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .filter(|pair| pair[0] != flag)
             .flatten()
             .cloned(),

@@ -225,14 +225,14 @@ fn poll_live(
             .exists()
         {
             peers.seen_human[index] = true;
-            if peers.humans[index].is_none() {
-                if let Some(decision) = decision {
-                    peers.humans[index] = Some(peers::human(
-                        peers.reviewer.clone(),
-                        peers.profiles[index].request,
-                        decision,
-                    ));
-                }
+            if peers.humans[index].is_none()
+                && let Some(decision) = decision
+            {
+                peers.humans[index] = Some(peers::human(
+                    peers.reviewer.clone(),
+                    peers.profiles[index].request,
+                    decision,
+                ));
             }
         }
     }

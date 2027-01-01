@@ -42,7 +42,7 @@ fn options(args: &[String]) -> Result<BTreeMap<&str, &Path>, String> {
         return Err(USAGE.into());
     }
     let mut options = BTreeMap::new();
-    for pair in args[3..].chunks_exact(2) {
+    for pair in args[3..].as_chunks::<2>().0 {
         if !matches!(
             pair[0].as_str(),
             "--native-text"

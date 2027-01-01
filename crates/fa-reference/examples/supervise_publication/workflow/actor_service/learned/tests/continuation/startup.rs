@@ -111,14 +111,14 @@ fn refused(
         || {
             // Static path/custody checks already succeeded. Force the actual
             // listener bind after recovery to lose this independently held path.
-            if calls == 0 {
-                if let Some(operator) = &selected_operator {
-                    fs::write(
-                        &operator.settings.socket,
-                        b"single-request listener collision",
-                    )
-                    .unwrap();
-                }
+            if calls == 0
+                && let Some(operator) = &selected_operator
+            {
+                fs::write(
+                    &operator.settings.socket,
+                    b"single-request listener collision",
+                )
+                .unwrap();
             }
             calls += 1;
             ElapsedTick(1000)

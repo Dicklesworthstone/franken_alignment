@@ -38,7 +38,7 @@ pub(super) fn take_options(args: &[String]) -> Result<(Vec<String>, Options), St
     }
     if args.len() < 6
         || args.len() > 16
-        || args.len() % 2 != 0
+        || !args.len().is_multiple_of(2)
         || args.first().map(String::as_str) != Some("serve-native-generated")
         || args[1..4]
             .iter()
@@ -49,7 +49,7 @@ pub(super) fn take_options(args: &[String]) -> Result<(Vec<String>, Options), St
     let mut remaining = args[..4].to_vec();
     let mut options = Options::default();
     let mut seen = BTreeSet::new();
-    for pair in args[4..].chunks_exact(2) {
+    for pair in args[4..].as_chunks::<2>().0 {
         if pair[1].is_empty() || pair[1].starts_with("--") || !seen.insert(&pair[0]) {
             return Err(USAGE.into());
         }

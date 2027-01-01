@@ -32,7 +32,7 @@ pub(super) fn take_option(args: &[String]) -> Result<OperatorOption, String> {
     };
     let positional = if checked { 5 } else { 4 };
     if args.len() < positional + 6
-        || (args.len() - positional) % 2 != 0
+        || !(args.len() - positional).is_multiple_of(2)
         || args[1..positional]
             .iter()
             .any(|value| value.is_empty() || value.starts_with("--"))
@@ -43,7 +43,7 @@ pub(super) fn take_option(args: &[String]) -> Result<OperatorOption, String> {
     let mut profile = None;
     let mut generation = None;
     let mut continuation = None;
-    for pair in args[positional..].chunks_exact(2) {
+    for pair in args[positional..].as_chunks::<2>().0 {
         if pair[1].is_empty() || pair[1].starts_with("--") {
             return Err(USAGE.into());
         }

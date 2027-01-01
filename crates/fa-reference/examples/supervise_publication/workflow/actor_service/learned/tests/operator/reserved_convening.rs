@@ -102,10 +102,10 @@ pub(super) fn held(socket: &mut UnixStream, scope: Scope, round: u64) -> Json {
             "original learned Hold never became available"
         );
         let reply = exchange(socket, &command);
-        if let Some(plan) = value(&reply, "convene-next") {
-            if field(plan, &["can_convene"]).as_bool() == Some(true) {
-                return reply;
-            }
+        if let Some(plan) = value(&reply, "convene-next")
+            && field(plan, &["can_convene"]).as_bool() == Some(true)
+        {
+            return reply;
         }
         thread::sleep(Duration::from_millis(1));
     }

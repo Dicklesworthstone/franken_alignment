@@ -491,10 +491,12 @@ fn native_governed_recovery_admits_complete_orderings_before_original_input_inta
         ],
     ] {
         let mut pairs = required[4..]
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|pair| (pair[0].clone(), pair[1].clone()))
             .collect::<Vec<_>>();
-        for pair in optional.chunks_exact(2) {
+        for pair in optional.as_chunks::<2>().0 {
             pairs.push((
                 pair[0].to_owned(),
                 root.0.join(pair[1]).display().to_string(),
@@ -535,7 +537,9 @@ fn native_governed_recovery_admits_the_explicit_capsule_after_complete_option_in
     let missing_config = Config::read(Path::new(&base[1])).err().unwrap();
     let capsule = root.0.join("qualification.bin");
     let mut pairs = required[4..]
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|pair| (pair[0].clone(), pair[1].clone()))
         .collect::<Vec<_>>();
     pairs.extend([

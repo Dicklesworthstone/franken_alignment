@@ -312,10 +312,10 @@ fn corrected_single(failure: Failure) {
             None,
             selected_operator.as_ref(),
             || {
-                if calls == 0 {
-                    if let Some(operator) = &selected_operator {
-                        fs::write(&operator.settings.socket, b"independent operator path").unwrap();
-                    }
+                if calls == 0
+                    && let Some(operator) = &selected_operator
+                {
+                    fs::write(&operator.settings.socket, b"independent operator path").unwrap();
                 }
                 calls += 1;
                 ElapsedTick(1000)

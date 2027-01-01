@@ -1014,7 +1014,9 @@ fn native_evaluation_unsupported_modes_refuse_before_reading_profiles() {
             .copied()
             .chain(
                 base[4..]
-                    .chunks_exact(2)
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
                     .filter(|pair| pair[0] != missing)
                     .flatten()
                     .copied(),

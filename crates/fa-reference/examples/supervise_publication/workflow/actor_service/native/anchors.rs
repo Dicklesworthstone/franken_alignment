@@ -36,7 +36,7 @@ pub(super) fn take_options(args: &[String]) -> Result<(Vec<String>, Options), St
         _ => return Err(USAGE.into()),
     };
     if args.len() < positional + 4
-        || (args.len() - positional) % 2 != 0
+        || !(args.len() - positional).is_multiple_of(2)
         || args[1..positional]
             .iter()
             .any(|arg| arg.is_empty() || arg.starts_with("--"))
@@ -49,7 +49,7 @@ pub(super) fn take_options(args: &[String]) -> Result<(Vec<String>, Options), St
     let mut native = None;
     let mut continuation = None;
     let mut others = Vec::new();
-    for pair in args[positional..].chunks_exact(2) {
+    for pair in args[positional..].as_chunks::<2>().0 {
         if pair[1].is_empty() || pair[1].starts_with("--") || !seen.insert(pair[0].as_str()) {
             return Err(USAGE.into());
         }

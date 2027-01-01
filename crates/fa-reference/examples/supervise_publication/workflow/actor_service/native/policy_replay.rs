@@ -37,7 +37,9 @@ impl NativePolicyReplay {
         ];
         let option = |flag: &str| {
             args[7..]
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .find(|pair| pair[0] == flag)
                 .map(|pair| Path::new(&pair[1]))
         };
@@ -73,8 +75,13 @@ impl NativePolicyReplay {
             Path::new(&args[6]),
         ]
         .into_iter()
-        .chain(args[7..].chunks_exact(2).map(|pair| Path::new(&pair[1])))
-        {
+        .chain(
+            args[7..]
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|pair| Path::new(&pair[1])),
+        ) {
             ProtectedInput::check(&protected, path)?;
             protected.push(ProtectedInput::resolve(path)?);
         }

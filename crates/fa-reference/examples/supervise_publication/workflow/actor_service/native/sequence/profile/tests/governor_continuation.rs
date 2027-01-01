@@ -36,7 +36,9 @@ fn governed_continuation_accepts_complete_original_recovery_selection_in_any_ord
             .unwrap();
         selected.remove(mode);
         let pairs = selected[4..]
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|pair| pair.to_vec())
             .collect::<Vec<_>>();
         for shift in 0..pairs.len() {

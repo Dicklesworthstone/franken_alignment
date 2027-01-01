@@ -222,10 +222,10 @@ where
         }
         loop {
             deadline.check(time())?;
-            if let Some(control) = &mut control {
-                if control.checkpoint(&mut driver, &reviewer, &deadline, &mut time)? {
-                    break;
-                }
+            if let Some(control) = &mut control
+                && control.checkpoint(&mut driver, &reviewer, &deadline, &mut time)?
+            {
+                break;
             }
             if driver
                 .supervisor()

@@ -1744,15 +1744,16 @@ where
             control.checkpoint_operator();
             control.checkpoint_evaluator(driver);
         }
-        if !actor_failed && let Some(ingress) = ingress.as_deref_mut() {
-            if let Err(error) = ingress.observe(driver) {
-                control.finish_evaluator();
-                if !operator_selected {
-                    return Err(error);
-                }
-                actor_failed = true;
-                failure.get_or_insert(error);
+        if !actor_failed
+            && let Some(ingress) = ingress.as_deref_mut()
+            && let Err(error) = ingress.observe(driver)
+        {
+            control.finish_evaluator();
+            if !operator_selected {
+                return Err(error);
             }
+            actor_failed = true;
+            failure.get_or_insert(error);
         }
         let remaining = window.saturating_sub(started.elapsed());
         let delay = poll_ms

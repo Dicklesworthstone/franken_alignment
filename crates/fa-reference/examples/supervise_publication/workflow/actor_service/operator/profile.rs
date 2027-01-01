@@ -1310,12 +1310,14 @@ impl Settings {
                 "live topology control requires an explicitly selected learned owner".into(),
             );
         }
-        if let Some(selected) = &self.stream_reset {
-            if !((profile == "learned" && !selected.is_native())
+        if let Some(selected) = &self.stream_reset
+            && !((profile == "learned" && !selected.is_native())
                 || (profile == "native stream reset" && selected.is_native()))
-            {
-                return Err("live stream reset requires its explicitly selected original backend and lifecycle".into());
-            }
+        {
+            return Err(
+                "live stream reset requires its explicitly selected original backend and lifecycle"
+                    .into(),
+            );
         }
         if self.policy_promotion.is_some() && !governed {
             return Err(

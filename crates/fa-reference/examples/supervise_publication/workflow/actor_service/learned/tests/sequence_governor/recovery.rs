@@ -347,11 +347,11 @@ fn ordinary_anchored_startup_failures_retain_the_fence_and_allow_corrected_conti
             || {
                 // All role/path preflight has already succeeded. This competing
                 // file then makes the actual post-Fence listener bind fail.
-                if calls == 0 {
-                    if let Some(operator) = &operator {
-                        fs::write(&operator.settings.socket, b"independent listener collision")
-                            .unwrap();
-                    }
+                if calls == 0
+                    && let Some(operator) = &operator
+                {
+                    fs::write(&operator.settings.socket, b"independent listener collision")
+                        .unwrap();
                 }
                 calls += 1;
                 ElapsedTick(1000)

@@ -673,19 +673,20 @@ fn governed_publication_checked(
                 Some(ReviewDecision::Approve),
             ],
         );
-        if dispatched.is_none() && second_human.is_some() {
-            if let Some(producer) = producer.as_mut() {
-                let journal = fs::read(config.store.join("delivery.bin")).unwrap();
-                if journal != seen {
-                    seen = journal;
-                    let state = reader.snapshot();
-                    let charged = state.control.ledger.charged;
-                    if charged > *paid_before.get_or_insert(charged) && state.executions == 1 {
-                        // The second release is paid for and not yet published.
-                        let scope = config.profile.delivery.scope;
-                        joint_creation::speak_again(producer, scope, witness == Some(true));
-                        dispatched = Some(state);
-                    }
+        if dispatched.is_none()
+            && second_human.is_some()
+            && let Some(producer) = producer.as_mut()
+        {
+            let journal = fs::read(config.store.join("delivery.bin")).unwrap();
+            if journal != seen {
+                seen = journal;
+                let state = reader.snapshot();
+                let charged = state.control.ledger.charged;
+                if charged > *paid_before.get_or_insert(charged) && state.executions == 1 {
+                    // The second release is paid for and not yet published.
+                    let scope = config.profile.delivery.scope;
+                    joint_creation::speak_again(producer, scope, witness == Some(true));
+                    dispatched = Some(state);
                 }
             }
         }

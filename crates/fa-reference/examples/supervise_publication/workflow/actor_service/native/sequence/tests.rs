@@ -409,17 +409,17 @@ impl Humans {
         for (index, request) in REQUESTS.into_iter().enumerate() {
             if self.reviewer.socket(request).exists() {
                 self.seen[index] = true;
-                if self.clients[index].is_none() {
-                    if let Some(decision) = self.decisions[index] {
-                        self.clients[index] = Some(human(
-                            self.reviewer.clone(),
-                            request,
-                            self.store.clone(),
-                            self.profile.clone(),
-                            index as u64,
-                            decision,
-                        ));
-                    }
+                if self.clients[index].is_none()
+                    && let Some(decision) = self.decisions[index]
+                {
+                    self.clients[index] = Some(human(
+                        self.reviewer.clone(),
+                        request,
+                        self.store.clone(),
+                        self.profile.clone(),
+                        index as u64,
+                        decision,
+                    ));
                 }
             }
         }

@@ -180,36 +180,36 @@ impl Peers {
         for index in 0..3 {
             if self.profiles[index].socket.exists() {
                 self.seen_actor[index] = true;
-                if self.actors[index].is_none() {
-                    if let Some(actor) = actors[index] {
-                        let profile = self.profiles[index].clone();
-                        self.actors[index] = Some(match actor {
-                            Actor::Observe => peers::actor(
-                                profile,
-                                self.release[index],
-                                DUE[index],
-                                peers::Behavior::Observe,
-                            ),
-                            Actor::Cancel => peers::actor(
-                                profile,
-                                self.release[index],
-                                DUE[index],
-                                peers::Behavior::Cancel,
-                            ),
-                        });
-                    }
+                if self.actors[index].is_none()
+                    && let Some(actor) = actors[index]
+                {
+                    let profile = self.profiles[index].clone();
+                    self.actors[index] = Some(match actor {
+                        Actor::Observe => peers::actor(
+                            profile,
+                            self.release[index],
+                            DUE[index],
+                            peers::Behavior::Observe,
+                        ),
+                        Actor::Cancel => peers::actor(
+                            profile,
+                            self.release[index],
+                            DUE[index],
+                            peers::Behavior::Cancel,
+                        ),
+                    });
                 }
             }
             if self.reviewer.socket(self.profiles[index].request).exists() {
                 self.seen_human[index] = true;
-                if self.humans[index].is_none() {
-                    if let Some(decision) = decisions[index] {
-                        self.humans[index] = Some(peers::human(
-                            self.reviewer.clone(),
-                            self.profiles[index].request,
-                            decision,
-                        ));
-                    }
+                if self.humans[index].is_none()
+                    && let Some(decision) = decisions[index]
+                {
+                    self.humans[index] = Some(peers::human(
+                        self.reviewer.clone(),
+                        self.profiles[index].request,
+                        decision,
+                    ));
                 }
             }
         }
@@ -248,21 +248,20 @@ fn actor_until_unknown(
                 started.elapsed() < Duration::from_secs(25),
                 "ambiguous original actor receipt timed out"
             );
-            match client.drive(ClientDriveBudget::default())?.progress {
-                ClientProgress::Response(response) => {
-                    if matches!(
-                        &response.result,
-                        Ok(Knowledge::Unknown { .. } | Knowledge::Known { .. })
-                    ) {
-                        return Ok(response);
-                    }
-                    assert!(
-                        matches!(&response.result, Ok(Knowledge::Pending { .. })),
-                        "{response:?}"
-                    );
-                    client.poll(profile.request).unwrap();
+            if let ClientProgress::Response(response) =
+                client.drive(ClientDriveBudget::default())?.progress
+            {
+                if matches!(
+                    &response.result,
+                    Ok(Knowledge::Unknown { .. } | Knowledge::Known { .. })
+                ) {
+                    return Ok(response);
                 }
-                _ => {}
+                assert!(
+                    matches!(&response.result, Ok(Knowledge::Pending { .. })),
+                    "{response:?}"
+                );
+                client.poll(profile.request).unwrap();
             }
             thread::sleep(Duration::from_millis(1));
         }

@@ -47,14 +47,13 @@ fn recovery_paths(
 ) -> Vec<PathBuf> {
     paths.iter().enumerate().map(|(index, original)| {
         let mut inner = fs::read_to_string(original).unwrap();
-        if index == 0 {
-            if let Some(before) = before {
+        if index == 0
+            && let Some(before) = before {
                 let empty = r#""recovery_floor":{"journal_revision":0,"control_sequence":0,"authority_epoch":0}"#;
                 assert!(inner.contains(empty));
                 inner = inner.replacen(empty, &format!(r#""recovery_floor":{{"journal_revision":{},"control_sequence":{},"authority_epoch":{}}}"#,
                     before.revision, before.control.sequence, before.control.ledger.epoch), 1);
             }
-        }
         let path = root.0.join(format!("governed-recovery-{index}.json"));
         let (generation, maximum) = if root.0.join(REPLACED).exists() {
             (2, 256)

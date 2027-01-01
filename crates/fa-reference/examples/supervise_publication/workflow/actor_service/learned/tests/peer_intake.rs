@@ -360,10 +360,11 @@ fn run_peer(
             if peer.is_none() && profile.socket.exists() {
                 peer = Some(actor(profile.clone(), release, due, behavior));
             }
-            if let Some(choice) = choice {
-                if reviewer.is_none() && peers.socket(request).exists() {
-                    reviewer = Some(human(peers.clone(), request, choice));
-                }
+            if let Some(choice) = choice
+                && reviewer.is_none()
+                && peers.socket(request).exists()
+            {
+                reviewer = Some(human(peers.clone(), request, choice));
             }
             ElapsedTick(1000)
         },

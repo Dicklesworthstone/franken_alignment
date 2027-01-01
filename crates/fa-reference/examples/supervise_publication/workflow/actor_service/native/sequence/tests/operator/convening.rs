@@ -451,11 +451,11 @@ fn resident_native_held_successor_allowance_is_not_renewed_by_release_or_reconne
                 &plan_request(settings.scope, 92, 94),
                 settings.response_bytes,
             );
-            if let Some(plan) = value(&next, "convene-next") {
-                if field(plan, &["block_reason"]).as_str() == Some("operation_limit") {
-                    assert_eq!(field(plan, &["can_convene"]).as_bool(), Some(false));
-                    break;
-                }
+            if let Some(plan) = value(&next, "convene-next")
+                && field(plan, &["block_reason"]).as_str() == Some("operation_limit")
+            {
+                assert_eq!(field(plan, &["can_convene"]).as_bool(), Some(false));
+                break;
             }
             pause(10);
         }

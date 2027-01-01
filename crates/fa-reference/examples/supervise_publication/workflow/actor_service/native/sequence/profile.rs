@@ -43,7 +43,7 @@ pub(super) fn options(
     }
     let mut publication = None;
     let mut after = None;
-    for pair in args[4..].chunks_exact(2) {
+    for pair in args[4..].as_chunks::<2>().0 {
         if pair[1].is_empty() || pair[1].starts_with("--") {
             return Err(USAGE.into());
         }
@@ -82,7 +82,7 @@ fn take_operator(args: &[String], credibility: Option<&Path>) -> Result<Operator
     }
     if args.len() < 8
         || args.len() > 12
-        || args.len() % 2 != 0
+        || !args.len().is_multiple_of(2)
         || args.first().map(String::as_str) != Some("serve-native-generated")
         || args[1..4]
             .iter()
@@ -94,7 +94,7 @@ fn take_operator(args: &[String], credibility: Option<&Path>) -> Result<Operator
     let mut profile = None;
     let mut generation = None;
     let mut seen = BTreeSet::new();
-    for pair in args[4..].chunks_exact(2) {
+    for pair in args[4..].as_chunks::<2>().0 {
         if pair[1].is_empty() || pair[1].starts_with("--") || !seen.insert(&pair[0]) {
             return Err(USAGE.into());
         }
@@ -196,7 +196,7 @@ fn take_stream_reset(
     if credibility.is_some()
         || args.len() < 14
         || args.len() > 22
-        || args.len() % 2 != 0
+        || !args.len().is_multiple_of(2)
         || args.first().map(String::as_str) != Some("serve-native-generated")
         || args[1..4]
             .iter()
@@ -207,7 +207,7 @@ fn take_stream_reset(
     let mut remaining = args[..4].to_vec();
     let mut checkpoint = None;
     let mut seen = BTreeSet::new();
-    for pair in args[4..].chunks_exact(2) {
+    for pair in args[4..].as_chunks::<2>().0 {
         if pair[1].is_empty() || pair[1].starts_with("--") || !seen.insert(pair[0].as_str()) {
             return Err(USAGE.into());
         }

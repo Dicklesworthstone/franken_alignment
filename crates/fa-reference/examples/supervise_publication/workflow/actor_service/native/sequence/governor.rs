@@ -30,7 +30,7 @@ pub(super) fn take_option(
     if credibility.is_some()
         || args.len() < 10
         || args.len() > 14
-        || args.len() % 2 != 0
+        || !args.len().is_multiple_of(2)
         || args.first().map(String::as_str) != Some("serve-native-generated")
         || args[1..4]
             .iter()
@@ -41,7 +41,7 @@ pub(super) fn take_option(
     let mut remaining = args[..4].to_vec();
     let mut selected = None;
     let mut seen = BTreeSet::new();
-    for pair in args[4..].chunks_exact(2) {
+    for pair in args[4..].as_chunks::<2>().0 {
         if pair[1].is_empty() || pair[1].starts_with("--") || !seen.insert(pair[0].as_str()) {
             return Err(INVALID.into());
         }
@@ -84,7 +84,7 @@ pub(super) fn take_recovery_options(
     if args.len() < minimum
         || args.len() > maximum
         || (continuing && credibility.is_some())
-        || args.len() % 2 != 0
+        || !args.len().is_multiple_of(2)
         || args.first().map(String::as_str) != Some("serve-native-generated")
         || args[1..4]
             .iter()
@@ -96,7 +96,7 @@ pub(super) fn take_recovery_options(
     let mut governor = None;
     let mut requirements = None;
     let mut seen = BTreeSet::new();
-    for pair in args[4..].chunks_exact(2) {
+    for pair in args[4..].as_chunks::<2>().0 {
         if pair[1].is_empty() || pair[1].starts_with("--") || !seen.insert(pair[0].as_str()) {
             return Err(RECOVERY.into());
         }
