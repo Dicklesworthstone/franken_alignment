@@ -142,7 +142,9 @@ pub fn free_text(answer: &Json) -> Option<String> {
         let hint = path.ends_with("would_change_this")
             && HINTS.iter().any(|start| text.starts_with(start));
         let proposal = path.ends_with("payload_hex");
-        let fits = code(&path) && !proposal && (code(text) || hint);
+        // What an answer says instead of the number of a request that it could not read.
+        let unread = text == "<invalid-request>";
+        let fits = code(&path) && !proposal && (code(text) || hint || unread);
         (!fits).then(|| format!("{path}: {text}"))
     })
 }

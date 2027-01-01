@@ -1,5 +1,19 @@
 # Implementation status · design revision 0.3
 
+## 2026-12-31 · The tests of the running service ran, and seven failed
+
+These 2,940 tests had not run since the work of the last days. On `074e4885`, 2,933 passed and 7 failed:
+
+- **Three found `<invalid-request>` in an answer to the actor.** It stands in place of a request's number that could not be read, and
+  says nothing else. The tests' list of permitted texts now contains exactly this marker.
+- **Two used a folder that others may write but not enter.** Linux doesn't let anyone change something in such a folder, so the
+  perimeter check was right to report nothing. The tests now use a folder that is really open.
+- **One counted a stranger's connection** among the attempts of the actor. A stranger uses up none of them.
+- **One got a refusal that helped nobody.** Whoever starts a service again with an older topology was told `Contract(Binding)`. The
+  answer now says which saved history and checkpoint to give. This is a change in the product.
+
+The corrected tests are waiting for a build machine.
+
 ## 2026-12-31 · A rewind of the whole machine is hard to notice
 
 The alignment essay wants a stopped model never to learn that it was stopped (FI-A16). For a model whose memory is its context,
@@ -38,7 +52,7 @@ A build machine had room again. Clippy passed for every target of `b265fc25`. Th
   nothing had to be refused. It now changes the approved version.
 - **The copy of the registry for 18 negative tests** lacked the new inventory file.
 
-The corrected tests have not run yet, and neither have the tests of the running service in this state.
+The corrected tests passed on `074e4885`.
 
 ## 2026-12-30 · Two readers went through the code that no machine has compiled yet
 

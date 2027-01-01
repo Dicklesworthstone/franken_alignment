@@ -497,7 +497,7 @@ fn each_loosened_protection_is_found_and_named_and_undone_again() {
         (
             "operators",
             0o750,
-            0o752,
+            0o753,
             &[(OVERSIGHT, "change", State::Open)][..],
         ),
         (
@@ -509,7 +509,7 @@ fn each_loosened_protection_is_found_and_named_and_undone_again() {
         (
             "governors",
             0o750,
-            0o752,
+            0o753,
             &[(OVERSIGHT, "change", State::Open)][..],
         ),
         (
@@ -521,7 +521,7 @@ fn each_loosened_protection_is_found_and_named_and_undone_again() {
         (
             "evaluators",
             0o750,
-            0o752,
+            0o753,
             &[(OVERSIGHT, "change", State::Open)][..],
         ),
         (
@@ -676,7 +676,7 @@ fn nothing_is_called_closed_while_nobody_spoke_of_a_part() {
         ["there is no runner", "there is no observer"]
     );
     // Who watches comes from the start command, so nobody can leave them out.
-    place.mode("operators", 0o752);
+    place.mode("operators", 0o753);
     let report = said(&neither, &start).unwrap();
     assert_eq!(loose(&report), [(OVERSIGHT, "change", State::Open)]);
     assert!(report.verdict().is_err());

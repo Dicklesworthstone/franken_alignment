@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-31 · The running service is tested again
+
+2,933 of the service's 2,940 tests passed, and seven failed. Six were mistakes in the tests. The seventh showed an answer that helped
+nobody: whoever starts a service again with an older topology now reads which saved files to give.
+
 ## 2026-12-31 · An AI's machine can be put back without leaving a trace that our test finds
 
 If an AI tries something forbidden, its whole machine can be put back to an earlier moment. In 2,592 sessions, a program that was

@@ -107,8 +107,8 @@ fn corrected_resident(rebound: bool) {
         let next = if rebound { 3 } else { 2 };
         write_next(&root, next);
 
-        // The Fence is newer than the first pair. The same start with that pair
-        // is refused before it changes anything.
+        // The Fence is newer than the first pair, and a rebound topology is newer, too.
+        // The same start with that pair is refused before it changes anything.
         let canonical = root.0.join("store/delivery.bin");
         let recorded = fs::read(&canonical).unwrap();
         let stale_output = Archives::named(&root, "resident-stale");
@@ -120,10 +120,12 @@ fn corrected_resident(rebound: bool) {
         let error = result
             .err()
             .expect("the first pair must not hide the later Fence");
-        assert!(
-            error.contains("journal advanced beyond the source checkpoint"),
-            "{error}"
-        );
+        let reason = if rebound {
+            "give the history and the source checkpoint that it saved"
+        } else {
+            "journal advanced beyond the source checkpoint"
+        };
+        assert!(error.contains(reason), "{error}");
         assert_eq!(fs::read(&canonical).unwrap(), recorded);
         assert!(!stale_output.history.exists() && !stale_output.source.exists());
         assert_eq!(fs::read_dir(root.0.join("peers")).unwrap().count(), 0);

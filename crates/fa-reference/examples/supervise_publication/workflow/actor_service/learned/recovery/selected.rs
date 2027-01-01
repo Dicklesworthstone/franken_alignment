@@ -97,6 +97,18 @@ enum SourceCut {
     Abandonment,
 }
 
+/// The store refuses an older pair of files without a word about what to do next.
+fn unmatched(error: JournalError) -> String {
+    let said = debug(&error);
+    if matches!(error, JournalError::Contract(fa_reference::Error::Binding)) {
+        return format!(
+            "{said}: the store does not match the files given here. After a later start that bound \
+             a newer topology, give the history and the source checkpoint that it saved"
+        );
+    }
+    said
+}
+
 /// This sealed operator cursor cannot finish into a live owner. Only its native
 /// abandonment finalizer may defer the ordinary topology extent check, and that
 /// finalizer checks the saved cut or one exact matching disposition successor.
@@ -264,7 +276,7 @@ impl Cursor {
                         .and_then(|run| run.require_recovery_reserve(RecoveryReserve::terminal()))
                         .map(Self::Mediated)
                 }
-            }.map_err(debug)?;
+            }.map_err(unmatched)?;
             if matches!(source_cut, SourceCut::Exact) {
                 history.check_extent(run.progress().total_events)?;
             }

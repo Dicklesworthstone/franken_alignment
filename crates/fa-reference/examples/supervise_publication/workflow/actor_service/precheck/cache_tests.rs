@@ -513,7 +513,8 @@ fn cache_opt_in_does_not_bypass_server_side_peer_authentication() {
     service.checkpoint(&fixture.driver, ElapsedTick(1_000));
     crate::test_sockets::assert_closed(&mut socket);
     assert_eq!(service.frames, 0);
-    assert_eq!(service.candidates, 1);
+    // A stranger uses up none of the actor's attempts to connect.
+    assert_eq!((service.candidates, service.turned_away), (0, 1));
     assert_eq!(
         service
             .active
