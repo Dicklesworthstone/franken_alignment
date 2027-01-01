@@ -46,11 +46,11 @@ impl Peer {
             Some(call),
             "deliberate bounded peer interruption"
         );
-        if let Some((at, kind)) = self.transient {
-            if at == call {
-                self.transient = None;
-                return Err(kind.into());
-            }
+        if let Some((at, kind)) = self.transient
+            && at == call
+        {
+            self.transient = None;
+            return Err(kind.into());
         }
         Ok(())
     }

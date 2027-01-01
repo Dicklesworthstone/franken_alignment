@@ -325,18 +325,17 @@ fn validate_receipt(receipt: &FileTopologyReceipt) -> Result<(), TowerEncodingEr
         {
             return Err(invalid());
         }
-        if let Some(change) = receipt.refresh().and_then(|r| r.withdrawal.as_ref()) {
-            if change.current.is_some()
+        if let Some(change) = receipt.refresh().and_then(|r| r.withdrawal.as_ref())
+            && (change.current.is_some()
                 || change.previous.spec().generation != after.graph_generation
                 || change.previous.spec().inventory_generation != after.inventory_generation
                 || change.revocation_floor != after.authority_epoch
                 || change.cancelled.contains(&0)
                 || change.cancelled.len() > crate::action::MAX_ATTEMPTS
                 || change.cancelled.windows(2).any(|p| p[0] >= p[1])
-                || (change.cancelled.is_empty() && change.refunded_units != 0)
-            {
-                return Err(invalid());
-            }
+                || (change.cancelled.is_empty() && change.refunded_units != 0))
+        {
+            return Err(invalid());
         }
         let extra = after.source_checks - before.source_checks;
         if extra > 1

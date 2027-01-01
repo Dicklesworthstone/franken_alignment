@@ -41,12 +41,11 @@ impl OversightBroker {
         if self.started_rounds.contains(&request.binding.round) {
             return Err(Error::Duplicate);
         }
-        if let Some(state) = &self.consistency {
-            if self.delivery.controller().policy().generation()
+        if let Some(state) = &self.consistency
+            && self.delivery.controller().policy().generation()
                 != state.config.model.policy_generation()
-            {
-                return Err(Error::Stale);
-            }
+        {
+            return Err(Error::Stale);
         }
         let host = self.learned_host.as_ref().ok_or(Error::Incomplete)?;
         if !Rc::ptr_eq(&request.checkpoint.inner.issuer, &host.recovery.issuer) {

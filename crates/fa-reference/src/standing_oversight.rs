@@ -1347,19 +1347,18 @@ impl IncrementalOversightEngine {
     ) {
         for id in self.indexes.ids(FactIndexKey::EdgeFrom(to)) {
             *work += 1;
-            if let BaseFactKind::AuthorityEdge { to: sink, .. } = self.snapshot.facts[&id].0.kind {
-                if from != sink {
-                    insert(from, sink);
-                }
+            if let BaseFactKind::AuthorityEdge { to: sink, .. } = self.snapshot.facts[&id].0.kind
+                && from != sink
+            {
+                insert(from, sink);
             }
         }
         for id in self.indexes.ids(FactIndexKey::EdgeTo(from)) {
             *work += 1;
             if let BaseFactKind::AuthorityEdge { from: actor, .. } = self.snapshot.facts[&id].0.kind
+                && actor != to
             {
-                if actor != to {
-                    insert(actor, to);
-                }
+                insert(actor, to);
             }
         }
     }

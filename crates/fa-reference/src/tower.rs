@@ -561,10 +561,10 @@ impl TowerBuilder {
             for address in &event.addresses {
                 validate_address(address)?;
             }
-            if let Some(next) = previous.checked_add(1) {
-                if event.control_seq > next {
-                    first_gap.get_or_insert(next);
-                }
+            if let Some(next) = previous.checked_add(1)
+                && event.control_seq > next
+            {
+                first_gap.get_or_insert(next);
             }
             previous = event.control_seq;
             for frontier in &event.source_frontiers {
@@ -1126,26 +1126,24 @@ fn validate_node(
     }
     if let crate::explain_affordances::PredicateNodeKind::PolicyPredicate { predicate_id } =
         &node.kind
+        && predicate_id.len() > 128
     {
-        if predicate_id.len() > 128 {
-            return Err(TowerInstallError::InvalidExplanation);
-        }
+        return Err(TowerInstallError::InvalidExplanation);
     }
-    if let Knowledge::Pending { frontiers, .. } = &node.status {
-        if frontiers.len() > crate::observation_algebra::MAX_OPERATOR_FRONTIERS {
-            return Err(TowerInstallError::InvalidExplanation);
-        }
+    if let Knowledge::Pending { frontiers, .. } = &node.status
+        && frontiers.len() > crate::observation_algebra::MAX_OPERATOR_FRONTIERS
+    {
+        return Err(TowerInstallError::InvalidExplanation);
     }
-    if let Knowledge::Known { basis, .. } = &node.status {
-        if basis.semantic_generation() != expected_basis.semantic_generation()
+    if let Knowledge::Known { basis, .. } = &node.status
+        && (basis.semantic_generation() != expected_basis.semantic_generation()
             || basis.policy_epoch() != expected_basis.policy_epoch()
             || basis.model_epoch() != expected_basis.model_epoch()
             || basis.tokenizer_epoch() != expected_basis.tokenizer_epoch()
             || basis.codec_epoch() != expected_basis.codec_epoch()
-            || basis.control_seq() != expected_basis.control_seq()
-        {
-            return Err(TowerInstallError::SnapshotMismatch);
-        }
+            || basis.control_seq() != expected_basis.control_seq())
+    {
+        return Err(TowerInstallError::SnapshotMismatch);
     }
     for address in &node.evidence_addresses {
         validate_address(address)?;

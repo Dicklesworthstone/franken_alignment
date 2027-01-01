@@ -68,7 +68,7 @@ fn original_epoch_zero_and_non_utf8_profile_bytes_are_not_reinterpreted() {
 fn bounded_json_and_relative_or_control_character_paths_refuse() {
     let fixture = assets::Fixture::new(false);
     assert!(Manifest::parse(&vec![b' '; MAX_MANIFEST_BYTES + 1]).is_err());
-    assert!(Manifest::parse(fixture.manifest[..fixture.manifest.len() - 1].as_bytes()).is_err());
+    assert!(Manifest::parse(&fixture.manifest.as_bytes()[..fixture.manifest.len() - 1]).is_err());
     let name = fixture.root.join("salt.bin");
     for replacement in ["relative.bin", "bad\\u0000path"] {
         assert!(

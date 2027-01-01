@@ -94,13 +94,12 @@ impl RequestBook {
             if request == 0 || record.status.request != request {
                 return Err(Error::Binding);
             }
-            if let FileRequestDisposition::Admitted { attempt, .. } = record.status.disposition {
-                if attempt == 0
+            if let FileRequestDisposition::Admitted { attempt, .. } = record.status.disposition
+                && (attempt == 0
                     || attempt != record.allocated_attempt
-                    || requests.insert(attempt, request).is_some()
-                {
-                    return Err(Error::Binding);
-                }
+                    || requests.insert(attempt, request).is_some())
+            {
+                return Err(Error::Binding);
             }
         }
         Ok(requests)

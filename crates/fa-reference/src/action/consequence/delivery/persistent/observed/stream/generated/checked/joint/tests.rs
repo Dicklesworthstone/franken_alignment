@@ -4,7 +4,6 @@ use crate::action::ElapsedTick;
 use crate::action::consequence::activation::monitor::decoder::sampled::generation::{
     GenerationFinish, MAX_SAMPLING_ENTRIES, text::TextGenerationRequest,
 };
-use crate::action::consequence::activation::tensor::kv::decoder::MAX_DECODER_PRODUCTS;
 use crate::action::consequence::delivery::persistent::observed::credibility::held_out_joint::HeldOutJointBudget;
 use crate::action::consequence::delivery::persistent::{
     RecoveryReserve,

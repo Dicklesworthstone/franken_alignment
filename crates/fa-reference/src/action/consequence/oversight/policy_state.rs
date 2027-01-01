@@ -11,6 +11,9 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
+/// As many as a journal holds (`MAX_JOURNAL_EVENTS`), because each reading of a source on disk is one of
+/// its events. With fewer, a source would fail before the run's record is full, and stay so until it is
+/// replaced.
 pub const MAX_STATE_EVENTS: usize = 4_096;
 pub const MAX_STATE_PENDING: u64 = 64;
 pub const MAX_STATE_ENTRIES: usize = 256;

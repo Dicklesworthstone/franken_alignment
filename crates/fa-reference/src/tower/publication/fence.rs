@@ -3,7 +3,7 @@
 
 use super::{
     ActorKnowledge, ActorUnknownReason, PublicationResponse, PublicationResult, PublicationTower,
-    ReadArguments, ReasonCode, TowerAccess, TowerInstallError, TowerRequest, Verb,
+    ReadArguments, ReasonCode, TowerAccess, TowerInstallError, TowerRequest,
 };
 use crate::action::consequence::delivery::persistent::requests::actor::{
     FileFenceError, FileFenceRequest, FileFenceResult, FileSupervisorFencePort,

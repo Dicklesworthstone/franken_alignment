@@ -698,15 +698,14 @@ fn validate_metadata(
             }
         }
         ActorCredentialDisposition::BrokerMediated => {
-            if let Some(credential) = &metadata.broker_credential {
-                if record.mediation != Mediation::BrokeredEffects
+            if let Some(credential) = &metadata.broker_credential
+                && (record.mediation != Mediation::BrokeredEffects
                     || !credentials.iter().any(|declared| {
                         declared.credential == *credential
                             && declared.holder == CredentialHolder::Broker
-                    })
-                {
-                    return Err(schema(Error::Binding));
-                }
+                    }))
+            {
+                return Err(schema(Error::Binding));
             }
             if !credentials
                 .iter()

@@ -1,4 +1,7 @@
 //! Real journal/two-key fixtures; deterministic votes are not model evaluation.
+// Several test modules include this file, and each of them uses only a part of it.
+#![allow(dead_code)]
+
 use super::*;
 use crate::Snapshot;
 use crate::action::consequence::congress::{CongressPolicy, MemberPolicy};

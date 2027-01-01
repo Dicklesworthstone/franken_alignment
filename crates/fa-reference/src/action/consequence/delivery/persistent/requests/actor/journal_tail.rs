@@ -335,15 +335,14 @@ impl FileSupervisorJournalTailPort {
             *capture = None;
             return Ok(unknown());
         }
-        if let Some(cursor) = cursor {
-            if !Weak::ptr_eq(&cursor.grant, &self.grant)
+        if let Some(cursor) = cursor
+            && (!Weak::ptr_eq(&cursor.grant, &self.grant)
                 || !capture.as_ref().is_some_and(|stored| {
                     stored.cursor_id == cursor.id
                         && Weak::ptr_eq(&cursor.page, &Rc::downgrade(&stored.page))
-                })
-            {
-                return Err(ActorError::IdempotencyConflict);
-            }
+                }))
+        {
+            return Err(ActorError::IdempotencyConflict);
         }
         let remaining = grant.remaining.get();
         if remaining == 0 {

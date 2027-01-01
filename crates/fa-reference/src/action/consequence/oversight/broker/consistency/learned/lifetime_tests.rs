@@ -207,8 +207,10 @@ fn second_forecast_uses_the_lifetime_remainder_not_a_fresh_budget() {
     let bytes = first.report().total_encoded_bytes + second.report().total_encoded_bytes;
     for short in [false, true] {
         let (mut broker, endpoint) = owner();
-        let mut lifetime = LearnedMonitorBudget::default();
-        lifetime.encoded_bytes = total.encoded_bytes - usize::from(short);
+        let lifetime = LearnedMonitorBudget {
+            encoded_bytes: total.encoded_bytes - usize::from(short),
+            ..LearnedMonitorBudget::default()
+        };
         broker
             .enable_learned_action_consistency_with_limits(
                 registration(&first, &[0.0, 0.0]),

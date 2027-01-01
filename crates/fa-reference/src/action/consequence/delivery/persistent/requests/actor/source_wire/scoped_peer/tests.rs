@@ -345,8 +345,10 @@ fn foreign_gateway_invalid_selection_and_invalid_budget_do_no_io() {
             .drive_peer_request_observe(&mut f.session, 0, DriveBudget::default())
             .is_err()
     );
-    let mut invalid = DriveBudget::default();
-    invalid.frames = usize::MAX;
+    let invalid = DriveBudget {
+        frames: usize::MAX,
+        ..DriveBudget::default()
+    };
     assert!(
         f.driver
             .drive_peer_request_observe(&mut f.session, 7, invalid)

@@ -184,7 +184,7 @@ fn unhex(text: &str, total: &mut usize) -> Result<Vec<u8>, PrecheckResponseError
         _ => Err(PrecheckResponseError::Malformed),
     };
     let mut bytes = Vec::with_capacity(text.len() / 2);
-    for pair in text.as_bytes().chunks_exact(2) {
+    for pair in text.as_bytes().as_chunks::<2>().0 {
         bytes.push((digit(pair[0])? << 4) | digit(pair[1])?);
     }
     Ok(bytes)

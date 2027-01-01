@@ -189,7 +189,7 @@ impl PublicationTower {
                 let Some(port) = &self.policy_promotion else {
                     return self.refusal(&request, ReasonCode::CapabilityUnsupported, false);
                 };
-                let native = port.promote(attempted.clone());
+                let native = port.promote(attempted);
                 let reason = promotion_reason(&native);
                 let linked = LinkedPolicyPromotion {
                     registration: self.mount.clone(),

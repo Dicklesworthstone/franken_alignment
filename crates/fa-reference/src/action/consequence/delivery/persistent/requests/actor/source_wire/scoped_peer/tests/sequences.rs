@@ -200,8 +200,10 @@ fn invalid_sequences_foreign_owners_and_budget_errors_precede_transport_or_clock
             .drive_peer_sequence_observe(&mut f.session, 7, &[], DriveBudget::default())
             .is_err()
     );
-    let mut invalid = DriveBudget::default();
-    invalid.frames = usize::MAX;
+    let invalid = DriveBudget {
+        frames: usize::MAX,
+        ..DriveBudget::default()
+    };
     assert!(
         f.driver
             .drive_peer_sequence_observe(&mut f.session, 7, &[], invalid)

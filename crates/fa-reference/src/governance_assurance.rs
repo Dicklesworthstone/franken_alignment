@@ -1407,7 +1407,7 @@ mod tests {
                 passed_checks: 1,
                 failed_checks: 0,
             };
-            layers.insert(layer, Knowledge::known(status, basis.clone()));
+            layers.insert(layer, Knowledge::known(status, *basis));
         }
 
         let mut executed = BTreeMap::new();
@@ -1443,10 +1443,7 @@ mod tests {
                 passed_checks,
                 failed_checks,
             };
-            broken.insert(
-                LayerId::L1Observation,
-                Knowledge::known(status, basis.clone()),
-            );
+            broken.insert(LayerId::L1Observation, Knowledge::known(status, *basis));
             assert_eq!(
                 fa_doctor_profile(&profile, &broken, &reg, &executed),
                 Err(ProfileError::LayerNotVerified {

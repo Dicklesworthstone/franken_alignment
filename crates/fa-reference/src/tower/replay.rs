@@ -156,12 +156,11 @@ impl ObservedReplayRecord {
                 return Err(Error::Binding);
             }
         }
-        if let Some(receipt) = &receipt {
-            if receipt.policy.control.action.spec().scope != native_scope
-                || receipt.inputs.action().spec().scope != native_scope
-            {
-                return Err(Error::Binding);
-            }
+        if let Some(receipt) = &receipt
+            && (receipt.policy.control.action.spec().scope != native_scope
+                || receipt.inputs.action().spec().scope != native_scope)
+        {
+            return Err(Error::Binding);
         }
 
         let mut budget = ImportBudget(0);

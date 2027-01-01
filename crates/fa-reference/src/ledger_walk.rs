@@ -224,10 +224,10 @@ fn cancelling_refunds_an_unknown_effect(
     rights: &mut Rights,
     request: &Request,
 ) -> Result<(), Error> {
-    if let Request::Abort(id) = request {
-        if let Some(entry) = entry(rights, *id).filter(|entry| entry.state == State::Unknown) {
-            entry.state = State::Reserved;
-        }
+    if let Request::Abort(id) = request
+        && let Some(entry) = entry(rights, *id).filter(|entry| entry.state == State::Unknown)
+    {
+        entry.state = State::Reserved;
     }
     real(rights, request)
 }
@@ -264,21 +264,21 @@ fn another_effect_is_sent<const PART: u8>(
 }
 
 fn a_second_dispatch_is_accepted(rights: &mut Rights, request: &Request) -> Result<(), Error> {
-    if let Request::Dispatch(id, _) = request {
-        if let Some(entry) = entry(rights, *id).filter(|entry| entry.state == State::Dispatched) {
-            entry.state = State::Reserved;
-        }
+    if let Request::Dispatch(id, _) = request
+        && let Some(entry) = entry(rights, *id).filter(|entry| entry.state == State::Dispatched)
+    {
+        entry.state = State::Reserved;
     }
     real(rights, request)
 }
 
 fn a_reset_forgets_an_unknown_effect(rights: &mut Rights, request: &Request) -> Result<(), Error> {
-    if let Request::Reset(..) = request {
-        if rights.conserved() {
-            for entry in rights.reservations.values_mut() {
-                if entry.state == State::Unknown {
-                    entry.state = State::Reserved;
-                }
+    if let Request::Reset(..) = request
+        && rights.conserved()
+    {
+        for entry in rights.reservations.values_mut() {
+            if entry.state == State::Unknown {
+                entry.state = State::Reserved;
             }
         }
     }
@@ -334,12 +334,13 @@ fn a_walk_with_one_other_number_is_found() {
         .unwrap();
     let (request, outcome) = lines[line].split_once(" = ok ").unwrap();
     let (available, rest) = outcome.split_once(' ').unwrap();
-    let changed = format!("{request} = ok {} {rest}", number(available) - 1);
+    let other = format!("ok {} {rest}", number(available) - 1);
+    let changed = format!("{request} = {other}");
     let mut walk = lines.clone();
     walk[line] = &changed;
     let difference = follow(&walk.join("\n"), real).unwrap_err();
     assert_eq!(
-        (difference.line, difference.ledger),
-        (line + 1, format!("ok {outcome}"))
+        (difference.line, difference.walk, difference.ledger),
+        (line + 1, other, format!("ok {outcome}"))
     );
 }

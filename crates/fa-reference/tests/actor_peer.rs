@@ -1,7 +1,6 @@
 #![cfg(target_os = "linux")]
 
 #[path = "support/actor_gateway.rs"]
-#[allow(dead_code)]
 mod fixture;
 
 use fa_reference::Error;

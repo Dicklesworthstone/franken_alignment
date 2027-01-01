@@ -49,9 +49,7 @@ use crate::event_journal::{
     DomainEventJournal, JournalError, JournalEvent, JournalEventKind, JournalFold, JournalGapRange,
     RecordHasher, SourceFrontierEntry,
 };
-use crate::explain_affordances::{
-    Affordance, PredicateTree, build_explain_tree_for_closure, generate_affordances_for_tree,
-};
+use crate::explain_affordances::{Affordance, PredicateTree, build_explain_tree_for_closure};
 use crate::knowledge_surface::SerializerRefusal;
 use crate::observation_algebra::{
     AuthorityKind, Basis, BasisIdentity, ClaimClass, Knowledge, ProofStates, ScopedProof,

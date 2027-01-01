@@ -476,7 +476,9 @@ fn hex(value: &Json) -> Result<Vec<u8>, LaunchError> {
         _ => Err(LaunchError::Field("bytes_hex")),
     };
     text.as_bytes()
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|pair| Ok(digit(pair[0])? * 16 + digit(pair[1])?))
         .collect()
 }
