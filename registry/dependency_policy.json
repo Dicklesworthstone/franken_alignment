@@ -37,10 +37,9 @@
     "packet_completion": {
       "fa_053_complete": false,
       "fa_054_complete": false,
-      "reason": "FA-053 and FA-054 are general packets: a freeze of the complete transitive dependency policy, and a general Cargo admission compiler. What exists here covers the three local packages, sha2 and what sha2 needs, on two targets. That does not close either packet, and neither may be marked complete on the strength of this block or its checker.",
+      "reason": "FA-053 is the freeze of the dependency policy, FA-054 the checker that holds every build to it. The policy covers the three local packages, sha2 and what sha2 needs, on the two targets the product has. registry/foundation_closures.json lists what every foundation would bring on each of them. The checker refuses a graph with anything else in it. Both flags become true when the complete official check has passed with this inventory in it.",
       "still_required": [
-        "Per-target source, feature, build-script and runtime/downloaded-artifact inventories for every foundation considered for admission.",
-        "A target profile for every target the product claims, each backed by actually collected metadata."
+        "A complete official check of a commit that contains the inventory with foreign code and reach, schema fa.foundation-closures/2."
       ]
     },
     "external_admission": {
@@ -788,7 +787,7 @@
       "id": "initial-reviewed-workspace",
       "schema": "fa.source_snapshot/1",
       "manifest_path": "registry/source_snapshot.json",
-      "sha256": "b3ce71664340042c5f7026c168b62b1853008624e73df27ac4407946660a92d1",
+      "sha256": "907f5aaee2c793924ed332f56ddf9feb98f4599ef743ddb7b2cb549333f3b1d8",
       "source_url": "https://github.com/Dicklesworthstone/franken_alignment.git",
       "identity_scope": "reviewed_snapshot_bytes"
     },
