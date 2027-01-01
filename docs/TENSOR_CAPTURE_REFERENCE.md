@@ -67,9 +67,10 @@ The answer to a description is either an agreement, which can be captured, or a
 unsupported, and a field too many is refused.
 
 `enable_described_activation_tripwire` makes the description a condition of the
-gate. A tensor without one is then refused. A description that does not fit, or
-bytes of another length, count as a lost observation: what was quiet before no
-longer counts, and the action waits for a new capture and a new review.
+gate. A tensor without one is then refused. A description that does not fit,
+another place in the text, an old generation or an old sequence number, and bytes
+of another length count as a lost observation: what was quiet before no longer
+counts, and the action waits for a new capture and a new review.
 
 A description is a claim. A host that lies about its layer is not found out.
 

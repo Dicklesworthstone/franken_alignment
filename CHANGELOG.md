@@ -16,7 +16,8 @@ while rules and evidence keep changing is measured by a new test.
 
 The system can read numbers from inside a model as a warning sign. The program that runs the model now has to say exactly which numbers it
 shows: which model, which layer, and what each axis counts. Anything else than the ones the operator chose is refused, and then the action
-waits. Kinds of models that the system can't read are refused by name instead of being guessed at.
+waits. It also waits if the numbers are old or belong to another place in the text. Kinds of models that the system can't read are refused
+by name instead of being guessed at.
 
 ## 2027-01-01 · A plan says how an object gets here
 

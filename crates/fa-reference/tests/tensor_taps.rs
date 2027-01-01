@@ -122,7 +122,7 @@ fn heads_and_tokens_are_told_apart_by_their_names() {
 fn only_the_tensor_that_was_chosen_is_agreed_on() {
     use TapRefusal::{Axes, Differs, Layout, Unsupported};
     type Change = fn(&mut TapDescriptor);
-    let changes: [(Change, TapRefusal); 30] = [
+    let changes: [(Change, TapRefusal); 31] = [
         (
             |it| it.architecture = Architecture::MixtureOfExperts,
             Unsupported(TapField::Architecture),
@@ -211,6 +211,7 @@ fn only_the_tensor_that_was_chosen_is_agreed_on() {
             Layout(Error::Limit),
         ),
         (|it| it.buffer.object = 0, Layout(Error::InvalidInput)),
+        (|it| it.buffer.generation = 0, Layout(Error::InvalidInput)),
     ];
     for (number, (change, refusal)) in changes.into_iter().enumerate() {
         let mut other = said();

@@ -194,13 +194,23 @@ impl OversightBroker {
                 return Err(DescribedTensorError::Description(refusal));
             }
         };
-        Ok(self.record_tensor(
+        let recorded = self.record_tensor(
             attempt,
             expected_input_revision,
             expected_actor_revision,
             tensor,
             selected,
-        )?)
+        );
+        // Another place in the text, an old generation or an old sequence number: the host shows
+        // something else than what is asked for, as with another layer. A caller who is behind
+        // takes nothing away, and after the admission nothing is left to take away.
+        if recorded.is_err()
+            && self.input_revision(attempt) == Ok(expected_input_revision)
+            && self.actor_revision() == expected_actor_revision
+        {
+            self.activation_unavailable(attempt, expected_input_revision)?;
+        }
+        Ok(recorded?)
     }
 
     pub fn activation_tripwire_required(&self) -> bool {

@@ -50,12 +50,15 @@ model, layer, which tensor it is, the name of every axis, precision, memory and 
 any other is refused with the field that differs. Mixtures of experts, recurrent state, several media, padded batches and memory of an
 accelerator are refused by name ([the format](docs/TENSOR_CAPTURE_REFERENCE.md#what-a-host-says-before-anything-is-read)).
 
-If the gate asks for descriptions, one that does not fit takes the last quiet observation away, and the action waits. One piece of memory may
-no longer have two names, because each name has its own count of versions and an old version could have come back under the other one.
+If the gate asks for descriptions, one that does not fit takes the last quiet observation away, and the action waits. A second reader found
+that this was not so for a description that fits but names another place in the text, an old generation or an old sequence number: the old
+quiet observation stayed valid. Now it goes as well. One piece of memory may no longer have two names, because each name has its own count
+of versions and an old version could have come back under the other one.
 
 An independent reader had found that this format and the refusal of unsupported models were missing. Also new are an attack on the format with
 20,000 damaged messages, 50,000 layouts in the words of a host against a rule written a second time, and the cost of a first capture. A host
-that lies is not found out, and no real serving host is connected. It compiles without a warning. Its tests have not run yet.
+that lies is not found out, and no real serving host is connected. The tests pass on Linux, each by name; the complete official check has
+not run on this version yet.
 
 ## 2027-01-01 · A plan says how an object gets here
 

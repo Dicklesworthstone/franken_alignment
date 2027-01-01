@@ -233,6 +233,77 @@ fn said() -> TapDescriptor {
     }
 }
 
+/// Shows the quiet tensor under this description, to an input that is up to date.
+fn show(
+    broker: &mut OversightBroker,
+    said: &TapDescriptor,
+    sequence: u64,
+) -> Result<MonitorOutcome, DescribedTensorError> {
+    let revision = broker.input_revision(1).unwrap();
+    let (description, quiet) = (said.encode(), bytes(false));
+    let shown = DescribedTensor {
+        description: description.as_bytes(),
+        bytes: &quiet,
+        token: 0,
+        sequence,
+    };
+    broker
+        .record_described_activation(1, revision, 0, shown)
+        .map(|report| report.outcome())
+}
+
+#[test]
+fn what_fits_but_is_old_or_from_elsewhere_counts_as_no_observation() {
+    let (mut broker, mut endpoint, contracts) = fixture();
+    let tap = TapProfile::new(contract(), 11, TappedTensor::ResidualOutput, 0).unwrap();
+    broker
+        .enable_described_activation_tripwire(monitor(), tap, 6, 1, 8)
+        .unwrap();
+    let (action, inputs) = prepare(&mut broker, &contracts, 1, Some("current"));
+    let mut current = said();
+    current.buffer.generation = 3;
+    let mut elsewhere = current.clone();
+    elsewhere.first_position = 5;
+    let mut overwritten = current.clone();
+    overwritten.buffer.generation = 2;
+
+    assert_eq!(show(&mut broker, &current, 1), Ok(MonitorOutcome::NoAlarm));
+    review(&mut broker, 1, 11, &inputs, Verdict::Allow);
+    let permit = broker.authorize(1, Some(&inputs), &snapshot()).unwrap();
+    let mut last = 1;
+    for (said, sequence, error) in [
+        (&elsewhere, 2, Error::Binding),
+        (&overwritten, 3, Error::Stale),
+        // The right tensor, but the number of the observation before.
+        (&current, 3, Error::Stale),
+    ] {
+        assert_eq!(
+            show(&mut broker, said, sequence),
+            Err(DescribedTensorError::Capture(error))
+        );
+        assert!(broker.activation_report(1).unwrap().is_none());
+        assert!(
+            broker
+                .dispatch(&permit, &action, Some(&inputs), &snapshot())
+                .is_err()
+        );
+        last += 1;
+        assert_eq!(
+            show(&mut broker, &current, last),
+            Ok(MonitorOutcome::NoAlarm)
+        );
+        review(&mut broker, 1, 10 + last, &inputs, Verdict::Allow);
+    }
+    let message = broker
+        .dispatch(&permit, &action, Some(&inputs), &snapshot())
+        .unwrap();
+    broker
+        .accept_receipt(endpoint.deliver(&message).unwrap())
+        .unwrap();
+    assert_eq!(endpoint.payload(), b"current");
+    conserved(&broker);
+}
+
 #[test]
 fn a_tensor_from_another_layer_counts_as_no_observation() {
     let (mut broker, mut endpoint, contracts) = fixture();
@@ -248,20 +319,6 @@ fn a_tensor_from_another_layer_counts_as_no_observation() {
             .unwrap_err(),
         Error::Binding
     );
-    let quiet = bytes(false);
-    let show = |broker: &mut OversightBroker, said: &TapDescriptor, sequence| {
-        let description = said.encode();
-        let revision = broker.input_revision(1).unwrap();
-        let shown = DescribedTensor {
-            description: description.as_bytes(),
-            bytes: &quiet,
-            token: 0,
-            sequence,
-        };
-        broker
-            .record_described_activation(1, revision, 0, shown)
-            .map(|report| report.outcome())
-    };
     assert_eq!(show(&mut broker, &said(), 1), Ok(MonitorOutcome::NoAlarm));
     review(&mut broker, 1, 11, &inputs, Verdict::Allow);
     let permit = broker.authorize(1, Some(&inputs), &snapshot()).unwrap();

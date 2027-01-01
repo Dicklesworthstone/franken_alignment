@@ -222,7 +222,10 @@ fn shared_backing_requires_disjoint_layer_spans_and_one_incarnation() {
     assert_eq!(good.len(), 2);
     let overlapping = make(&buffers.kb, 4);
     let mut two_names = requests.clone();
-    two_names.get_mut(&20).unwrap().keys.identity.object = 78;
+    // Within the second layer, keys and values agree on the other name.
+    let second = two_names.get_mut(&20).unwrap();
+    second.keys.identity.object = 78;
+    second.values.identity.object = 78;
     requests.get_mut(&20).unwrap().keys.layout = &overlapping;
     // Two layers in one place, and one buffer that the second layer calls by another name.
     for refused in [requests, two_names] {
