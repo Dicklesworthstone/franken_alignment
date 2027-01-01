@@ -3,8 +3,10 @@ use super::*;
 use crate::Snapshot;
 use crate::action::consequence::congress::{CongressPolicy, MemberPolicy};
 use crate::action::consequence::delivery::StopRequest;
-use crate::action::consequence::delivery::persistent::observed::FileOversightProfile;
 use crate::action::consequence::delivery::persistent::observed::publication::witnesses::FilePublicationInputs;
+use crate::action::consequence::delivery::persistent::observed::{
+    FileOversightProfile, machine::Machine,
+};
 use crate::action::consequence::delivery::persistent::{FileDeliveryProfile, JournalLimits};
 use crate::action::consequence::delivery::publication_gate::PublicationLimits;
 use crate::action::consequence::delivery::publication_gate::changes::{

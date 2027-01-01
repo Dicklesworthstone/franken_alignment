@@ -6,6 +6,8 @@
 //! No runtime, cryptography, persistence or model restoration is implemented.
 
 pub mod activation;
+pub mod annotation;
+pub mod closure;
 pub mod congress;
 pub mod delivery;
 pub mod experiment;

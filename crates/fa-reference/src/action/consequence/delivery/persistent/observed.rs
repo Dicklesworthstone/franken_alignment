@@ -358,7 +358,7 @@ impl FileOversight {
             self.check_action(attempt, input.action())?;
         }
         let supplied = self.machine.name_or_store(attempt, current);
-        match self.transact(revision, Event::Finish(round, supplied, snapshot))? {
+        match self.transact(revision, Event::Finish(round, supplied, snapshot, None))? {
             Transition::Reviewed(result) => Ok(result.map(|receipt| *receipt)),
             _ => unreachable!("completed review transition"),
         }
@@ -617,9 +617,11 @@ impl FileOversight {
             });
         }
         let result = candidate.apply(&event)?;
-        // Only recomputed learned results become comparison witnesses. Final
-        // framing/capacity failure stays poisoned and exposes no candidate report.
-        if consistency::learned::complete_event(&mut event, &result, &candidate.broker)? {
+        // Only recomputed results become comparison witnesses. If the event no longer fits
+        // with its witness, nothing is stored and no candidate report is exposed.
+        if machine::record_decision(&mut event, &result)
+            || consistency::learned::complete_event(&mut event, &result, &candidate.broker)?
+        {
             bytes = journal::encode_next(
                 &self.profile,
                 self.store.identity(),

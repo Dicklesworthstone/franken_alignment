@@ -387,7 +387,7 @@ impl FileHelperPool {
         let supplied = session.host.machine.name_or_store(self.attempt, current);
         let result = session.host.transact(
             session.host.revision(),
-            Event::Finish(self.round, supplied, snapshot),
+            Event::Finish(self.round, supplied, snapshot, None),
         );
         match result {
             Ok(Transition::Reviewed(review)) => {

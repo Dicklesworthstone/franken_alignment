@@ -302,7 +302,7 @@ fn extract(
         }
     }
     let anchor = anchor.ok_or(Error::Incomplete)?;
-    let Event::Finish(_, supplied, snapshot) = &events[finish] else {
+    let Event::Finish(_, supplied, snapshot, recorded) = &events[finish] else {
         unreachable!("selected completed review");
     };
     let attempt = machine.sessions.get(&round).ok_or(Error::Missing)?.0;
@@ -331,6 +331,10 @@ fn extract(
         .apply_review(review, current.as_ref(), snapshot);
     if let Ok(receipt) = &application {
         archive.verify_receipt(&anchor, receipt)?;
+    }
+    let decided = super::machine::decided(round, application.as_ref().ok());
+    if recorded.is_some_and(|recorded| recorded != decided) {
+        return Err(Error::OtherDecision.into());
     }
     let completed = machine.snapshot(finish + 1);
     Ok(FileReviewReplay {

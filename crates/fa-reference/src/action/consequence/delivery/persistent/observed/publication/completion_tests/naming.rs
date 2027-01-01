@@ -5,16 +5,18 @@ use super::super::super::journal::{self, Event};
 use super::super::super::machine::Machine;
 use super::super::super::views::Supplied;
 use super::*;
+use crate::action::consequence::closure::DecisionClosure;
 
-/// The same history as it was written before: the whole inputs at every step.
+/// The same history as it was written before: the whole inputs at every step, and no
+/// digest of the decision.
 fn in_full(events: &[Event], inputs: &CommitteeInput) -> Vec<Event> {
     let whole = || Supplied::Whole(inputs.views().clone());
     events
         .iter()
         .cloned()
         .map(|event| match event {
-            Event::Finish(round, Supplied::Recorded(_), snapshot) => {
-                Event::Finish(round, whole(), snapshot)
+            Event::Finish(round, Supplied::Recorded(_), snapshot, Some(_)) => {
+                Event::Finish(round, whole(), snapshot, None)
             }
             Event::PublishChecked(id, Supplied::Recorded(_), snapshot, tick) => {
                 Event::PublishChecked(id, whole(), snapshot, tick)
@@ -72,6 +74,61 @@ fn a_history_with_whole_copies_opens_and_means_the_same() {
     );
 }
 
+/// The same votes under other rules. A program that came to another decision must neither
+/// open the journal nor write to it, and it says why.
+#[test]
+fn a_program_that_decides_otherwise_does_not_open_the_journal() {
+    let root = Directory::new();
+    let r = ready(&root, profile());
+    let end = r
+        .host
+        .events
+        .iter()
+        .position(|event| matches!(event, Event::Finish(..)))
+        .unwrap();
+    let recorded = |events: &[Event]| match &events[end] {
+        Event::Finish(round, _, _, recorded) => (*round, *recorded),
+        _ => unreachable!(),
+    };
+    let (round, decided) = recorded(&r.host.events);
+    assert!(decided.is_some(), "the decision is beside the votes");
+    let path = root.store().join(storage::CANONICAL);
+    let written = std::fs::read(&path).unwrap();
+    let read = journal::decode(&r.host.profile, r.host.store.identity(), &written).unwrap();
+    assert_eq!(recorded(&read), (round, decided));
+
+    // Another program may find that the vote could not be applied at all.
+    let other = DecisionClosure::of(round, None);
+    assert_ne!(Some(other), decided);
+    let with = |closure| {
+        let mut events = r.host.events.clone();
+        let Event::Finish(.., recorded) = &mut events[end] else {
+            unreachable!()
+        };
+        *recorded = closure;
+        events
+    };
+    let image = |events: &[Event]| {
+        journal::encode(&r.host.profile, r.host.store.identity(), events).unwrap()
+    };
+    let changed = image(&with(Some(other)));
+    let older = image(&with(None));
+    assert_eq!(image(&with(decided)), written);
+    assert_eq!(written.len(), older.len() + 32);
+    drop(r);
+
+    std::fs::write(&path, &changed).unwrap();
+    assert!(matches!(
+        FileOversight::open(root.store(), profile()),
+        Err(JournalError::Contract(Error::OtherDecision))
+    ));
+    assert_eq!(std::fs::read(&path).unwrap(), changed);
+    for image in [&written, &older] {
+        std::fs::write(&path, image).unwrap();
+        FileOversight::open(root.store(), profile()).unwrap();
+    }
+}
+
 #[test]
 fn a_vote_is_closed_only_on_the_recorded_revision() {
     let root = Directory::new();
@@ -84,7 +141,7 @@ fn a_vote_is_closed_only_on_the_recorded_revision() {
         .unwrap();
     for (later, expected) in [(0, None), (1, Some(Error::Stale))] {
         let mut events = r.host.events[..=end].to_vec();
-        let Event::Finish(_, Supplied::Recorded(revision), _) = &mut events[end] else {
+        let Event::Finish(_, Supplied::Recorded(revision), ..) = &mut events[end] else {
             panic!("the inputs of the vote are named");
         };
         *revision += later;

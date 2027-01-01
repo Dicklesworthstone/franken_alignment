@@ -11,7 +11,7 @@ use fa_reference::action::consequence::delivery::persistent::*;
 use fa_reference::action::{ActionState, ElapsedTick};
 use fa_reference::round::Verdict;
 use fixture::*;
-use std::os::unix::fs::MetadataExt;
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -146,13 +146,24 @@ fn bytes_written_grow_with_the_square_of_the_history() {
 }
 
 const CHILD_ROOT: &str = "FA_FILE_DELIVERY_COSTS_ROOT";
+const FULL_DISK: &str = "FA_FILE_DELIVERY_COSTS_FULL_DISK";
 
 /// Does its work only as the child of the next test, which limits how long a file may be.
+///
+/// With `FULL_DISK` set it expects a full disk instead. That needs a tiny file system of
+/// its own, which a test may not create everywhere. By hand, with the built test in `$TEST`:
+///
+/// ```text
+/// docker run --rm --network none --tmpfs /small:size=16k,mode=0700 -v "$TEST":/test:ro \
+///   -e FA_FILE_DELIVERY_COSTS_ROOT=/small -e FA_FILE_DELIVERY_COSTS_FULL_DISK=1 \
+///   archlinux /test --exact owner_with_a_file_size_limit --nocapture
+/// ```
 #[test]
 fn owner_with_a_file_size_limit() {
     let Some(root) = std::env::var_os(CHILD_ROOT) else {
         return;
     };
+    let full_disk = std::env::var_os(FULL_DISK).is_some();
     let root = std::path::PathBuf::from(root);
     let mut host = FileDelivery::create(root.join("publication"), profile()).unwrap();
     host.observe_time(host.revision(), ElapsedTick(1)).unwrap();
@@ -168,7 +179,11 @@ fn owner_with_a_file_size_limit() {
         error,
         JournalError::Io(JournalFailure {
             operation: JournalIo::Write,
-            kind: std::io::ErrorKind::FileTooLarge,
+            kind: if full_disk {
+                std::io::ErrorKind::StorageFull
+            } else {
+                std::io::ErrorKind::FileTooLarge
+            },
             replacement_may_be_visible: false,
         })
     );
@@ -177,6 +192,14 @@ fn owner_with_a_file_size_limit() {
         host.publish(host.revision(), 1).unwrap_err(),
         JournalError::Unavailable
     );
+    if full_disk {
+        drop(host);
+        let seen = FileDelivery::read_publication(root.join("publication"), &profile()).unwrap();
+        assert_eq!(seen.revision, before.revision);
+        assert_eq!(seen.control.ledger.charged, 16);
+        println!("full disk: {} changes were stored", before.revision);
+        return;
+    }
     std::fs::write(root.join("acknowledged"), before.revision.to_string()).unwrap();
 }
 
@@ -221,4 +244,47 @@ fn a_write_that_stops_halfway_loses_no_acknowledged_change_and_frees_no_charge()
     host.seal_unexecuted(host.revision(), 1).unwrap();
     assert_eq!(host.inspect().control.ledger.available, 100);
     assert_eq!(host.inspect().executions, 0);
+}
+
+/// Nobody may mistake a history that can't be read for one that isn't there.
+#[test]
+fn a_history_that_cannot_be_read_opens_nothing_and_stays_as_it_was() {
+    let root = Directory::new();
+    let mut host = create(&root);
+    host.observe_time(host.revision(), ElapsedTick(2)).unwrap();
+    let revision = host.revision();
+    drop(host);
+    let file = root.store().join("delivery.bin");
+    let whole = std::fs::read(&file).unwrap();
+
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
+    assert!(
+        std::fs::File::open(&file).is_err(),
+        "this test needs a user whom file permissions stop, so not root"
+    );
+    let before = history(&root);
+    for refused in [
+        FileDelivery::open(root.store(), profile()).map(|_| ()),
+        FileDelivery::read_publication(root.store(), &profile()).map(|_| ()),
+    ] {
+        assert!(
+            matches!(
+                refused,
+                Err(JournalError::Io(JournalFailure {
+                    kind: std::io::ErrorKind::PermissionDenied,
+                    replacement_may_be_visible: false,
+                    ..
+                }))
+            ),
+            "{refused:?}"
+        );
+    }
+    assert!(FileDelivery::create(root.store(), profile()).is_err());
+    assert_eq!(history(&root), before);
+
+    // The same file, readable again.
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600)).unwrap();
+    assert_eq!(std::fs::read(&file).unwrap(), whole);
+    let host = FileDelivery::open(root.store(), profile()).unwrap();
+    assert_eq!(host.revision(), revision + 1);
 }

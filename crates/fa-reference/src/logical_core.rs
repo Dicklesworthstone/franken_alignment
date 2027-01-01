@@ -13,6 +13,8 @@ pub enum Error {
     Binding,
     /// Written by an earlier version, in a form that this one does not read.
     OldFormat,
+    /// From the stored votes this program decides something else than what was recorded.
+    OtherDecision,
 }
 
 /// A complete logical snapshot in a bounded reference universe, not a database.

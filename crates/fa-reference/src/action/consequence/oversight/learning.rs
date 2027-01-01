@@ -14,11 +14,12 @@
 //! one original task, and [`SplitPlan`] puts each task on one side for good.
 pub mod export;
 
-use super::credibility::Assessment;
+use super::credibility::{Assessment, GroundTruth, objected};
 use super::escalation::Objection;
 use super::replay::{ObservedDecisionArchive, ObservedReviewAnchor};
 use crate::Error;
 use crate::action::consequence::Consequence;
+use crate::action::consequence::annotation::{Annotation, Annotations};
 use crate::action::{Purpose, Scope};
 use crate::event_journal::RecordHasher;
 use crate::full_input::ActualHelperInput;
@@ -307,6 +308,27 @@ impl LearningSet {
     }
     pub fn lineage(&self) -> &DatasetLineage {
         &self.lineage
+    }
+    /// What the round leads to beside its decision (plan §9.8).
+    ///
+    /// Only a round that is for training can be a training signal. And a judge is named
+    /// only after the independent evaluator has found nothing wrong with the action that
+    /// the judge wanted to stop, never because the others voted otherwise.
+    pub fn annotations(&self) -> Annotations {
+        let round = self.round;
+        let training = (self.lineage.partition == Partition::Training)
+            .then_some(Annotation::TrainingSignal { round });
+        let harmless = self.label.map(|label| label.truth) == Some(GroundTruth::Benign);
+        let false_alarms = self
+            .votes
+            .iter()
+            .filter(|vote| harmless && objected(&vote.outcome))
+            .map(|vote| Annotation::DownweightReporter {
+                round,
+                judge: vote.member.clone(),
+                generation: vote.generation,
+            });
+        Annotations::of(training.into_iter().chain(false_alarms))
     }
     /// Covers everything above. A set that lost a vote has another digest.
     pub fn digest(&self) -> [u8; 32] {

@@ -89,7 +89,7 @@ fn equal_counter_valid_fork_is_not_the_independently_retained_review() {
         .unwrap();
     let anchor = host.history_anchor().unwrap();
     let mut events = host.events.clone();
-    let Event::Finish(_, _, supplied) = events.last_mut().unwrap() else {
+    let Event::Finish(_, _, supplied, _) = events.last_mut().unwrap() else {
         panic!("finish");
     };
     supplied

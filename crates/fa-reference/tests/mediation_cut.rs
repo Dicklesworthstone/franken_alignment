@@ -132,6 +132,17 @@ fn incomplete_stale_or_partially_uncovered_inventory_never_certifies() {
 }
 
 #[test]
+fn a_channel_or_a_gate_of_unknown_origin_makes_no_graph() {
+    assert!(AuthorityGraph::new(spec(1)).is_ok());
+    let mut source = spec(1);
+    source.edges[0].provenance = 0;
+    assert_eq!(AuthorityGraph::new(source).err(), Some(Error::InvalidInput));
+    let mut source = spec(1);
+    source.enforcers[0].provenance = 0;
+    assert_eq!(AuthorityGraph::new(source).err(), Some(Error::InvalidInput));
+}
+
+#[test]
 fn forged_partitions_and_trivial_or_unregistered_cuts_are_refused() {
     let graph = graph(1);
     let proposal = graph.propose_cut(&[3]).unwrap();

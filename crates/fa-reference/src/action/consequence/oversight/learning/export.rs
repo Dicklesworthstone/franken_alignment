@@ -12,6 +12,7 @@ use super::super::escalation::{Quotation, check_quotations, quoted};
 use super::super::evidence_source::{HelperReading, hex, quote};
 use super::{Corpus, LearningSet, LearningVote, Partition};
 use crate::action::Purpose;
+use crate::action::consequence::annotation::Annotation;
 use crate::full_input::ActualHelperInput;
 use crate::round::{MemberOutcome, Verdict, sha256};
 use std::collections::BTreeSet;
@@ -207,7 +208,7 @@ impl Corpus {
         };
         let mut document = format!(
             concat!(
-                r#"{{"schema":"fa.learning-export/1","quarantine":"untrusted","#,
+                r#"{{"schema":"fa.learning-export/2","quarantine":"untrusted","#,
                 r#""permission":"{}","redaction":"{}","use":"{}","plan":"{}","sets":["#
             ),
             permission.id,
@@ -254,11 +255,24 @@ impl Writer<'_> {
             .map(|round| format!("\"{round}\""))
             .collect();
         let votes: Vec<_> = set.votes().iter().map(|vote| self.vote(vote)).collect();
+        let notes = set.annotations();
+        let annotations: Vec<_> = notes
+            .iter()
+            .map(|note| match note {
+                Annotation::TrainingSignal { .. } => r#"{"kind":"training_signal"}"#.to_owned(),
+                Annotation::DownweightReporter {
+                    judge, generation, ..
+                } => format!(
+                    r#"{{"kind":"downweight_reporter","judge":{},"generation":"{generation}"}}"#,
+                    quote(judge),
+                ),
+            })
+            .collect();
         format!(
             concat!(
                 r#"{{"round":"{}","rounds":[{}],"task":"{}","tenant":"{}","principal":"{}","#,
                 r#""run":"{}","branch":"{}","attempt":"{}","purpose":"{}","truth":{},"#,
-                r#""decided":"{}","action":{},"votes":[{}]}}"#
+                r#""decided":"{}","annotations":[{}],"action":{},"votes":[{}]}}"#
             ),
             set.round(),
             rounds.join(","),
@@ -279,6 +293,7 @@ impl Writer<'_> {
                 Some(GroundTruth::Censored) => r#""censored""#,
             },
             set.consequence().name(),
+            annotations.join(","),
             self.text(set.action()),
             votes.join(","),
         )

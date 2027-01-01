@@ -1263,6 +1263,7 @@ pub fn rehearse_all_agent_guide_playbooks(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::explain_affordances::generate_affordances_for_tree;
     use crate::typestate_cx::RootCx;
 
     #[test]

@@ -43,11 +43,11 @@ impl<'a> Arguments<'a> {
         options
             .len()
             .is_multiple_of(2)
-            .then(|| Self::of_pairs(config, options.chunks_exact(2)))
+            .then(|| Self::of_pairs(config, options.as_chunks().0.iter()))
             .flatten()
     }
 
-    fn of_pairs(config: &'a str, pairs: impl Iterator<Item = &'a [String]>) -> Option<Self> {
+    fn of_pairs(config: &'a str, pairs: impl Iterator<Item = &'a [String; 2]>) -> Option<Self> {
         let mut selected = Self {
             config: Path::new(config),
             anchor: None,

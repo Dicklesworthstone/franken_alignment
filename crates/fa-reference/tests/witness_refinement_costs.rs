@@ -11,6 +11,9 @@ use fa_reference::product_frontier::{
     FrontierStage, ProductFrontiers, ProjectionKey, TrustedClosingMarker,
 };
 use fa_reference::witness::chunks::{MAX_CHUNK_BYTES, WitnessChunks};
+use fa_reference::witness::refinement::index::routing::{
+    InvalidationIndex, RoutingBudget, RoutingLimits, RoutingStrategy, WitnessChange,
+};
 use fa_reference::witness::refinement::index::{
     IndexFallback, IndexSelection, IndexedJudgment, WitnessChangeIndex,
 };
@@ -300,6 +303,72 @@ fn finding_what_a_change_touched_costs_reading_and_memory_and_saves_judges() {
             },
             "{name} {how:?}"
         );
+    }
+}
+
+/// Who rests on the changed value? The same 64 judgments on overlapping ranges, asked
+/// through the index that notifies them. The costs were worked out beforehand by a second
+/// calculation outside the crate, from the sizes of the records that are looked at.
+#[test]
+fn finding_who_rests_on_a_value_reads_kilobytes_and_no_value() {
+    let overlapping = Judgments {
+        count: 64,
+        width: 64,
+        apart: 3,
+    };
+    let (frontiers, input) = fixture();
+    let before = snapshot(input, 1);
+    let history = WitnessChangeIndex::new(&before, &frontiers, 4).unwrap();
+    let captured: Vec<IndexedJudgment> = overlapping
+        .ranges()
+        .map(|(start, end)| {
+            let request = WitnessRequest::RangeMembers { start, end };
+            history.capture(&frontiers, vec![request]).unwrap()
+        })
+        .collect();
+    let touched: Vec<u64> = (0..)
+        .zip(overlapping.ranges())
+        .filter(|(_, (start, end))| (*start..*end).contains(&CHANGED))
+        .map(|(id, _)| id)
+        .collect();
+    assert_eq!(touched.len(), 21);
+    let change = WitnessChange::Key {
+        domain: input.domain(),
+        key: CHANGED,
+    };
+    for (strategy, steps, bytes) in [
+        (RoutingStrategy::PrefixV1, 178, 12_272),
+        (RoutingStrategy::SubtreeV2, 206, 12_904),
+    ] {
+        let limits = RoutingLimits {
+            judgments: 64,
+            dependencies: 64,
+        };
+        let mut index = InvalidationIndex::new_with_strategy(limits, strategy).unwrap();
+        // A restart registers every judgment again, and each time the whole index is
+        // written anew: 1 + 2 + ... + 64 dependencies, and none of the 256 KiB of values.
+        let mut written = 0;
+        for (id, judgment) in (0..).zip(&captured) {
+            index
+                .register(id, Some(judgment.judgment()), false)
+                .unwrap();
+            written += index.dependencies();
+        }
+        assert_eq!(written, 2_080);
+        let needed = RoutingBudget { steps, bytes };
+        let report = index.affected(change, needed);
+        println!(
+            "{strategy:?}: {:?} after writing {written} dependencies",
+            report.spent
+        );
+        assert_eq!(report.candidates.as_ref(), Ok(&touched), "{strategy:?}");
+        assert_eq!(report.spent, needed, "{strategy:?}");
+        // One byte less, and there is no answer instead of a part of one.
+        let short = RoutingBudget {
+            bytes: bytes - 1,
+            ..needed
+        };
+        assert!(index.affected(change, short).candidates.is_err());
     }
 }
 

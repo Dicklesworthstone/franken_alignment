@@ -282,6 +282,103 @@ fn mutation_matrix_matches_eager_with_index_and_planning_fallback() {
     }
 }
 
+/// What is true in `current` now, so that it can be captured at any time.
+fn requests_in(current: &WitnessSnapshot) -> Vec<WitnessRequest> {
+    let point = |key: u64| match current.entry(key) {
+        Some(_) => WitnessRequest::ExactValue {
+            key,
+            role: QueryRole::PolicyInput,
+        },
+        None => WitnessRequest::AbsentKey { key },
+    };
+    let (start, end) = (6, 9);
+    vec![
+        point(0),
+        point(1),
+        WitnessRequest::RangeMembers { start: 2, end: 6 },
+        if (start..end).all(|key| current.entry(key).is_none()) {
+            WitnessRequest::EmptyRange { start, end }
+        } else {
+            WitnessRequest::RangeMembers { start, end }
+        },
+    ]
+}
+
+/// 24 histories of 24 changes each, with judgments captured on the way. After every
+/// change each of them gets the answer of a comparison with everything.
+#[test]
+fn long_histories_agree_with_a_full_comparison_after_every_change() {
+    let (frontiers, domain) = fixture(1);
+    let (mut valid, mut invalid) = (0, 0);
+    let (mut untouched, mut touched, mut evicted, mut unplanned) = (0, 0, 0, 0);
+    for seed in 1..=24_u64 {
+        let mut state = seed;
+        let mut draw = |below: u64| {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (state >> 33) % below
+        };
+        let mut history = vec![snapshot(domain, 10, &[0, 2, 4])];
+        for revision in 11..=34 {
+            let mut next = history.last().unwrap().clone();
+            next.revision = revision;
+            next.control_cut = revision;
+            for _ in 0..draw(3) {
+                let key = draw(10);
+                if draw(3) == 0 {
+                    next.values.remove(&key);
+                } else {
+                    let value = [&b"value"[..], b"other", b""][draw(3) as usize];
+                    let entry = SnapshotEntry::new(key, 1 + draw(2), value.to_vec());
+                    next.values.insert(key, entry.unwrap());
+                }
+            }
+            history.push(next);
+        }
+
+        let mut index = WitnessChangeIndex::new(&history[0], &frontiers, 8).unwrap();
+        let first = requests_in(&history[0]);
+        let mut captured = vec![index.capture(&frontiers, first).unwrap()];
+        for next in &history[1..] {
+            index.observe(next, &frontiers).unwrap();
+            for capture in &captured {
+                for budget in [3, u64::MAX] {
+                    let (plan, cursor) = index.begin_refinement(capture, next, &frontiers, budget);
+                    match plan.selection {
+                        IndexSelection::Candidates { count: 0 } => untouched += 1,
+                        IndexSelection::Candidates { .. } => touched += 1,
+                        IndexSelection::ExactFallback(IndexFallback::HistoryEvicted) => {
+                            evicted += 1;
+                        }
+                        IndexSelection::ExactFallback(IndexFallback::PlanningBudget) => {
+                            unplanned += 1;
+                        }
+                        IndexSelection::ExactFallback(other) => panic!("{other:?}"),
+                    }
+                    let small = RefinementBudget {
+                        steps: 2,
+                        value_bytes: 3,
+                    };
+                    let result = finish(cursor, small).outcome;
+                    assert_eager(capture, next, &frontiers, result);
+                    match result {
+                        RefinementOutcome::StillValid => valid += 1,
+                        _ => invalid += 1,
+                    }
+                }
+            }
+            if next.revision.is_multiple_of(3) {
+                let now = requests_in(next);
+                captured.push(index.capture(&frontiers, now).unwrap());
+            }
+        }
+    }
+    // The histories really went through all of it.
+    let seen = [valid, invalid, untouched, touched, evicted, unplanned];
+    assert!(seen.iter().all(|times| *times > 100), "{seen:?}");
+}
+
 #[test]
 fn candidate_membership_does_not_mislabel_an_aba_as_final_invalidation() {
     let (frontiers, domain) = fixture(1);

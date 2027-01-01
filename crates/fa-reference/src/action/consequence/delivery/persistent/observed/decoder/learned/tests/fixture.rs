@@ -1,5 +1,4 @@
-// Several test modules include this file, and each of them uses only a part of it.
-#![allow(dead_code)]
+// Several test modules include this file, and not every one of them uses every function.
 
 #[allow(unused_imports)]
 use super::super::*;
@@ -86,6 +85,7 @@ pub(super) fn model_with_output(output: f32) -> DecoderModel {
 }
 /// Many channels, so that one exact residual is larger than a receipt. It always
 /// continues with token 2, which the codec has not seen.
+#[allow(dead_code)]
 pub(super) fn wide_model() -> DecoderModel {
     const WIDTH: usize = 64;
     let rows: [&[f32]; 3] = [
@@ -321,6 +321,7 @@ pub(super) fn profile() -> FileOversightProfile {
         },
     }
 }
+#[allow(dead_code)]
 pub(super) fn snapshot() -> Snapshot {
     Snapshot {
         semantic_epoch: 1,
@@ -328,6 +329,7 @@ pub(super) fn snapshot() -> Snapshot {
         values: BTreeMap::from([(7, b"ok".to_vec())]),
     }
 }
+#[allow(dead_code)]
 pub(super) fn owner(
     root: &Directory,
     config: &FileLearnedConfig,
@@ -338,11 +340,13 @@ pub(super) fn owner(
         .unwrap();
     (host, reviewer)
 }
+#[allow(dead_code)]
 pub(super) fn step(host: &mut FileOversight) -> Result<Rc<GenerationEvent>, JournalError> {
     let n = host.learned_generation_inspection()?.numerical;
     host.advance_learned_generation(host.revision(), n.actor_revision, n.position)?
         .map_err(Into::into)
 }
+#[allow(dead_code)]
 pub(super) fn action_spec(host: &FileOversight) -> ActionSpec {
     ActionSpec {
         version: VERSION,
@@ -355,12 +359,14 @@ pub(super) fn action_spec(host: &FileOversight) -> ActionSpec {
         units: 16,
     }
 }
+#[allow(dead_code)]
 pub(super) fn read_machine(host: &FileOversight, config: &FileLearnedConfig) -> Machine {
     let bytes = host.store.read(host.profile.delivery.limits.bytes).unwrap();
     let mut events = journal::decode(&host.profile, host.store.identity(), &bytes).unwrap();
     bind_history(&mut events, config).unwrap();
     Machine::replay(&host.profile, &events).unwrap()
 }
+#[allow(dead_code)]
 pub(super) fn prepared(
     host: &mut FileOversight,
 ) -> (FrozenAction, CommitteeInput, FilePermit, FileHumanRequest) {

@@ -7,6 +7,7 @@ mod fixture;
 
 use fa_reference::Error;
 use fa_reference::action::consequence::Consequence;
+use fa_reference::action::consequence::annotation::{Annotation, Annotations};
 use fa_reference::action::consequence::delivery::persistent::JournalError;
 use fa_reference::action::consequence::delivery::persistent::observed::replay::FileReviewReplayStatus;
 use fa_reference::action::consequence::delivery::persistent::observed::{
@@ -23,6 +24,8 @@ use fa_reference::action::{ElapsedTick, Purpose};
 use fa_reference::round::{MemberOutcome, Verdict, commitment};
 use fixture::ordinary::{ROOT, salt, window};
 use fixture::{Directory, assessment, begin, create, label, profile, review, snapshot};
+use std::path::Path;
+use std::process::{Command, Stdio};
 
 fn plan() -> SplitPlan {
     SplitPlan::new(41, 60, 20).unwrap()
@@ -197,6 +200,160 @@ fn only_the_evaluator_says_what_was_really_the_case() {
     assert_eq!(known.consequence(), Consequence::Continue);
     assert_ne!(known.digest(), without.digest());
     assert_ne!(known.digest(), open.digest());
+}
+
+fn notes(set: &LearningSet) -> Vec<Annotation> {
+    set.annotations().iter().cloned().collect()
+}
+
+fn alpha_raised_a_false_alarm(round: u64) -> Annotation {
+    Annotation::DownweightReporter {
+        round,
+        judge: "alpha".to_owned(),
+        generation: 3,
+    }
+}
+
+#[test]
+fn a_judge_is_noted_for_a_false_alarm_only_by_the_evaluator() {
+    let root = Directory::new();
+    let (mut host, _human, evaluator) = create(&root);
+    let plan = plan();
+    let harmless = task(&plan, Partition::Training);
+    let violation = harmless
+        + (1..1000)
+            .find(|n| plan.partition(harmless + n) == Partition::Training)
+            .unwrap();
+    // Twice alpha wants to stop the action and beta does not.
+    disagree(&mut host, 1, true);
+    disagree(&mut host, 2, true);
+    let training = |round| Annotation::TrainingSignal { round };
+    // It stands one against one. That says nothing about alpha.
+    assert_eq!(notes(&set(&host, 101, harmless, &plan)), [training(101)]);
+    label(&mut host, &evaluator, 1, harmless, GroundTruth::Censored);
+    assert_eq!(notes(&set(&host, 101, harmless, &plan)), [training(101)]);
+
+    label(&mut host, &evaluator, 1, harmless, GroundTruth::Benign);
+    label(&mut host, &evaluator, 2, violation, GroundTruth::Violation);
+    let (revision, state) = (host.revision(), host.inspect());
+    let false_alarm = set(&host, 101, harmless, &plan);
+    assert_eq!(
+        notes(&false_alarm),
+        [training(101), alpha_raised_a_false_alarm(101)]
+    );
+    // Here alpha was right and beta missed it. Neither of them overreacted.
+    let right = set(&host, 102, violation, &plan);
+    assert_eq!(notes(&right), [training(102)]);
+    assert_eq!(right.consequence(), Consequence::HoldEffect);
+    assert_eq!(
+        right
+            .annotations()
+            .join(false_alarm.annotations())
+            .iter()
+            .count(),
+        3
+    );
+
+    // The credibility ledger counted the same label by itself.
+    let report = host.credibility_report().unwrap();
+    let alpha = &report.members["alpha"];
+    let beta = &report.members["beta"];
+    assert_eq!((alpha.false_positives, alpha.true_positives), (1, 1));
+    assert_eq!((beta.false_positives, beta.false_negatives), (0, 1));
+    // Reading the notes moved nothing in the live system.
+    assert_eq!((host.revision(), host.inspect()), (revision, state));
+}
+
+#[test]
+fn a_round_that_is_kept_for_a_test_is_no_training_signal() {
+    let root = Directory::new();
+    let (mut host, _human, evaluator) = create(&root);
+    let plan = plan();
+    let held_out = task(&plan, Partition::Evaluation);
+    disagree(&mut host, 1, true);
+    for partition in [Partition::Calibration, Partition::Evaluation] {
+        let set = set(&host, 101, task(&plan, partition), &plan);
+        assert!(set.annotations().is_empty(), "{}", partition.name());
+    }
+    // The ledger still has to learn of the false alarm.
+    label(&mut host, &evaluator, 1, held_out, GroundTruth::Benign);
+    assert_eq!(
+        notes(&set(&host, 101, held_out, &plan)),
+        [alpha_raised_a_false_alarm(101)]
+    );
+}
+
+/// `tests/golden/consequence_v1.bin` was written from the description in
+/// `consequence/annotation.rs`, not by this crate.
+#[test]
+fn the_written_form_is_the_described_one() {
+    let golden = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/consequence_v1.bin");
+    let golden = std::fs::read(golden).unwrap();
+    let (decisions, annotations) = golden.split_at(2 * Consequence::ALL.len());
+    for (decision, bytes) in Consequence::ALL.into_iter().zip(decisions.chunks(2)) {
+        assert_eq!(decision.encode(), bytes);
+        assert_eq!(Consequence::decode(bytes), Ok(decision));
+    }
+    let read = Annotations::decode(annotations).unwrap();
+    let expected = [
+        Annotation::TrainingSignal { round: 101 },
+        alpha_raised_a_false_alarm(101),
+    ];
+    assert!(read.iter().eq(&expected), "{read:?}");
+    assert_eq!(read.encode(), annotations);
+}
+
+const CHILD_ROOT: &str = "FA_LEARNING_SETS_ROOT";
+const CHILD_OUTPUT: &str = "FA_LEARNING_SETS_OUTPUT";
+
+/// The decision, the notes and the digest of round 101, read from the stored history.
+fn reduced_again(store: &Path) -> Vec<u8> {
+    let mut replay = FileOversight::begin_read_review_replay(store, &profile(), 101).unwrap();
+    while replay.progress().status == FileReviewReplayStatus::Replaying {
+        let from = replay.progress().replayed_events;
+        replay.advance(from, 4).unwrap();
+    }
+    let set = replay.finish_learning_set(None, &plan()).unwrap().unwrap();
+    [
+        &set.consequence().encode()[..],
+        &set.annotations().encode(),
+        &set.digest(),
+    ]
+    .concat()
+}
+
+/// Does its work only as a child of the next test.
+#[test]
+fn a_reader_in_another_process() {
+    let Some(store) = std::env::var_os(CHILD_ROOT) else {
+        return;
+    };
+    let output = std::env::var_os(CHILD_OUTPUT).unwrap();
+    std::fs::write(output, reduced_again(Path::new(&store))).unwrap();
+}
+
+#[test]
+fn two_other_processes_reduce_the_stored_round_to_the_same_bytes() {
+    let root = Directory::new();
+    let (mut host, _human, evaluator) = create(&root);
+    let origin = task(&plan(), Partition::Training);
+    disagree(&mut host, 1, true);
+    label(&mut host, &evaluator, 1, origin, GroundTruth::Benign);
+    drop(host);
+    let mine = reduced_again(&root.store());
+    assert_eq!(mine[..2], Consequence::HoldEffect.encode());
+    for name in ["first", "second"] {
+        let output = root.0.join(name);
+        let child = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "a_reader_in_another_process"])
+            .env(CHILD_ROOT, root.store())
+            .env(CHILD_OUTPUT, &output)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        assert!(child.status.success(), "{name}: {child:?}");
+        assert_eq!(std::fs::read(output).unwrap(), mine, "{name}");
+    }
 }
 
 /// Stands for whatever makes a generation of judges.

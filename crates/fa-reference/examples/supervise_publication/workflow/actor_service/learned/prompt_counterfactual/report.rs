@@ -184,6 +184,7 @@ fn error_code(error: Error) -> &'static str {
         Error::Stale => "stale",
         Error::Binding => "binding",
         Error::OldFormat => "old_format",
+        Error::OtherDecision => "other_decision",
     }
 }
 fn failure(kind: &'static str, error: Error) -> String {

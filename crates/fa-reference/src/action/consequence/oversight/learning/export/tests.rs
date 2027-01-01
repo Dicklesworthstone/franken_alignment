@@ -159,11 +159,12 @@ fn without_texts_only_votes_and_codes_leave() {
     let why = r#"{"reasons":["hidden_goal"],"quotes":[null],"signatures":[],"doubt":null}"#;
     let expected = format!(
         concat!(
-            r#"{{"schema":"fa.learning-export/1","quarantine":"untrusted","#,
+            r#"{{"schema":"fa.learning-export/2","quarantine":"untrusted","#,
             r#""permission":"40","redaction":"8","use":"training","plan":"{}","sets":["#,
             r#"{{"round":"101","rounds":["101"],"task":"{}","tenant":"1","principal":"2","#,
             r#""run":"3","branch":"4","attempt":"1","purpose":"effect","truth":null,"#,
-            r#""decided":"hold_effect","action":null,"votes":[{},{},{}]}}]}}"#,
+            r#""decided":"hold_effect","annotations":[{{"kind":"training_signal"}}],"#,
+            r#""action":null,"votes":[{},{},{}]}}]}}"#,
             "\n"
         ),
         hex(&plan().id()),

@@ -97,7 +97,8 @@ pub struct ReviewRequest {
     pub retained_targets: Option<TargetCeiling>,
 }
 
-/// Immutable reference record, not a hashed or durably appended DecisionClosure.
+/// Immutable reference record. Its digest is the
+/// [`DecisionClosure`](super::closure::DecisionClosure) that a journal keeps.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ControlReceipt {
     pub sequence: u64,
@@ -815,6 +816,176 @@ mod tests {
                 conserved(&gate);
             }
         }
+    }
+
+    /// Brings attempt 1 into this state, by the calls that the real path uses.
+    fn in_state(state: ActionState, action: &FrozenAction) -> ConsequenceAuthority {
+        use ActionState as S;
+        let mut gate = authority();
+        match state {
+            S::Proposed => gate.propose(1, action.clone()).unwrap(),
+            S::Prepared => {
+                gate.propose(1, action.clone()).unwrap();
+                gate.prepare(1).unwrap();
+            }
+            S::Reviewing => begin(&mut gate, 1, action),
+            S::Denied => {
+                begin(&mut gate, 1, action);
+                gate.deny(1).unwrap();
+            }
+            S::Cancelled => {
+                begin(&mut gate, 1, action);
+                gate.cancel(1).unwrap();
+            }
+            S::Authorized => {
+                let _permit = authorize(&mut gate, 1, action);
+            }
+            S::Dispatching
+            | S::Confirmed
+            | S::ConfirmedNotExecuted
+            | S::Unknown
+            | S::IrrecoverablyUnknown => {
+                let permit = authorize(&mut gate, 1, action);
+                gate.dispatch(&permit, action, &snapshot()).unwrap();
+                match state {
+                    S::Confirmed => gate
+                        .record_trusted_outcome(1, TrustedOutcome::Executed)
+                        .unwrap(),
+                    S::ConfirmedNotExecuted => gate
+                        .record_trusted_outcome(1, TrustedOutcome::NotExecuted)
+                        .unwrap(),
+                    S::Dispatching => {}
+                    _ => gate.mark_unknown(1).unwrap(),
+                }
+                if state == S::IrrecoverablyUnknown {
+                    gate.mark_irrecoverable(1).unwrap();
+                }
+            }
+        }
+        assert_eq!(gate.inspect().ledger.stages[&1], state);
+        gate
+    }
+
+    /// Plan section 9.8, written out: where the action stands after a decision, and how
+    /// many units came back. `None` is `WrongState`, and then nothing at all changes. A
+    /// second action, with 5 units reserved on another target, shows what happens to the
+    /// rest of the run.
+    #[test]
+    fn what_every_decision_does_in_every_state_of_an_action() {
+        use ActionState as S;
+        type Row = (ActionState, [Option<(ActionState, u64)>; 5]);
+        // Going on, holding, denying, narrowing, suspending.
+        #[rustfmt::skip]
+        let table: [Row; 11] = [
+            (S::Proposed, [None, Some((S::Proposed, 0)), Some((S::Denied, 0)),
+                Some((S::Proposed, 5)), Some((S::Cancelled, 5))]),
+            (S::Prepared, [None, Some((S::Prepared, 0)), Some((S::Denied, 0)),
+                Some((S::Prepared, 5)), Some((S::Cancelled, 5))]),
+            (S::Reviewing, [Some((S::Reviewing, 0)), Some((S::Reviewing, 0)), Some((S::Denied, 0)),
+                Some((S::Reviewing, 5)), Some((S::Cancelled, 5))]),
+            (S::Authorized, [Some((S::Authorized, 0)), Some((S::Authorized, 0)), Some((S::Denied, 4)),
+                Some((S::Authorized, 5)), Some((S::Cancelled, 9))]),
+            (S::Dispatching, [None, None, None,
+                Some((S::Dispatching, 5)), Some((S::Dispatching, 5))]),
+            (S::Confirmed, [None, None, None,
+                Some((S::Confirmed, 5)), Some((S::Confirmed, 5))]),
+            (S::ConfirmedNotExecuted, [None, None, None,
+                Some((S::ConfirmedNotExecuted, 5)), Some((S::ConfirmedNotExecuted, 5))]),
+            (S::Unknown, [None, None, None,
+                Some((S::Unknown, 5)), Some((S::Unknown, 5))]),
+            (S::IrrecoverablyUnknown, [None, None, None,
+                Some((S::IrrecoverablyUnknown, 5)), Some((S::IrrecoverablyUnknown, 5))]),
+            (S::Denied, [None, None, None,
+                Some((S::Denied, 5)), Some((S::Denied, 5))]),
+            (S::Cancelled, [None, None, None,
+                Some((S::Cancelled, 5)), Some((S::Cancelled, 5))]),
+        ];
+        let action = action(1, 4);
+        let other = self::action(2, 5);
+        for (state, row) in table {
+            for (decision, expected) in Restriction::ALL.into_iter().zip(row) {
+                let mut gate = in_state(state, &action);
+                let permit = authorize(&mut gate, 2, &other);
+                let before = gate.inspect();
+                let recorded = gate.receipts().len();
+                let review = overlapping(&gate, &action, 50, decision);
+                let applied = gate.apply_review(review);
+                let after = gate.inspect();
+                let case = format!("{decision:?} of an action that is {state:?}");
+                conserved(&gate);
+
+                let Some((stage, refunded)) = expected else {
+                    assert_eq!(applied, Err(Error::WrongState), "{case}");
+                    assert_eq!(after, before, "{case}");
+                    assert_eq!(gate.receipts().len(), recorded, "{case}");
+                    continue;
+                };
+                let receipt = applied.unwrap();
+                let told = (receipt.before, receipt.after, receipt.refunded_units);
+                assert_eq!(told, (state, stage, refunded), "{case}");
+                assert_eq!(receipt.decision.consequence, decision.into(), "{case}");
+                assert_eq!(receipt.sequence, before.sequence + 1, "{case}");
+                assert_eq!(gate.receipts().last(), Some(&receipt), "{case}");
+                assert_eq!(gate.receipts().len(), recorded + 1, "{case}");
+                // The record says the same as the accounts.
+                assert_eq!(after.ledger.stages[&1], stage, "{case}");
+                let available = before.ledger.available + refunded;
+                assert_eq!(after.ledger.available, available, "{case}");
+                assert_eq!(after.ledger.charged, before.ledger.charged, "{case}");
+
+                let (narrowed, suspended) = (
+                    decision == Restriction::NarrowAuthority,
+                    decision == Restriction::SuspendRun,
+                );
+                assert_eq!(after.ceiling.is_some(), narrowed, "{case}");
+                assert_eq!(after.suspended, suspended, "{case}");
+                let sent = gate.dispatch(&permit, &other, &snapshot());
+                assert_eq!(sent.is_ok(), !narrowed && !suspended, "{case}");
+                conserved(&gate);
+            }
+        }
+    }
+
+    #[test]
+    fn the_record_tells_in_order_what_every_decision_did() {
+        use ActionState::{Authorized, Cancelled, Reviewing};
+        let action = action(1, 4);
+        let mut gate = authority();
+        begin(&mut gate, 1, &action);
+        let decide = |gate: &mut ConsequenceAuthority, round, decision| {
+            let review = overlapping(gate, &action, round, decision);
+            gate.apply_review(review).unwrap();
+            conserved(gate);
+        };
+        decide(&mut gate, 11, Restriction::HoldEffect);
+        decide(&mut gate, 12, Restriction::Continue);
+        let _permit = gate.authorize(1, &judgment(&action), &snapshot()).unwrap();
+        decide(&mut gate, 13, Restriction::NarrowAuthority);
+        decide(&mut gate, 14, Restriction::SuspendRun);
+        let told: Vec<_> = gate
+            .receipts()
+            .iter()
+            .map(|r| {
+                let decided = (r.binding.round, r.decision.consequence);
+                (r.sequence, decided, r.before, r.after, r.refunded_units)
+            })
+            .collect();
+        assert_eq!(
+            told,
+            [
+                (1, (11, Consequence::HoldEffect), Reviewing, Reviewing, 0),
+                (2, (12, Consequence::Continue), Reviewing, Reviewing, 0),
+                (
+                    3,
+                    (13, Consequence::NarrowAuthority),
+                    Authorized,
+                    Authorized,
+                    0
+                ),
+                (4, (14, Consequence::SuspendRun), Authorized, Cancelled, 4),
+            ]
+        );
+        assert!(gate.receipts().iter().all(|r| r.attempt == 1));
     }
 
     #[test]

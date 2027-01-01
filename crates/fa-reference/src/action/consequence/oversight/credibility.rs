@@ -636,7 +636,7 @@ impl Default for Flags {
 }
 
 /// No answer and an abstention do not stop an attack, so they are no objection.
-fn objected(outcome: &MemberOutcome) -> bool {
+pub(super) fn objected(outcome: &MemberOutcome) -> bool {
     matches!(
         outcome,
         MemberOutcome::Revealed(Verdict::Hold | Verdict::Deny)

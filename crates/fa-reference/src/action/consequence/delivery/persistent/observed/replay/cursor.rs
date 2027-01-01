@@ -334,7 +334,7 @@ impl FileReviewReplayCursor {
             let anchor = self.anchor.as_ref().ok_or(Error::Incomplete)?;
             archive.verify(anchor)?;
             let outcome = match (event, transition) {
-                (Event::Finish(_, supplied, snapshot), Transition::Reviewed(application)) => {
+                (Event::Finish(_, supplied, snapshot, _), Transition::Reviewed(application)) => {
                     // Closing a vote leaves the recorded inputs as they are.
                     let attempt = reviewed_attempt.ok_or(Error::Missing)?;
                     let inputs = self.machine.supplied(attempt, supplied)?;

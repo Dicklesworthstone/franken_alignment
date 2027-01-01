@@ -1,5 +1,6 @@
 //! Original congress/reducer and canonical-file controls, not detector-quality evidence.
 use super::*;
+use crate::action::consequence::closure::DecisionClosure;
 use crate::action::consequence::delivery::persistent::MAX_JOURNAL_EVENTS;
 use crate::action::consequence::delivery::persistent::observed::BaseEvent;
 use crate::action::consequence::delivery::persistent::observed::views::Supplied;
@@ -51,7 +52,7 @@ fn original_whole_input_application_and_complete_suffix_match_all_quanta() {
         }
         // Only what is recorded already is named. What differs is kept whole, so that the
         // refusal can be explained.
-        let Some(Event::Finish(_, stored, _)) = host.events.last() else {
+        let Some(Event::Finish(_, stored, ..)) = host.events.last() else {
             panic!("finish");
         };
         assert!(matches!(
@@ -262,6 +263,35 @@ fn missing_and_unfinished_rounds_cannot_fabricate_a_completed_review() {
 }
 
 #[test]
+fn a_past_review_is_not_shown_with_another_decision_than_the_recorded_one() {
+    let root = Directory::new();
+    let (mut host, _, inputs, _) = prepared(&root);
+    host.finish_review(host.revision(), 101, Some(&inputs), snapshot())
+        .unwrap()
+        .unwrap();
+    let end = host.inspect();
+    let mut events = host.events.clone();
+    extract(&profile(), &events, 101, end.clone()).unwrap();
+    let Some(Event::Finish(.., recorded)) = events.last_mut() else {
+        panic!("finish");
+    };
+    *recorded = Some(DecisionClosure::of(101, None));
+    assert!(matches!(
+        extract(&profile(), &events, 101, end),
+        Err(JournalError::Contract(Error::OtherDecision))
+    ));
+    // The same through the reader that goes step by step over the stored file.
+    let bytes = journal::encode(&profile(), host.store.identity(), &events).unwrap();
+    std::fs::write(root.store().join(storage::CANONICAL), &bytes).unwrap();
+    let mut cursor =
+        FileOversight::begin_read_review_replay(root.store(), &profile(), 101).unwrap();
+    assert!(matches!(
+        cursor.advance(0, MAX_JOURNAL_EVENTS),
+        Err(JournalError::Contract(Error::OtherDecision))
+    ));
+}
+
+#[test]
 fn deadline_closed_missing_votes_use_original_finish_not_an_alternate_reducer() {
     let root = Directory::new();
     let (host, _, inputs, anchor) = prepared(&root);
@@ -276,6 +306,7 @@ fn deadline_closed_missing_votes_use_original_finish_not_an_alternate_reducer() 
         101,
         Supplied::Whole(inputs.views().clone()),
         snapshot(),
+        None,
     ));
     let at_end = Machine::replay(&profile(), &events)
         .unwrap()

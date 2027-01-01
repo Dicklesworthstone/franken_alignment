@@ -385,6 +385,7 @@ fn error_code(value: Error) -> &'static str {
         Error::Stale => "stale",
         Error::Binding => "binding",
         Error::OldFormat => "old_format",
+        Error::OtherDecision => "other_decision",
     }
 }
 

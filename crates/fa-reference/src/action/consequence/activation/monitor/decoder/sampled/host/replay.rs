@@ -131,6 +131,7 @@ pub(crate) fn error_tag(error: Error) -> u8 {
         Error::Stale => 7,
         Error::Binding => 8,
         Error::OldFormat => 9,
+        Error::OtherDecision => 10,
     }
 }
 

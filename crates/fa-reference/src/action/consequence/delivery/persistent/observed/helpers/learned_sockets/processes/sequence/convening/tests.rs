@@ -23,6 +23,8 @@ use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+// The judges run in other processes here, so the helpers that make them stay unused.
+#[allow(dead_code)]
 #[path = "../../../../learned/tests/fixture.rs"]
 mod fixture;
 use fixture::{Directory, config, owner, profile, propose, snapshot, step};

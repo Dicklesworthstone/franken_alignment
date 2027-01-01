@@ -17,6 +17,7 @@ use super::stream::generated;
 use super::views::{self, Supplied, Views};
 use super::{FileOversightProfile, ReviewWindow};
 use crate::action::ElapsedTick;
+use crate::action::consequence::closure::DecisionClosure;
 use crate::action::consequence::delivery::credential_broker::{
     CredentialRevocationRequest, CredentialRotationRequest,
 };
@@ -59,7 +60,9 @@ pub(super) enum Event {
     Commit(u64, String, Digest),
     OpenReveals(u64),
     Reveal(u64, String, Verdict, Vec<u8>),
-    Finish(u64, Supplied, Snapshot),
+    /// With the digest of what was decided, which every replay must reach again. Journals
+    /// from before January 2027 do not have it.
+    Finish(u64, Supplied, Snapshot, Option<DecisionClosure>),
     Authorize(u64, u64, Snapshot),
     RequestHuman(u64, u64, u64, ElapsedTick),
     Human(u64, HumanDecision),
@@ -413,11 +416,14 @@ fn write_event(w: &mut Writer, event: &Event) -> Result<(), Error> {
             })?;
             w.blob(salt)?;
         }
-        Event::Finish(round, current, snapshot) => {
-            w.u8(7)?;
+        Event::Finish(round, current, snapshot, decided) => {
+            w.u8(if decided.is_some() { 40 } else { 7 })?;
             w.u64(*round)?;
             current.write(w)?;
             w.snapshot(snapshot)?;
+            if let Some(decided) = decided {
+                w.raw(decided.bytes())?;
+            }
         }
         Event::Authorize(id, revision, snapshot) => {
             w.u8(8)?;
@@ -630,10 +636,17 @@ fn read_event(r: &mut Reader<'_>) -> Result<Event, Error> {
             };
             Event::Reveal(round, member, verdict, r.blob(MAX_FIELD_LEN)?.to_vec())
         }
-        7 => {
+        tag @ (7 | 40) => {
             let round = r.u64()?;
             let current = Supplied::read(r)?;
-            Event::Finish(round, current, r.snapshot()?)
+            let snapshot = r.snapshot()?;
+            let decided = if tag == 40 {
+                let bytes = r.take(32)?.try_into().map_err(|_| Error::Incomplete)?;
+                Some(DecisionClosure::from_bytes(bytes))
+            } else {
+                None
+            };
+            Event::Finish(round, current, snapshot, decided)
         }
         8 => Event::Authorize(r.u64()?, r.u64()?, r.snapshot()?),
         9 => Event::RequestHuman(r.u64()?, r.u64()?, r.u64()?, ElapsedTick(r.u64()?)),

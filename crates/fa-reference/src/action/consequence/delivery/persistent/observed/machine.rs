@@ -14,6 +14,7 @@ use super::{
     views::{Supplied, Views},
 };
 use crate::Error;
+use crate::action::consequence::closure::DecisionClosure;
 use crate::action::consequence::gate::TargetCeiling;
 use crate::action::consequence::gate::containment::session::policy::controller::ControllerConfig;
 use crate::action::consequence::oversight::human::{
@@ -81,6 +82,21 @@ pub(super) enum Transition {
     Abandoned(FileAbandonReceipt),
     AuthorityNarrowed(super::narrowing::FileAuthorityNarrowReceipt),
     Reported([u8; 32]),
+}
+
+/// What a finished review came to, as its journal keeps it.
+pub(super) fn decided(round: u64, applied: Option<&ObservedReceipt>) -> DecisionClosure {
+    DecisionClosure::of(round, applied.map(|receipt| &receipt.policy.control))
+}
+
+/// Puts the decision beside the votes, before they are stored together.
+pub(super) fn record_decision(event: &mut Event, result: &Transition) -> bool {
+    let (Event::Finish(round, _, _, recorded), Transition::Reviewed(applied)) = (event, result)
+    else {
+        return false;
+    };
+    *recorded = Some(decided(*round, applied.as_deref().ok()));
+    true
 }
 
 pub(super) struct Machine {
@@ -551,7 +567,7 @@ impl Machine {
                 }
                 self.remember_vote(attempt, member, *verdict);
             }
-            Event::Finish(round, supplied, snapshot) => {
+            Event::Finish(round, supplied, snapshot, recorded) => {
                 let id = self.sessions.get(round).ok_or(Error::Missing)?.0;
                 let current = self.supplied(id, supplied)?;
                 let now = self.now()?;
@@ -563,6 +579,10 @@ impl Machine {
                     .finish(now)?;
                 self.sessions.remove(round);
                 let applied = self.broker.apply_review(review, current.as_ref(), snapshot);
+                let decided = decided(*round, applied.as_ref().ok());
+                if recorded.is_some_and(|recorded| recorded != decided) {
+                    return Err(Error::OtherDecision);
+                }
                 self.written.end(id, *round, applied.as_ref().ok());
                 return Ok(Transition::Reviewed(applied.map(Box::new)));
             }

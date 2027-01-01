@@ -217,4 +217,6 @@ fn control_adds_the_same_few_bytes_to_every_action_of_a_run() {
         "the same for every action: {control:?}"
     );
     assert!(first.1 <= MOST_CONTROL_BYTES, "{first:?}");
+    // The number that `registry/slo.json`, the README and the guide to the store name.
+    assert_eq!(first.1, 1_261);
 }
