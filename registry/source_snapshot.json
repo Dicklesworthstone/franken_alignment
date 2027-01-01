@@ -2799,7 +2799,7 @@
     "crates/fa-reference/tests/incremental_generation_restart.rs": "fd8e8b88c70694b5eafbeb5e94bad166363604b617f486619193373dfa618777",
     "crates/fa-reference/tests/incremental_kv_restart.rs": "4f5c14d30f82fa985bfdd9cf8ce8bacb0abe3646349eacaaf42b5d61969ac332",
     "crates/fa-reference/tests/knowledge_surface_wire.rs": "f6c447b449223600a7f4cab75943818c48f39f73171b136ac063a5289eeb3223",
-    "crates/fa-reference/tests/kv_capture.rs": "bef62606ca1d158d148121981ee3c62749e09ac37349114a5f2eccb6f4c9fa5d",
+    "crates/fa-reference/tests/kv_capture.rs": "f238c6e632fc6a7056f49cca1e2f0ef2a88b42f574dc789995c6d366f2c9d6fd",
     "crates/fa-reference/tests/kv_experiments.rs": "04efc38f6246fdc9e1ea2a8a5064cea720a5ead38db585cc9056f8f12fb97105",
     "crates/fa-reference/tests/kv_images.rs": "8ab4fad8c0b834462a34485b65de58348d19746aac77bef91f989a87e6e5e5b7",
     "crates/fa-reference/tests/kv_quantization.rs": "a43460a565785ab92e4e66b7365ea8fdd0d953cdb82d207f35c24846167cbca6",

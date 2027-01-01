@@ -463,6 +463,8 @@ fn budgets_generations_and_cache_head_contracts_are_checked_before_publication()
 fn mismatched_batch_token_extents_and_truncated_value_buffer_refuse_atomically() {
     let keys_layout = layout(1, 1);
     let keys = data(&keys_layout, 0.0);
+    // Another piece of memory. One that is shown as both would be refused for that alone.
+    let same_shape = data(&keys_layout, 1000.0);
     let values_layout = TensorLayout::new(
         [2, 3, 1, 1],
         [12, 4, 0, 0],
@@ -499,7 +501,7 @@ fn mismatched_batch_token_extents_and_truncated_value_buffer_refuse_atomically()
             0,
             request(
                 host(&keys_layout, &keys, 1, 1),
-                host(&keys_layout, &keys[..31], 2, 1),
+                host(&keys_layout, &same_shape[..31], 2, 1),
                 0,
                 1
             )
@@ -514,7 +516,7 @@ fn mismatched_batch_token_extents_and_truncated_value_buffer_refuse_atomically()
             0,
             request(
                 host(&keys_layout, &keys, 1, 1),
-                host(&keys_layout, &keys, 2, 1),
+                host(&keys_layout, &same_shape, 2, 1),
                 0,
                 1,
             ),
