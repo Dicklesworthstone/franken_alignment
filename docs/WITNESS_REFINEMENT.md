@@ -37,6 +37,15 @@ The store does no file work. Whoever wants the chunks on a disk writes what `ite
 | Compare, but at most half of a judgment | 5,968 KiB | 64 | 4,096 KiB |
 | Index, with the values kept once and outside | 2,250 KiB | 21 | 381 KiB |
 
+Only to find out which judgments rest on a changed value, no value is read at all. For the same 64 judgments and one changed value:
+
+| Ask who rests on it | Looked at | Records |
+|---|---:|---:|
+| `PrefixV1` | 12,272 bytes | 178 |
+| `SubtreeV2` | 12,904 bytes | 206 |
+
+After a restart that index is built again from the kept judgments. Each registration writes it anew, here 2,080 dependencies for 64 judgments.
+
 - **It saves judges, not reading.** Comparing reads about as much as judging again. 64 judgments on four separate values each need 256 KiB either way, but one run of a judge instead of 64.
 - **The index pays off when judgments share values.** It reads the whole snapshot once for every change. For a single judgment on 4 KiB that is 255 KiB.
 - **A limit below the size of a judgment is wasted.** An untouched judgment can never finish within it, so it is judged again after the limit is spent. That is the price of never taking an unfinished check for a valid one.

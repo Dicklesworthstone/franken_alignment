@@ -17,12 +17,29 @@ The code is `oversight/learning.rs` for the sets and `oversight/learning/export.
 | `label` | What the independent evaluator later found out, if it has judged the case |
 | `lineage` | The tenant, the run, the action, every round about this action so far, the original task and what the set may be used for |
 
-A judge that was outvoted may be the only one that was right. So a set has no field that calls a vote wrong. It
-has the vote, the decision and the evaluator's word next to each other. A judge that did not open its vote is
+A judge that was outvoted may be the only one that was right. So no vote is ever called wrong because of the other
+votes. A set has the vote, the decision and the evaluator's word next to each other. A judge that did not open its vote is
 listed as `missing`, which is not the same as `abstain`.
 
 Only the host that ran the round, or a complete replay of its history, can make a set, and nothing can change one.
 Its digest covers all of the parts, so a set that lost a dissenting vote has another digest.
+
+## What a round leads to beside its decision
+
+The essay lets the congress also "change a reward function", and take a helper less seriously that "overreacted" (¶10,
+FI-A09). Both are learning, so neither may hold an action or let one go. `LearningSet::annotations` names them beside
+the decision, and the export has them in `annotations`:
+
+| Annotation | When a round has it | What really happens |
+|---|---|---|
+| `training_signal` | The plan has the round for training. A round for calibration or for a test never has it | It can leave in an export, and a new judge or a new AI made with it is tested before it is used |
+| `downweight_reporter` | The evaluator found nothing wrong with the action, and this judge wanted to stop it | The same label lowers the judge's numbers in the [credibility ledger](HELPER_CREDIBILITY_REFERENCE.md), and the next promotion uses them |
+
+A judge is not named for being alone with its "no", nor while the evaluator hasn't decided, and never if the evaluator
+found a violation. An annotation is a note. No gate, ledger or judge reads it, so a forged one changes nothing.
+
+`consequence/annotation.rs` also has a fixed byte form for both, and a union that loses nothing when the notes of
+several rounds are put together.
 
 ## What is used for training is never used for a test
 
@@ -101,7 +118,7 @@ in that line was written by an AI.
 
 ## Whoever trains with it
 
-The file is one JSON document (`fa.learning-export/1`), and it always says `"quarantine": "untrusted"`. Its texts were
+The file is one JSON document (`fa.learning-export/2`), and it always says `"quarantine": "untrusted"`. Its texts were
 written by the AI under watch and by judges that it may have deceived. Some of it may be there to spoil the next
 generation of judges.
 

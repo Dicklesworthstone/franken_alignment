@@ -46,6 +46,25 @@ whole file, so writing stays quadratic across a sequence of appends. A full jour
 can block stop/drain/recovery; no unaccounted emergency capacity or implicit new
 authority domain is invented.
 
+### A decision stays what it was
+
+The journal holds the inputs and the votes of a round, and every replay decides again. Beside them it
+keeps one digest of 32 bytes, the `DecisionClosure`. It covers the action, the round with its evidence and
+the version of its rules, the decision with its reasons, and what it changed: the state before and after,
+stopped attempts, returned units and the remaining targets. For a review that could not be applied it says
+only that.
+
+Every replay must reach the same digest. A program whose rules decide a past round differently is refused
+with `OtherDecision`, before it can write anything. Without this check it would tell another history than
+the one that happened, for example that an action was held which in truth was sent. Finish the open work, or
+stop the run, with the version that wrote the journal. Then start a new one.
+
+Journals from before January 2027 have no such digest. They still open, without this check. The digest has
+no key: whoever can write the journal can write a matching digest. A
+[copy of the history kept elsewhere](EXACT_HISTORY_RECOVERY.md) is what shows that. Rounds
+with a learned observer keep a comparison of their own, without the reasons and the remaining targets, and
+answer `Binding`. `FileDelivery`, the smaller store without judges' inputs, keeps none.
+
 ### What a step replays
 
 The private candidate does not have to start from the first event every time. An

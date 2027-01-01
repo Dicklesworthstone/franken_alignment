@@ -1,5 +1,57 @@
 # Implementation status · design revision 0.3
 
+## 2027-01-01 · A plan says how an object gets here
+
+An observation plan (packet `FA-069`) could not say whether an object is read where it is or sent by somebody else, although plan section 14.7
+leaves that choice to the planner. Now each capture names its route. Bytes that were sent may feed nothing before their prefix is
+authenticated (`UnauthenticatedTransfer`): no check, no refinement, no result. A source that receives nothing says so, and the run ends there.
+It never reads the object locally instead. The same object by both routes is one piece of evidence.
+
+An independent reader had compared the task with its tests and found this gap. Tests were also missing for a stream that is still open, for
+step numbers used twice, for an approximate copy without an exact fallback, and for four of the plan's limits. They are written now. The
+check believes the laws that a plan declares: a lossy codec that is declared lossless passes, because there is no list of admitted laws yet.
+No ATP transfer takes place anywhere. All of it compiles without a warning on Linux. Its tests have not run yet.
+
+## 2027-01-01 · A past decision can't be decided again
+
+The journal of a run holds the votes of each round, and every restart works the decision out again. Nothing said what had been decided. So a
+version with other voting rules would have told another history of the same run without a word. The voting rule did change, on December 29.
+
+Now each finished round has a digest of its decision in the journal (`DecisionClosure`, task `consequence-classes-4f1.3`): what was asked,
+by which rules it was decided, and what that changed. A program that comes to something else is refused with `OtherDecision` and writes
+nothing. Older journals still open, without this check. It costs 32 bytes for each round. Rounds with a learned observer already had a
+narrower comparison of their own. The smaller store `FileDelivery` has none. [How it works](docs/FILE_OVERSIGHT_RECOVERY.md#a-decision-stays-what-it-was)
+
+Two tests that the plan asked for came with it, both for packet `FA-104`:
+
+- **What each decision does** (plan section 9.8) is written out as a table of 55 cases: five decisions, eleven states of an action. Each case
+  names where the action then stands and how many units come back. The gate's record and its accounts must both say the same.
+- **Six attempts to get a milder decision** run against a real store (`tests/consequence_negative_campaign.rs`): outvoting an exact rule,
+  deciding without a complete round, writing down a judge who was right as a false alarm, getting rights back by a reset, letting notes for
+  training set the judges' weights, and deciding a past round again. Each is refused for a named reason, next to a case that goes through.
+
+The invariant registry can now cite a test that stands in a file of its own, such as these. Until now it could cite only tests inside the
+source file they test, so the strongest ones were missing from it. These tests have not run yet.
+
+## 2027-01-01 · Long histories, a citable test, and a report that asks the tracker
+
+A second reader compared four tasks with their conditions and found that each still lacked something. None of them is closed yet. Done since:
+
+- **The change index is tested over long histories** (packet `FA-061`). 24 histories of 24 changes each are generated, with judgments taken on
+  the way. After every change each judgment gets the answer of a full comparison, also when the history was cut or the allowance ran out. So
+  far every test made one or two changes.
+- **The cost of asking who rests on a value is measured in Rust** ([table](docs/WITNESS_REFINEMENT.md)). For 64 overlapping judgments the
+  older way of searching looks at 12,272 bytes and the newer one at 12,904. So the newer one is not always cheaper. Its guide had shown only
+  the cases where it is.
+- **A gate or a channel of unknown origin makes no authority graph** (packet `FA-072`). The code refused both, only the channel had a test.
+- **An invariant may cite a test that is in a file of its own.** Until now the registry could not name such a test, so `FA-INV-024`, the one
+  about cuts, rested on a single old test. It names six more now, among them one that tries all small graphs.
+
+`xtask readiness-report` now shows what may be started as `br ready` decides it, and names every task about which the exported file or `bv`
+say something else. What nobody reported is `unknown`. It refuses a packet without a task, two tasks for one whole packet, and tasks that
+do not keep the order of the roadmap ([how to use it](docs/experiments/README.md)). Before, it called five tasks ready that the tracker held
+back.
+
 ## 2027-01-01 · The official check had blind spots, and they are closed
 
 An independent reader went through the tasks that hold back most of the others and found two places where the check said "passed" without
@@ -20,6 +72,24 @@ all. Everything on the whole of Asupersync brings six to eight packages with cod
 
 A source of evidence can now be read as often as a journal has room for, 4,096 times. A new test reads one that often and sees the next
 reading refused.
+
+## 2027-01-01 · The congress's two other consequences exist
+
+The alignment essay gives the congress more than stopping and resetting: it may also change a reward function, and it counts a helper less
+that overreacted (¶10, FI-A09). The README and the plan named both, as `TrainingSignal` and `DownweightReporter`, but no Rust file had
+them. What they stand for was already there, a quarantined export for later judges and a ledger of confirmed false alarms. Now a finished
+round says which of them it has (`LearningSet::annotations`, packet `FA-104`, task `consequence-classes-4f1.1`):
+
+- A round is a training signal only if the plan has its task for training, never if it is kept for a test.
+- A judge is named for a false alarm only after the independent evaluator has found the action harmless. It is not named for being alone with
+  its "no", nor if the evaluator found a violation.
+- Both are notes. No gate, ledger or judge reads one, and two tests check that code which tries to use one that way does not compile.
+
+The learning export shows them and is therefore `fa.learning-export/2`. They have a fixed byte form with a golden file, and two separate
+processes reduce the same stored round to the same bytes. The reset and the five restrictions are as before.
+
+**What one action costs in the live service's store** is now in the [guide](docs/FILE_DELIVERY_RECOVERY.md#what-one-change-may-cost): 15
+changes and 1,261 bytes beside the action and what the judges were shown (`FA-006`). A history that can't be read is refused with a test.
 
 ## 2027-01-01 · A warning from inside a real model does not survive in a small copy
 
@@ -1254,8 +1324,8 @@ attempt looks at the right thing.
 
 ## 2026-12-28 · Plans of observations run, and two rewrites are compared by running them
 
-**Its tests and the complete official check pass at `48e318b0`.** `run_physical_plan` carries out a checked plan with the
-operators of plan section 14.7. `share_identical_steps` and `refusals_first` rewrite a plan, and
+**Its tests and the complete official check pass at `48e318b0`.** `run_physical_plan` carries out a plan with the
+operators of plan section 14.7. It does not check the plan first. That is the validator's work. `share_identical_steps` and `refusals_first` rewrite a plan, and
 `certify_rewrite` compares two plans (`franken_alignment-fa-070-full-g87r`). A certificate needs
 the same steps on the same inputs under the same restrictions, equal answers byte for byte, the
 same order of obligations, and no step before a refusal that the old plan would not have taken.

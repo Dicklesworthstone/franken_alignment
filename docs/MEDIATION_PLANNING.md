@@ -16,6 +16,10 @@ parallel, reverse and self-loop channel is represented separately. Ordering is
 deterministic by canonical graph IDs, without a lexicographic tie-breaking claim.
 No dense vertex-by-vertex capacity matrix is allocated.
 
+The only capacity in this graph is the price of a gate. A channel has none of its own,
+because nothing can be put into a channel: it always counts as uncuttable. So there is no
+channel capacity that could be unknown, and a gate without a price is refused.
+
 The complete residual layout is bounded before allocation; graph and residual
 searches and augmenting arc work share an explicit ceiling. Exhaustion returns no
 candidate. Reported counts are not latency or a production SLO.

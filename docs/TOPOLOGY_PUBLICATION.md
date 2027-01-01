@@ -46,7 +46,7 @@ scope's closed `effect` purpose.
 
 ## Verification boundary
 
-Twelve public integration tests cover original-graph/result parity, bypass versus
+The public integration tests cover original-graph/result parity, bypass versus
 disconnected sinks, missing family routes and a repaired positive, metadata-only
 substitutions, strict malformed inputs, original binding and provenance checks,
 parallel channels, exact/one-short checker work, full byte ceilings, collection

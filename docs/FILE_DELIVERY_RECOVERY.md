@@ -122,6 +122,10 @@ prove nothing, and nobody can make the new ones afterwards.
 - `FileDelivery` stores no seals. It still opens an older store, unless a ballot in it has a
   salt below 16 bytes; then it says `OldFormat` too.
 
+Since January 2027 `FileOversight` also refuses a store in which this version would decide a past round
+differently from the version that wrote it. It says `OtherDecision`
+([why](FILE_OVERSIGHT_RECOVERY.md#a-decision-stays-what-it-was)).
+
 ## Representation, bounded work and remaining trust
 
 Version one starts with `FADLGR` plus zero and version byte 1. Integers and lengths
@@ -161,10 +165,34 @@ outside and prints the times on the disk it runs on. It also lets the operating 
 write halfway, with a limit on the file size. The owner then reports `Write` with
 `FileTooLarge` and does nothing more. The last acknowledged history stays readable, and the
 charge of an action that was already sent stays until somebody settles it. A full disk fails
-at the same step, as `StorageFull`; that has not been tried.
+at the same step, as `StorageFull`. The comment at `owner_with_a_file_size_limit` says how to try
+that by hand, because it needs a small file system of its own.
+
+A history that the owner may not read is refused with `PermissionDenied`. Nothing is opened,
+created or changed, and after the permission is back the same file opens again.
 
 `FileOversight`, which the live service uses, keeps its history through the same five steps.
-Its entries are larger and are not measured here.
+[`file_oversight_costs.rs`](../crates/fa-reference/tests/file_oversight_costs.rs) measures one action
+there, from the proposal through two judges and a person to the receipt:
+
+| What | Cost of one action |
+|---|---|
+| Accepted changes | 15, so 75 steps, 30 of them synchronizations |
+| Growth of the history | 1,261 bytes, plus the action once and what each judge was shown |
+| Bytes written | The history fifteen times |
+
+The times below are from 2026-12-30, a release build with the temporary folder in memory. So they
+hold the work of the program and no waiting for a disk. A disk adds 30 synchronizations.
+
+| Action in the run | History | Time for the action | Reading the whole history once |
+|---|---|---|---|
+| 1st, 16 bytes | 2 KB | 2.8 ms | 0.3 ms |
+| 64th, 16 bytes | 107 KB | 4.1 ms | 8.8 ms |
+| 64th, 8 KB | 1.7 MB | 28.8 ms | 19.9 ms |
+| 64th, 48 KB of evidence | 6.4 MB | 544 ms | 124 ms |
+
+"Reading" is done by a new reader in the same process. The cache of the operating system was
+not emptied first.
 
 This baseline replays and rewrites the bounded history for EVERY mutation. Its
 cumulative work/write amplification is quadratic in operation count. Snapshot,

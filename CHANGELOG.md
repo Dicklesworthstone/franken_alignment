@@ -1,11 +1,35 @@
 # Changelog
 
+## 2027-01-01 · A plan says how an object gets here
+
+Before the system looks at evidence it can write down a plan and have it checked. The plan now says whether a file is read on the spot or
+was sent by somebody else. What was sent may not be used until it is known to be what the sender sent. Nothing is transferred yet. This is
+the rule for it.
+
+## 2027-01-01 · A past decision can't be decided again
+
+After a restart the system works out from the stored votes what was decided before. A version with other voting rules could have come to
+another result for the same votes, without anybody noticing. The journal now also keeps a fingerprint of every decision. A program that
+decides differently is refused and changes nothing. Older journals can still be opened.
+
+## 2027-01-01 · A second look at four tasks that seemed finished
+
+A second reader found that four tasks still lacked a test, a measurement or a true sentence. The index that finds out which judgments a
+change has touched is now tested over long histories, and its cost is measured. The report about open work asks the tracker itself what may
+be started, and it says "unknown" where nobody reported anything.
+
 ## 2027-01-01 · The official check looks where it had looked away
 
 A second reader found 29 kinds of compiler warnings that were switched off for the whole project, and three files that were built into the
 program without being on the list of reviewed files. 25 kinds of warnings are on again, and what they had hidden is corrected. None of it was
 a fault in what the product does. The check now finds files that are built in by itself. The list of what each possible foundation would bring
 also says which packages contain code for the internet or in other languages. [What they would bring](docs/FOUNDATION_CLOSURES.md)
+
+## 2027-01-01 · A round can also teach, and a false alarm gets a name
+
+The congress can do more than stop or reset the AI. A finished round now says whether it may be used to train later judges, and which judge
+raised a false alarm. Only the independent evaluator can confirm one. Being outvoted is never enough. Neither note changes anything in the
+running system. The export for training shows both.
 
 ## 2027-01-01 · A warning from inside a real model needs nearly the whole state
 
@@ -982,8 +1006,9 @@ where measuring tasks are closed without a result.
 - A stop order for many domains now reports which messages a domain still sent because its
   lease held, and until when each lease holds ([fences](docs/FLEET_FENCE_REFERENCE.md)).
 - A journal event has a size limit. Its texts and its list of rules had none.
-- The oracle for the decision reducer no longer shares code with it, and the two are
-  compared on all 40 inputs, exactly. The older test accepted a reducer that is too strict.
+- The oracle for the decision reducer no longer shares code with it. The reducer is
+  compared exactly, on all 40 inputs with a search for the mildest answer and on the 10
+  inputs that the small oracle covers. The older test accepted a reducer that is too strict.
 - The text and bytes of every form of a `Knowledge` answer are pinned
   ([format](docs/KNOWLEDGE_JSON_REFERENCE.md)).
 - The sequential evidence against a forecast has one readable line for a log, and 400 long

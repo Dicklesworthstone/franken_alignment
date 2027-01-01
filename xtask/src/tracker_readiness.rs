@@ -20,12 +20,21 @@ pub struct Finding {
 /// Summary of `.beads/issues.jsonl` cross-checked against `registry/roadmap.json`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReadinessReport {
+    /// Records in the file, deleted ones included.
+    pub rows: usize,
+    /// Tasks that were deleted. They block nothing.
+    pub tombstones: usize,
+    /// The latest change that any record of the file names.
+    pub newest_change: Option<String>,
+    pub packets: usize,
     pub open_count: usize,
     pub in_progress_count: usize,
     pub closed_count: usize,
     pub deferred_count: usize,
     pub ready_ids: Vec<String>,
-    pub in_progress_ids: Vec<String>,
+    /// Started tasks and when each last changed. A long time says nothing about whether
+    /// somebody is working on it.
+    pub in_progress_ids: Vec<(String, Option<String>)>,
     pub pending_packet_in_progress: Vec<(String, String)>,
     /// Closed tasks whose roadmap packet is not finished: task, packet, packet status.
     /// A task may cover a part of its packet, so this is information and refuses nothing.
@@ -51,6 +60,14 @@ impl ReadinessReport {
         let mut out = String::new();
         let _ = writeln!(
             out,
+            "SOURCE .beads/issues.jsonl records={} tombstones={} newest_change={}\nSOURCE registry/roadmap.json packets={}",
+            self.rows,
+            self.tombstones,
+            self.newest_change.as_deref().unwrap_or("unknown"),
+            self.packets
+        );
+        let _ = writeln!(
+            out,
             "TRACKER_READINESS open={} in_progress={} closed={} deferred={} ready={} pending_packet_skew={}",
             self.open_count,
             self.in_progress_count,
@@ -59,8 +76,12 @@ impl ReadinessReport {
             self.ready_ids.len(),
             self.pending_packet_in_progress.len()
         );
-        for id in &self.ready_ids {
-            let _ = writeln!(out, "  READY {id}");
+        for (id, changed) in &self.in_progress_ids {
+            let changed = changed.as_deref().unwrap_or("unknown");
+            let _ = writeln!(
+                out,
+                "  IN_PROGRESS {id} last_change={changed} worked_on=unknown"
+            );
         }
         for (bead_id, packet_id) in &self.pending_packet_in_progress {
             let _ = writeln!(
@@ -97,6 +118,7 @@ impl ReadinessReport {
 pub fn evaluate(issues_jsonl: &str, roadmap: &Json) -> ReadinessReport {
     let mut findings = Vec::new();
     let mut packet_statuses: BTreeMap<String, String> = BTreeMap::new();
+    let mut prerequisites: Vec<(String, String)> = Vec::new();
 
     if let Some(packets) = roadmap.get("packets").and_then(Json::as_array) {
         for (index, item) in packets.iter().enumerate() {
@@ -112,6 +134,10 @@ pub fn evaluate(issues_jsonl: &str, roadmap: &Json) -> ReadinessReport {
             let status = obj.get("status").and_then(Json::as_str);
             match (id, status) {
                 (Some(id), Some(status)) => {
+                    let needs = obj.get("depends_on").and_then(Json::as_array);
+                    for needed in needs.into_iter().flatten().filter_map(Json::as_str) {
+                        prerequisites.push((id.to_string(), needed.to_string()));
+                    }
                     if packet_statuses
                         .insert(id.to_string(), status.to_string())
                         .is_some()
@@ -142,6 +168,12 @@ pub fn evaluate(issues_jsonl: &str, roadmap: &Json) -> ReadinessReport {
     let mut blockers_by_issue: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut packet_refs: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut close_reasons: BTreeMap<String, usize> = BTreeMap::new();
+    let mut parents: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut whole_packet: BTreeSet<String> = BTreeSet::new();
+    let mut changed: BTreeMap<String, String> = BTreeMap::new();
+    let mut deleted: BTreeSet<String> = BTreeSet::new();
+    let mut rows = 0;
+    let mut newest_change: Option<String> = None;
 
     for (line_index, raw_line) in issues_jsonl.lines().enumerate() {
         let line = raw_line.trim();
@@ -168,12 +200,19 @@ pub fn evaluate(issues_jsonl: &str, roadmap: &Json) -> ReadinessReport {
             });
             continue;
         };
+        rows += 1;
+        let change = issue.get("updated_at").and_then(Json::as_str);
+        // One fixed form of time, so the latest text is also the latest moment.
+        newest_change = newest_change.max(change.map(str::to_string));
         if issue
             .get("tombstone")
             .and_then(Json::as_bool)
             .unwrap_or(false)
             || issue.get("status").and_then(Json::as_str) == Some("tombstone")
         {
+            if let Some(id) = issue.get("id").and_then(Json::as_str) {
+                deleted.insert(id.to_string());
+            }
             continue;
         }
         let Some(id) = issue.get("id").and_then(Json::as_str) else {
@@ -192,6 +231,9 @@ pub fn evaluate(issues_jsonl: &str, roadmap: &Json) -> ReadinessReport {
             });
             continue;
         };
+        if let Some(change) = change {
+            changed.insert(id.to_string(), change.to_string());
+        }
         // Two rows for one task may disagree, and then neither status can be trusted.
         if let Some(earlier) = statuses.insert(id.to_string(), status.to_string()) {
             findings.push(Finding {
@@ -218,11 +260,14 @@ pub fn evaluate(issues_jsonl: &str, roadmap: &Json) -> ReadinessReport {
                         .or_else(|| dep_obj.get("dependency_type"))
                         .and_then(Json::as_str)
                         .unwrap_or("blocks");
-                    if dep_type == "blocks"
-                        && let Some(depends_on) =
-                            dep_obj.get("depends_on_id").and_then(Json::as_str)
-                    {
-                        blockers.push(depends_on.to_string());
+                    let on = dep_obj.get("depends_on_id").and_then(Json::as_str);
+                    match (dep_type, on) {
+                        ("blocks", Some(on)) => blockers.push(on.to_string()),
+                        ("parent-child", Some(on)) => parents
+                            .entry(id.to_string())
+                            .or_default()
+                            .push(on.to_string()),
+                        _ => {}
                     }
                 }
             }
@@ -231,6 +276,9 @@ pub fn evaluate(issues_jsonl: &str, roadmap: &Json) -> ReadinessReport {
 
         let mut refs = Vec::new();
         if let Some(description) = issue.get("description").and_then(Json::as_str) {
+            if description.contains(WHOLE_PACKET) {
+                whole_packet.insert(id.to_string());
+            }
             for desc_line in description.lines() {
                 if let Some(rest) = desc_line.trim().strip_prefix("- Roadmap packet:") {
                     // One issue may serve several packets, or a part of one:
@@ -256,6 +304,22 @@ pub fn evaluate(issues_jsonl: &str, roadmap: &Json) -> ReadinessReport {
         packet_refs.insert(id.to_string(), refs);
     }
 
+    let graph = Graph {
+        statuses: &statuses,
+        deleted: &deleted,
+        blockers: &blockers_by_issue,
+        parents: &parents,
+    };
+    graph.unknown_ends(&mut findings);
+    owners(
+        &graph,
+        &packet_statuses,
+        &prerequisites,
+        &packet_refs,
+        &whole_packet,
+        &mut findings,
+    );
+
     let mut open_count = 0usize;
     let mut in_progress_count = 0usize;
     let mut closed_count = 0usize;
@@ -270,20 +334,13 @@ pub fn evaluate(issues_jsonl: &str, roadmap: &Json) -> ReadinessReport {
         match status.as_str() {
             "open" => {
                 open_count += 1;
-                let blocked = blockers_by_issue.get(id).is_some_and(|blockers| {
-                    blockers.iter().any(|blocker| {
-                        statuses
-                            .get(blocker)
-                            .is_none_or(|blocker_status| blocker_status != "closed")
-                    })
-                });
-                if !blocked {
+                if graph.may_start(id) {
                     ready_ids.push(id.clone());
                 }
             }
             "in_progress" => {
                 in_progress_count += 1;
-                in_progress_ids.push(id.clone());
+                in_progress_ids.push((id.clone(), changed.get(id).cloned()));
             }
             "closed" => {
                 closed_count += 1;
@@ -340,6 +397,10 @@ pub fn evaluate(issues_jsonl: &str, roadmap: &Json) -> ReadinessReport {
     shared_close_reasons.sort_by_key(|(_, count)| std::cmp::Reverse(*count));
 
     ReadinessReport {
+        rows,
+        tombstones: deleted.len(),
+        newest_change,
+        packets: packet_statuses.len(),
         open_count,
         in_progress_count,
         closed_count,
@@ -351,6 +412,134 @@ pub fn evaluate(issues_jsonl: &str, roadmap: &Json) -> ReadinessReport {
         shared_close_reasons,
         statuses,
         findings,
+    }
+}
+
+/// The sentence of a task that stands for its whole packet, and not for a part of it.
+const WHOLE_PACKET: &str = "Scope: full roadmap packet";
+
+/// Who waits for whom, as the file says it.
+struct Graph<'a> {
+    statuses: &'a BTreeMap<String, String>,
+    deleted: &'a BTreeSet<String>,
+    blockers: &'a BTreeMap<String, Vec<String>>,
+    parents: &'a BTreeMap<String, Vec<String>>,
+}
+
+impl Graph<'_> {
+    /// Closed or deleted. A task that the file does not have is not finished.
+    fn finished(&self, id: &str) -> bool {
+        self.deleted.contains(id)
+            || self
+                .statuses
+                .get(id)
+                .is_some_and(|status| status == "closed")
+    }
+
+    fn waits(&self, id: &str) -> bool {
+        let blockers = self.blockers.get(id);
+        blockers.is_some_and(|blockers| blockers.iter().any(|blocker| !self.finished(blocker)))
+    }
+
+    /// The rule of `br ready`: nothing blocks the task or anything above it, and no part of
+    /// it is unfinished.
+    fn may_start(&self, id: &str) -> bool {
+        let unfinished_part = self
+            .parents
+            .iter()
+            .any(|(part, above)| above.iter().any(|above| above == id) && !self.finished(part));
+        let above = reach(id, self.parents);
+        !unfinished_part && above.iter().all(|id| !self.waits(id))
+    }
+
+    fn unknown_ends(&self, findings: &mut Vec<Finding>) {
+        for (id, others) in self.blockers.iter().chain(self.parents) {
+            for other in others {
+                if !self.statuses.contains_key(other) && !self.deleted.contains(other) {
+                    findings.push(Finding {
+                        code: "unknown_dependency",
+                        subject: id.clone(),
+                        detail: format!("depends on `{other}`, which the file does not have"),
+                    });
+                }
+            }
+        }
+    }
+}
+
+/// `from` and everything that can be reached from it. Ends also if there is a circle.
+fn reach<'a>(from: &'a str, edges: &'a BTreeMap<String, Vec<String>>) -> BTreeSet<&'a str> {
+    let mut seen = BTreeSet::from([from]);
+    let mut open = vec![from];
+    while let Some(id) = open.pop() {
+        for next in edges.get(id).into_iter().flatten() {
+            if seen.insert(next) {
+                open.push(next);
+            }
+        }
+    }
+    seen
+}
+
+/// Every packet has a task, only one task stands for all of it, and what the roadmap puts
+/// first also comes first between the tasks, directly or through others.
+fn owners(
+    graph: &Graph<'_>,
+    packets: &BTreeMap<String, String>,
+    prerequisites: &[(String, String)],
+    packet_refs: &BTreeMap<String, Vec<String>>,
+    whole_packet: &BTreeSet<String>,
+    findings: &mut Vec<Finding>,
+) {
+    let mut tasks: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for (id, packets) in packet_refs {
+        for packet in packets {
+            tasks.entry(packet).or_default().push(id);
+        }
+    }
+    // The task for the whole packet if there is one, otherwise all that name it.
+    let mut answer_for: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for packet in packets.keys() {
+        let all = tasks.get(packet.as_str()).cloned().unwrap_or_default();
+        let whole: Vec<&str> = all
+            .iter()
+            .copied()
+            .filter(|id| whole_packet.contains(*id))
+            .collect();
+        if all.is_empty() {
+            findings.push(Finding {
+                code: "packet_without_task",
+                subject: packet.clone(),
+                detail: "no task in the file names this roadmap packet".to_string(),
+            });
+        }
+        if whole.len() > 1 {
+            findings.push(Finding {
+                code: "several_tasks_for_whole_packet",
+                subject: packet.clone(),
+                detail: format!("each of these stands for all of it: {}", whole.join(", ")),
+            });
+        }
+        answer_for.insert(packet, if whole.is_empty() { all } else { whole });
+    }
+    for (packet, needed) in prerequisites {
+        let (Some(from), Some(to)) = (
+            answer_for.get(packet.as_str()),
+            answer_for.get(needed.as_str()),
+        ) else {
+            continue;
+        };
+        let reached = |id: &&str| {
+            let before = reach(id, graph.blockers);
+            to.iter().any(|needed| before.contains(needed))
+        };
+        if !from.is_empty() && !to.is_empty() && !from.iter().any(reached) {
+            findings.push(Finding {
+                code: "prerequisite_not_between_tasks",
+                subject: packet.clone(),
+                detail: format!("the roadmap needs `{needed}` first, its tasks do not wait for it"),
+            });
+        }
     }
 }
 
@@ -367,6 +556,17 @@ mod tests {
             Limits::default(),
         )
         .expect("valid sample roadmap")
+    }
+
+    fn no_packets() -> Json {
+        parse(br#"{"packets":[]}"#, Limits::default()).expect("a roadmap")
+    }
+
+    fn found(report: &ReadinessReport) -> Vec<(&'static str, String)> {
+        let findings = report.findings.iter();
+        findings
+            .map(|finding| (finding.code, finding.subject.clone()))
+            .collect()
     }
 
     #[test]
@@ -395,8 +595,9 @@ mod tests {
             report.pending_packet_in_progress,
             vec![("bead-3".to_string(), "FA-002".to_string())]
         );
+        assert_eq!(report.in_progress_ids, [("bead-3".to_string(), None)]);
         let rendered = report.render();
-        assert!(rendered.contains("READY bead-2"));
+        assert!(rendered.contains("IN_PROGRESS bead-3 last_change=unknown worked_on=unknown"));
         assert!(rendered.contains("IN_PROGRESS_ON_PENDING_PACKET bead=bead-3 packet=FA-002"));
         assert!(
             rendered
@@ -412,12 +613,12 @@ mod tests {
             r#"{"id":"bead-waiting","status":"open","dependencies":[{"depends_on_id":"bead-later","type":"blocks"}]}"#,
             "\n"
         );
-        let report = evaluate(issues, &sample_roadmap());
+        let report = evaluate(issues, &no_packets());
         assert!(report.is_clean(), "{:?}", report.findings);
         assert_eq!((report.deferred_count, report.open_count), (1, 1));
         assert!(report.ready_ids.is_empty());
 
-        let report = evaluate(r#"{"id":"bead-odd","status":"someday"}"#, &sample_roadmap());
+        let report = evaluate(r#"{"id":"bead-odd","status":"someday"}"#, &no_packets());
         assert_eq!(report.findings.len(), 1);
         assert_eq!(report.findings[0].code, "unknown_issue_status");
     }
@@ -464,7 +665,7 @@ mod tests {
             vec![("bead-1".to_string(), "FA-002".to_string())]
         );
 
-        let report = one("FA-001 (subset), FA-999");
+        let report = one("FA-001 (subset), FA-002, FA-999");
         assert_eq!(report.findings.len(), 1);
         assert_eq!(report.findings[0].code, "unknown_roadmap_packet");
         assert!(report.findings[0].detail.contains("`FA-999`"));
@@ -472,13 +673,6 @@ mod tests {
 
     #[test]
     fn nothing_that_is_listed_twice_hides_what_came_before() {
-        let found = |report: &ReadinessReport| {
-            report
-                .findings
-                .iter()
-                .map(|finding| (finding.code, finding.subject.clone()))
-                .collect::<Vec<_>>()
-        };
         let roadmap = parse(
             br#"{"packets":[
                 {"id":"FA-003","status":"complete"},
@@ -487,8 +681,12 @@ mod tests {
             Limits::default(),
         )
         .expect("a roadmap");
-        let linked =
-            |links: &str| format!(r#"{{"id":"bead-1","status":"closed","description":"{links}"}}"#);
+        let linked = |links: &str| {
+            let other =
+                r#"{"id":"bead-2","status":"closed","description":"- Roadmap packet: FA-003"}"#;
+            let one = format!(r#"{{"id":"bead-1","status":"closed","description":"{links}"}}"#);
+            format!("{other}\n{one}")
+        };
         for once in [
             "- Roadmap packet: FA-003, FA-132",
             "- Roadmap packet: FA-132",
@@ -513,7 +711,7 @@ mod tests {
             "\n",
             r#"{"id":"bead-1","status":"closed"}"#
         );
-        let report = evaluate(rows, &roadmap);
+        let report = evaluate(rows, &no_packets());
         assert_eq!(
             found(&report),
             [("repeated_issue_id", "bead-1".to_string())]
@@ -529,8 +727,118 @@ mod tests {
         )
         .expect("a roadmap with one packet twice");
         assert_eq!(
-            found(&evaluate("", &twice)),
+            found(&evaluate(
+                r#"{"id":"bead-1","status":"open","description":"- Roadmap packet: FA-132"}"#,
+                &twice
+            )),
             [("repeated_roadmap_packet", "FA-132".to_string())]
+        );
+    }
+
+    /// Name, status, what blocks it and what it is a part of.
+    type Task<'a> = (&'a str, &'a str, &'a [&'a str], &'a [&'a str]);
+
+    /// One record per task. A longer name has a later last change.
+    fn rows(tasks: &[Task<'_>]) -> String {
+        let edges = |ids: &[&str], kind: &str| {
+            let one = |id: &&str| format!(r#"{{"depends_on_id":"{id}","type":"{kind}"}}"#);
+            ids.iter().map(one).collect::<Vec<_>>()
+        };
+        let lines = tasks.iter().map(|(id, status, blocked_by, part_of)| {
+            let mut all = edges(blocked_by, "blocks");
+            all.extend(edges(part_of, "parent-child"));
+            format!(
+                r#"{{"id":"{id}","status":"{status}","updated_at":"2026-12-{:02}T00:00:00Z","dependencies":[{}]}}"#,
+                id.len(),
+                all.join(",")
+            )
+        });
+        lines.collect::<Vec<_>>().join("\n")
+    }
+
+    #[test]
+    fn only_work_that_can_begin_is_ready() {
+        let tasks = rows(&[
+            ("done", "closed", &[], &[]),
+            ("deleted", "tombstone", &[], &[]),
+            ("running", "in_progress", &[], &[]),
+            ("after-both", "open", &["done", "deleted"], &[]),
+            ("after-running", "open", &["done", "running"], &[]),
+            // A whole with an unfinished part is no work of its own.
+            ("whole", "open", &[], &[]),
+            ("part", "open", &[], &["whole"]),
+            // A part waits with the whole it belongs to, over every level.
+            ("held", "open", &["running"], &[]),
+            ("held-part", "open", &[], &["held"]),
+            ("held-deeper", "open", &[], &["held-part"]),
+            // Here every part is finished.
+            ("rest", "open", &[], &[]),
+            ("rest-part", "closed", &[], &["rest"]),
+        ]);
+        let report = evaluate(&tasks, &no_packets());
+        assert!(report.is_clean(), "{:?}", report.findings);
+        assert_eq!(report.ready_ids, ["after-both", "part", "rest"]);
+        assert_eq!((report.rows, report.tombstones), (12, 1));
+        let newest = Some("2026-12-13T00:00:00Z");
+        assert_eq!(report.newest_change.as_deref(), newest);
+        let started = ("running".to_string(), Some("2026-12-07T00:00:00Z".into()));
+        assert_eq!(report.in_progress_ids, [started]);
+
+        let lost = evaluate(&rows(&[("a", "open", &["nowhere"], &[])]), &no_packets());
+        assert_eq!(found(&lost), [("unknown_dependency", "a".to_string())]);
+        assert!(lost.ready_ids.is_empty());
+        // A circle ends the search and lets nothing begin.
+        let circle = rows(&[("a", "open", &["b"], &["b"]), ("b", "open", &["a"], &["a"])]);
+        assert!(evaluate(&circle, &no_packets()).ready_ids.is_empty());
+    }
+
+    #[test]
+    fn every_packet_has_one_owner_and_the_roadmaps_order_holds_between_tasks() {
+        let roadmap = parse(
+            br#"{"packets":[
+                {"id":"FA-001","status":"planned","depends_on":[]},
+                {"id":"FA-002","status":"planned","depends_on":["FA-001"]}
+            ]}"#,
+            Limits::default(),
+        )
+        .expect("a roadmap");
+        let task = |id: &str, packet: &str, scope: &str, after: &str| {
+            format!(
+                r#"{{"id":"{id}","status":"open","description":"- Roadmap packet: {packet}\n- {scope}","dependencies":[{after}]}}"#
+            )
+        };
+        let after = |id: &str| format!(r#"{{"depends_on_id":"{id}","type":"blocks"}}"#);
+        let (whole, piece) = ("Scope: full roadmap packet; more", "Scope: a part");
+        let first = task("first", "FA-001", whole, "");
+        let second = task("second", "FA-002", whole, &after("between"));
+        // The order may go through a task that names no packet at all.
+        let between = format!(
+            r#"{{"id":"between","status":"open","dependencies":[{}]}}"#,
+            after("first")
+        );
+        let check = |rows: &[&str]| found(&evaluate(&rows.join("\n"), &roadmap));
+        assert_eq!(check(&[&first, &between, &second]), []);
+
+        // The same tasks, but the one between them does not wait for the first.
+        let loose = r#"{"id":"between","status":"open"}"#;
+        let broken = ("prerequisite_not_between_tasks", "FA-002".to_string());
+        assert_eq!(
+            check(&[&first, loose, &second]),
+            std::slice::from_ref(&broken)
+        );
+        // A task for a part does not speak for the packet while one for all of it does.
+        let part = task("part", "FA-002", piece, &after("first"));
+        assert_eq!(check(&[&first, loose, &second, &part]), [broken]);
+        assert_eq!(check(&[&first, &part]), []);
+
+        let another = task("another", "FA-001", whole, "");
+        assert_eq!(
+            check(&[&first, &another, &between, &second]),
+            [("several_tasks_for_whole_packet", "FA-001".to_string())]
+        );
+        assert_eq!(
+            check(&[&first]),
+            [("packet_without_task", "FA-002".to_string())]
         );
     }
 

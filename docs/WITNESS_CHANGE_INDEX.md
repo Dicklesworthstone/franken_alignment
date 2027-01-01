@@ -26,7 +26,7 @@ let result = validation.advance(RefinementBudget { steps: 64, value_bytes: 4096 
 
 Import the index from `fa_reference::witness::refinement::index` and `RefinementBudget` from `fa_reference::witness::refinement`. The example illustrates the API; it is not an executed integration test.
 
-The 11 unit tests include eager differentials for 50 mutations under three planning budgets, payload skipping with a positive cost control, missing and evicted history, partial planning exhaustion, ABA restoration, unknown/summary closure refusal, equal-numbered substitution, foreign index identities, changed closing markers, semantic/domain/cut changes, and capacity/overflow/zero-work boundaries.
+The unit tests include 24 generated histories of 24 changes each, where every judgment is compared with a full comparison after every change. They also include eager differentials for 50 mutations under three planning budgets, payload skipping with a positive cost control, missing and evicted history, partial planning exhaustion, ABA restoration, unknown/summary closure refusal, equal-numbered substitution, foreign index identities, changed closing markers, semantic/domain/cut changes, and capacity/overflow/zero-work boundaries.
 
 ## What it costs
 
@@ -38,4 +38,4 @@ alternatives, and `tests/witness_refinement_costs.rs` checks them.
 
 ## Verification boundary
 
-The existing refinement file was reconstructed with its exact Git blob identity before the small integration patch. No Beads were closed or edited; no qualified test count, shared integration-owned status, dependency admission, or production gate was changed. This does not complete the full FA-061 packet. Frozen-source RCH verification, independent review, mutation testing and cold/churn/allocation measurements remain required.
+The existing refinement file was reconstructed with its exact Git blob identity before the small integration patch. The tests run in every complete official check, and the costs above are checked there too. Time and the memory of the allocator are not measured. The "authenticated" change tail of the plan is bound only to the index object in this process, not to a signature.

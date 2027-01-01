@@ -47,6 +47,7 @@ mod system_map_tests;
 mod toolchain_agreement;
 mod toolchain_identity;
 mod tracker_readiness;
+mod tracker_tools;
 mod unpacked_packages;
 #[cfg(test)]
 mod unpacked_packages_tests;
@@ -1029,7 +1030,37 @@ fn tracker_report(root: &Path) -> Result<tracker_readiness::ReadinessReport, Str
     Ok(tracker_readiness::evaluate(&issues, &roadmap))
 }
 
-fn check_readiness_report(root: &Path) -> Result<(), String> {
+/// `--ready`, `--database` and `--recommended`, each with the saved output of one command.
+fn tool_answers(arguments: &[String]) -> Result<[Option<Vec<u8>>; 3], String> {
+    const LIMIT: u64 = 4 * 1024 * 1024;
+    let mut answers = [None, None, None];
+    let mut rest = arguments.iter();
+    while let Some(name) = rest.next() {
+        let place = match name.as_str() {
+            "--ready" => 0,
+            "--database" => 1,
+            "--recommended" => 2,
+            _ => return Err(format!("Unknown option {name}; see the usage")),
+        };
+        let path = rest
+            .next()
+            .ok_or_else(|| format!("{name} needs the file with the saved output"))?;
+        let mut bytes = Vec::new();
+        fs::File::open(path)
+            .and_then(|file| file.take(LIMIT + 1).read_to_end(&mut bytes))
+            .map_err(|error| format!("Cannot read {path}: {error}"))?;
+        if bytes.len() as u64 > LIMIT {
+            return Err(format!("{path} has more than {LIMIT} bytes"));
+        }
+        if answers[place].replace(bytes).is_some() {
+            return Err(format!("{name} is given twice"));
+        }
+    }
+    Ok(answers)
+}
+
+fn check_readiness_report(root: &Path, arguments: &[String]) -> Result<(), String> {
+    let [ready, database, recommended] = tool_answers(arguments)?;
     let experiments_bytes = read_operator_input(
         root,
         "registry/experiments.json",
@@ -1050,6 +1081,18 @@ fn check_readiness_report(root: &Path) -> Result<(), String> {
             &experiments,
             &report.statuses,
         ));
+    let compared = tracker_tools::compare(
+        &report,
+        tracker_tools::Answers {
+            ready: ready.as_deref(),
+            database: database.as_deref(),
+            recommended: recommended.as_deref(),
+        },
+    );
+    for line in &compared.lines {
+        println!("{line}");
+    }
+    report.findings.extend(compared.findings);
     print!("{}", report.render());
     if !report.is_clean() {
         return Err(
@@ -1103,7 +1146,9 @@ fn execute() -> Result<(), String> {
         }
         // Reads the registry alone, so it also works while sources are being edited.
         [command] if command == "registry-check" => check_registries(&root),
-        [command] if command == "readiness-report" => check_readiness_report(&root),
+        [command, arguments @ ..] if command == "readiness-report" => {
+            check_readiness_report(&root, arguments)
+        }
         [command] if command == "experiments-check" => check_experiments(&root),
         [command] if command == "formal-check" => check_formal(&root),
         [command] if command == "toolchain-record" => record_toolchain(&root),
@@ -1111,7 +1156,7 @@ fn execute() -> Result<(), String> {
         [command] if command == "release-check" => {
             Err("Release blocked: no qualified production broker, frozen release toolchain, foundation closure, target matrix or signed proof closure exists yet.".into())
         }
-        _ => Err("Usage: cargo xtask check | registry-check | concordance-check | system-map-check | prose-check | experiments-check | formal-check | readiness-report | inventory | toolchain-record | toolchain-agree LOG LOG... | release-check | verify rights-journal --context PATH --journal PATH --anchor PATH".into()),
+        _ => Err("Usage: cargo xtask check | registry-check | concordance-check | system-map-check | prose-check | experiments-check | formal-check | readiness-report [--ready FILE] [--database FILE] [--recommended FILE] | inventory | toolchain-record | toolchain-agree LOG LOG... | release-check | verify rights-journal --context PATH --journal PATH --anchor PATH".into()),
     }
 }
 

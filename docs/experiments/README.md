@@ -82,6 +82,17 @@ Use `whole` when closing the task says that the hypothesis was tested, and `part
 
 `xtask check` refuses a named result that is missing, has changed or belongs to another hypothesis, and a listed task that the tracker shows as closed without a result. `xtask readiness-report` refuses the same. It also shows closing sentences that several tasks share, and closed tasks whose roadmap packet is unfinished, but refuses nothing for those: one test run can finish several coding tasks.
 
+The report also says what can be started. `br ready` decides that. `bv` only recommends, and the exported file may be behind the tracker's database. So give the report what the tools say, as saved files. It changes nothing in the tracker:
+
+```sh
+br ready --json --limit 0 > ready.json
+br sync --status --json > database.json
+bv --robot-triage > recommended.json
+xtask readiness-report --ready ready.json --database database.json --recommended recommended.json
+```
+
+It names every task about which they differ. Without an answer the state is `unknown`, never good. For a started task it shows the last change and `worked_on=unknown`, because a quiet task is not an abandoned one. It refuses a roadmap packet without a task, two tasks for one whole packet, and tasks that do not keep the order of the roadmap.
+
 The rule cannot tell whether a result is right, and it does not find a measuring task that nobody listed.
 
 ## Result Recording and Claim Promotion Rule

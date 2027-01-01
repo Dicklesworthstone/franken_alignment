@@ -744,10 +744,16 @@
       "waiver": "forbidden",
       "production_checker": null,
       "reference_checks": [
-        "crates/fa-reference/src/lib.rs::tests::dominator_and_bypass_are_distinguished"
+        "crates/fa-reference/src/lib.rs::tests::dominator_and_bypass_are_distinguished",
+        "crates/fa-reference/src/action/consequence/mediation/planning/tests.rs::tests::chooses_cheapest_serial_enforcer_and_the_original_checker_verifies_it",
+        "crates/fa-reference/src/action/consequence/mediation/planning/tests.rs::tests::all_roots_and_sinks_parallel_reverse_and_self_loop_channels_are_preserved",
+        "crates/fa-reference/src/action/consequence/mediation/planning/tests.rs::tests::bypass_names_real_original_edges_and_unregistered_enforcers_are_not_cuttable",
+        "crates/fa-reference/src/action/consequence/mediation/planning/tests.rs::tests::unreachable_sink_is_not_vacuous_mediation_and_no_gate_graph_exposes_a_bypass",
+        "crates/fa-reference/src/action/consequence/mediation/planning/tests.rs::tests::unknown_or_stale_inventory_and_uncovered_routes_refuse_before_planning",
+        "crates/fa-reference/src/action/consequence/mediation/planning/tests.rs::tests::every_forward_ordered_five_vertex_dag_matches_exhaustive_weighted_subsets_and_independent_cut_check"
       ],
-      "reference_status": "executed_locally_2026_09_06_pass",
-      "reference_scope": "Only the declared small logical case; not production protocol/host correctness.",
+      "reference_status": "executed_remotely_2027_01_01_pass",
+      "reference_scope": "Graphs that the operator declares complete. Every cut is checked by a search that shares nothing with the planner, and on all small graphs against every choice of gates. Nothing shows that the declared graph names every real way out, and the origin of a channel is a number that the operator gives. tests/mediation_cut.rs has the forged, stale and reversed cases.",
       "required_negative_campaigns": [
         "Add an unmediated bypass edge after certification."
       ],
@@ -755,6 +761,7 @@
         "Exact registered trust/profile and completeness assumptions from the plan."
       ],
       "evidence_artifacts": [
+        "artifacts/execution/2027-01-01-official-check-receipt.json",
         "artifacts/execution/2026-09-06-cargo-test.log",
         "artifacts/execution/2026-09-06-xtask-check.log",
         "artifacts/execution/2026-09-06-xtask-check-nightly-2026-08-31.log",

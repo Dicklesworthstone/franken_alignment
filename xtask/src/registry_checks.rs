@@ -843,7 +843,7 @@ fn check_reference_checks(rows: &[Json], root: &Path, findings: &mut Vec<Finding
                     continue;
                 }
             };
-            if !declares_test(&source, name) {
+            if !declares_test(&source, name, is_test_file(&source_path)) {
                 findings.push(Finding::new(
                     INVARIANTS,
                     id,
@@ -858,7 +858,15 @@ fn check_reference_checks(rows: &[Json], root: &Path, findings: &mut Vec<Finding
     }
 }
 
-fn declares_test(source: &str, name: &str) -> bool {
+/// Whether the file itself is the module of its tests, without a block around them:
+/// `mod tests;` keeps them in `tests.rs` or in the folder `tests`, and cargo builds every
+/// file directly in the folder `tests` of a package.
+fn is_test_file(path: &Path) -> bool {
+    let folder = path.parent();
+    path.ends_with("tests.rs") || folder.is_some_and(|folder| folder.ends_with("tests"))
+}
+
+fn declares_test(source: &str, name: &str, own_file: bool) -> bool {
     let tokens = rust_tokens(source);
     if !attributes_eligible(&inner_attributes_after(&tokens, 0)) {
         return false;
@@ -870,7 +878,12 @@ fn declares_test(source: &str, name: &str) -> bool {
             index = next;
             continue;
         }
-        if scope_is_direct_tests(&scopes) && test_declaration_at(&tokens, index, name) {
+        let in_place = if own_file {
+            scopes.is_empty()
+        } else {
+            scope_is_direct_tests(&scopes)
+        };
+        if in_place && test_declaration_at(&tokens, index, name) {
             return true;
         }
         match tokens[index] {
@@ -1087,9 +1100,31 @@ fn classify_attribute(tokens: &[RustToken<'_>]) -> Attribute {
         }
         Some(RustToken::Word("cfg_attr")) => Attribute::CfgAttr,
         Some(RustToken::Word("cfg")) if cfg_test_attribute(tokens) => Attribute::CfgTest,
+        Some(RustToken::Word("cfg")) if holds_on_linux(tokens) => Attribute::Other,
         Some(RustToken::Word("cfg")) => Attribute::CfgOther,
         _ => Attribute::Other,
     }
+}
+
+/// The complete check runs on Linux only, so these two conditions never leave a test out.
+fn holds_on_linux(tokens: &[RustToken<'_>]) -> bool {
+    use RustToken::{Punctuation, Text, Word};
+    matches!(
+        tokens,
+        [
+            Word("cfg"),
+            Punctuation('('),
+            Word("unix"),
+            Punctuation(')')
+        ] | [
+            Word("cfg"),
+            Punctuation('('),
+            Word("target_os"),
+            Punctuation('='),
+            Text("linux"),
+            Punctuation(')')
+        ]
+    )
 }
 
 /// A conditional language feature cannot hide or ignore a test. All other
@@ -1614,8 +1649,8 @@ mod tests {
         ] {
             let source =
                 format!("{attribute}\n#[cfg(test)] mod tests {{ #[test] fn actual() {{}} }}");
-            assert!(declares_test(&source, "actual"), "{attribute}");
-            assert!(!declares_test(&source, "absent"));
+            assert!(declares_test(&source, "actual", false), "{attribute}");
+            assert!(!declares_test(&source, "absent", false));
         }
     }
 
@@ -1631,11 +1666,66 @@ mod tests {
             "#![cfg_attr(test, feature(test ignore))]",
         ] {
             let source = format!("{attribute}\nmod tests {{ #[test] fn actual() {{}} }}");
-            assert!(!declares_test(&source, "actual"), "{attribute}");
+            assert!(!declares_test(&source, "actual", false), "{attribute}");
         }
         let source =
             "#![cfg_attr(test, feature(test))]\nmod tests { #[ignore] #[test] fn actual() {} }";
-        assert!(!declares_test(source, "actual"));
+        assert!(!declares_test(source, "actual", false));
+    }
+
+    #[test]
+    fn a_test_counts_only_where_its_module_is() {
+        let inside = "mod tests { #[test] fn actual() {} }";
+        let alone = "use super::*;\n#[test] fn actual() {}";
+        let deeper = "mod more { #[test] fn actual() {} }";
+        // In `tests.rs` the file itself is the module, anywhere else it is a block.
+        for (source, in_block, in_own_file) in [
+            (inside, true, false),
+            (alone, false, true),
+            (deeper, false, false),
+            ("#[ignore] #[test] fn actual() {}", false, false),
+            ("fn actual() {}", false, false),
+        ] {
+            assert_eq!(declares_test(source, "actual", false), in_block, "{source}");
+            assert_eq!(
+                declares_test(source, "actual", true),
+                in_own_file,
+                "{source}"
+            );
+        }
+    }
+
+    #[test]
+    fn only_a_test_file_may_leave_out_the_module() {
+        for (path, expected) in [
+            ("crates/a/src/index/tests.rs", true),
+            ("crates/a/src/replay/tests/cursor.rs", true),
+            ("crates/a/tests/campaign.rs", true),
+            ("crates/a/tests/support/store.rs", false),
+            ("crates/a/src/lib.rs", false),
+            ("crates/a/src/contests.rs", false),
+        ] {
+            assert_eq!(is_test_file(Path::new(path)), expected, "{path}");
+        }
+    }
+
+    #[test]
+    fn a_test_counts_only_under_conditions_that_hold_on_linux() {
+        for (condition, counts) in [
+            ("unix", true),
+            ("target_os = \"linux\"", true),
+            ("target_os = \"macos\"", false),
+            ("not(unix)", false),
+            ("any()", false),
+            ("feature = \"linux\"", false),
+        ] {
+            for source in [
+                format!("#![cfg({condition})]\n#[test] fn actual() {{}}"),
+                format!("#[cfg({condition})] #[test] fn actual() {{}}"),
+            ] {
+                assert_eq!(declares_test(&source, "actual", true), counts, "{source}");
+            }
+        }
     }
 
     #[test]

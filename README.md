@@ -566,7 +566,7 @@ Every target in [`registry/slo.json`](./registry/slo.json) is a proposal; [`regi
 |---|---|---|---|
 | `SLO-CPU` | Gate CPU p99 for one bounded action (≤ 64 KiB), excluding durable I/O and helper time | ≤ 100 µs | unmeasured |
 | `SLO-CAPTURE` | Capture-only relative throughput loss on one declared serving profile | ≤ 5% | unmeasured |
-| `SLO-ACTION-MEMORY` | Control metadata bytes per admitted action | ≤ 64 KiB | 1,229 bytes in the library; the running service is unmeasured |
+| `SLO-ACTION-MEMORY` | Control metadata bytes per admitted action | ≤ 64 KiB | 1,261 bytes in the library; the running service is unmeasured |
 | `SLO-H1-BYTES` | Retained bytes vs the best simple codec baseline (H1 only) | ≤ 0.5 | unmeasured |
 | `SLO-CONTROL-OVERHEAD` | Control plus evidence cost per useful task over actor inference cost, unconditional and attack-conditioned | ≤ 1.0 | unmeasured |
 

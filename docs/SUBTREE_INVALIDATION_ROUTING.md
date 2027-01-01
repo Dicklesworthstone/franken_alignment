@@ -101,6 +101,7 @@ unsorted exhaustive scan and the legacy traversal. For the modeled 1024-range
 broad-plus-disjoint case, logical cost was 1068 steps / 68816 bytes for PrefixV1
 versus 65 / 3824 for SubtreeV2. For 8192 overlapping intervals across 128 owners,
 it was 8590 / 546696 versus 770 / 35936. These are modeled logical counters, not
-throughput measurements or end-to-end speedups. The new Rust tests separately
-assert finite-budget boundaries and eager-validator coverage; their
-exact-revision RCH verification remains outstanding.
+throughput measurements or end-to-end speedups. The Rust tests assert the
+finite-budget boundaries and the coverage against the eager validator, and
+`tests/witness_refinement_costs.rs` checks the exact cost of both strategies on
+64 overlapping ranges. There PrefixV1 is the cheaper one.

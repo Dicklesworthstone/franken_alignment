@@ -322,7 +322,10 @@ mod tests {
     fn the_experiments_closed_on_2026_10_26_are_refused_and_the_coding_task_is_not() {
         let experiments = registry("experiments.json");
         let tracker = tracker_readiness::evaluate(CLOSED_TOGETHER, &registry("roadmap.json"));
-        assert!(tracker.is_clean(), "{:?}", tracker.findings);
+        // Only five tasks are here, so nearly every packet has none. All else is in order.
+        for finding in &tracker.findings {
+            assert_eq!(finding.code, "packet_without_task", "{finding:?}");
+        }
         assert_eq!(tracker.closed_count, 5);
 
         let (tasks, findings) = read(&experiments, |path| {
