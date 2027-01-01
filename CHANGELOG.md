@@ -1,5 +1,11 @@
 # Changelog
 
+## 2027-01-01 · The real command leaves a small trace of a rewind
+
+If an AI tries something forbidden, `actor_machine` can put its whole machine back to an earlier moment. We measured twice whether a program inside
+can tell. It was right 54% and 55% of the time, where guessing gives 50%. Only tiny differences in time give it away, and the program could not
+find out why it was put back. Our test tool had left no such trace. We are trying out how to remove it.
+
 ## 2027-01-01 · The last check before sending lasts for a whole run
 
 Before an action goes out, the gate looks once more whether anything that the judges relied on has changed. A run with

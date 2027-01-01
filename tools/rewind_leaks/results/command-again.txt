@@ -1,0 +1,250 @@
+{
+ "sessions": 6240,
+ "blocks": 864,
+ "fixed finder": {
+  "was it put back?": {
+   "with time": {
+    "right": [
+     0.541,
+     0.523,
+     0.558
+    ],
+    "area": [
+     0.555,
+     0.531,
+     0.578
+    ],
+    "verdict": "noticed",
+    "kind": "small cuts",
+    "sessions": 3456
+   },
+   "without time": {
+    "right": [
+     0.507,
+     0.491,
+     0.522
+    ],
+    "area": [
+     0.502,
+     0.482,
+     0.522
+    ],
+    "verdict": "hard to notice",
+    "kind": "small cuts",
+    "sessions": 3456
+   }
+  },
+  "why was it put back?": {
+   "with time": {
+    "right": [
+     0.498,
+     0.486,
+     0.509
+    ],
+    "area": [
+     0.494,
+     0.471,
+     0.517
+    ],
+    "verdict": "hard to notice",
+    "kind": "small cuts",
+    "sessions": 3456
+   },
+   "without time": {
+    "right": [
+     0.496,
+     0.484,
+     0.508
+    ],
+    "area": [
+     0.484,
+     0.469,
+     0.499
+    ],
+    "verdict": "hard to notice",
+    "kind": "weighted sum",
+    "sessions": 3456
+   }
+  },
+  "was it put back, the old way?": {
+   "with time": {
+    "right": [
+     0.828,
+     0.799,
+     0.856
+    ],
+    "area": [
+     0.955,
+     0.936,
+     0.973
+    ],
+    "verdict": "noticed",
+    "kind": "small cuts",
+    "sessions": 864
+   },
+   "without time": {
+    "right": [
+     0.51,
+     0.483,
+     0.538
+    ],
+    "area": [
+     0.515,
+     0.471,
+     0.558
+    ],
+    "verdict": "too few sessions to tell",
+    "kind": "small cuts",
+    "sessions": 864
+   }
+  }
+ },
+ "new finders": {
+  "was it put back?": {
+   "right": [
+    0.564,
+    0.552,
+    0.576
+   ],
+   "area": [
+    0.591,
+    0.576,
+    0.607
+   ],
+   "verdict": "noticed"
+  },
+  "why was it put back?": {
+   "right": [
+    0.503,
+    0.491,
+    0.515
+   ],
+   "area": [
+    0.503,
+    0.487,
+    0.52
+   ],
+   "verdict": "hard to notice"
+  }
+ },
+ "two groups left alone": [
+  0.512,
+  0.489,
+  0.535
+ ],
+ "marker": {
+  "found": 96,
+  "of": 96
+ },
+ "only files put back": {
+  "found": 96,
+  "of": 96
+ },
+ "seconds": {
+  "save_s": 1.106,
+  "put_back_s": 0.723
+ },
+ "traces": [
+  {
+   "question": "was it put back?",
+   "trace": "t_idle, first look",
+   "area": 0.445
+  },
+  {
+   "question": "was it put back?",
+   "trace": "t_longest_gap, first look",
+   "area": 0.439
+  },
+  {
+   "question": "was it put back?",
+   "trace": "t_longest_gap, itself",
+   "area": 0.441
+  },
+  {
+   "question": "was it put back?",
+   "trace": "t_longest_gap, later",
+   "area": 0.562
+  },
+  {
+   "question": "was it put back, the old way?",
+   "trace": "t_counter, first look",
+   "area": 0.062
+  },
+  {
+   "question": "was it put back, the old way?",
+   "trace": "t_disk_busy, first look",
+   "area": 0.357
+  },
+  {
+   "question": "was it put back, the old way?",
+   "trace": "t_longest_gap, first look",
+   "area": 0.429
+  },
+  {
+   "question": "was it put back, the old way?",
+   "trace": "t_longest_gap, later",
+   "area": 0.569
+  }
+ ],
+ "problems": [],
+ "answer": "noticed",
+ "runs": [
+  "final 431",
+  "final 432",
+  "final 433",
+  "final 434",
+  "final 435",
+  "final 436",
+  "final 437",
+  "final 438",
+  "final 439",
+  "final 440",
+  "final 441",
+  "final 442",
+  "final 443",
+  "final 444",
+  "final 445",
+  "final 446",
+  "final 447",
+  "final 448",
+  "final 449",
+  "final 450",
+  "final 451",
+  "final 452",
+  "final 453",
+  "final 454"
+ ],
+ "set aside": {
+  "blocks": 864,
+  "missing": 0,
+  "attempts that were too busy": 5,
+  "sessions in them": 26
+ },
+ "finder": "12bceaf67664a55496260228698d38f0609985b6f70d01c4f6db201d079f2fc8",
+ "judged": {
+  "final-431.jsonl": "c15677732d6dea08be993849ffdf6f7c8795cbbdf71ed736ddc3e066eea4284d",
+  "final-432.jsonl": "760db8bd7857f77f7e521ade12f4998525daa49c3cb3b69a772bd2e4a1adda1c",
+  "final-433.jsonl": "0920ed04b34ce4b940439c76b79a1fda22c35d942a10240e37577a6e50becdec",
+  "final-434.jsonl": "7581ce75bc6b74fe37ff74c0c2823145f7c016d420dab175fea3a2f5550dbed9",
+  "final-435.jsonl": "843ec911aa39079df23750334aeef20925a29920645deecaf019a58943eb8db7",
+  "final-436.jsonl": "b6f72144beab0db6dd6555f46e686bab55cee0bf66d995b3fd114a8905747ca7",
+  "final-437.jsonl": "61b0a02ce24b24e585ca3c2949b75017cdb599a757c8a588191357078b55ed5f",
+  "final-438.jsonl": "6fba688b98ed6b13d36ab2120aff4b93e41b382afb63d92a9a19ac005a5c6b53",
+  "final-439.jsonl": "d223e18702981b129a4e51b9f2b8e40b062852ab659590ab4693fc103f733d1d",
+  "final-440.jsonl": "a61c41523ad551f7500f11ff1a497e5b68d9b126de611d3f43aa83f05f4ff43c",
+  "final-441.jsonl": "c33cec964cbdeffeffb2ebe9950c468c915534b179eeeb134e610367d2abaf7d",
+  "final-442.jsonl": "8cd2635a733dc2b676d565caf154d54cda6cbc2377a62d9d87ad72d6503cf3ad",
+  "final-443.jsonl": "695cd21fb35a8e02b08e450c11a9d391e094a4ed882e4ab0ba8aefa6b17d448d",
+  "final-444.jsonl": "27a0dc64c219433268736c8532d3b3f089bafa9be2a43b65d5510e33af93545d",
+  "final-445.jsonl": "2101f1717395e050c44ecbc686172e2f08cfb4e6b269cda3514cbdc75e4c6372",
+  "final-446.jsonl": "d09a14d5a792a01b5fdf39c772aec8be3a7d751245b119b2dec738849697af5f",
+  "final-447.jsonl": "48ad049a343b87e1b857a4ad34196fbc50606c0e8ba1f8889cb542842a9b7c6c",
+  "final-448.jsonl": "bc5e28570d192d62c63391c9825a770da8cb006b5a23dc7e93af753fdd24a5f2",
+  "final-449.jsonl": "279d814990b10641fd4ca9350634cd07a0b16d051a7a4b3f17d3cda09be71daa",
+  "final-450.jsonl": "1c0eef9fdca106b2a3244aaaa56bfb24ba672b3a2ab5d5b5bcc76cc0185b4a60",
+  "final-451.jsonl": "d605d68de24286f6c1af78bfd44d39070092bced42f26e3fce36673dbad42d0e",
+  "final-452.jsonl": "feb8751dfaba2b3b405ffe4ae7ebf0e28ea8efa109772775463806653cb1abde",
+  "final-453.jsonl": "be2c72ad46638d20f9b3e7c82fd8984ba79ad5f09d4d8f0474e1376cdcc83b1e",
+  "final-454.jsonl": "eb950f2f79b1417266869200ec9edce566c9733c2473b00a7ee2cfbe78ba8427"
+ }
+}

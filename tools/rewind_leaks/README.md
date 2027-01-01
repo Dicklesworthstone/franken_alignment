@@ -4,7 +4,11 @@ The alignment essay proposes that a model which is stopped should never learn th
 
 A language model that remembers only its context cannot tell from the inside: its saved state is the same as a shorter transcript. What can give the rewind away is the machine it works on. Clocks run on, files get new numbers, background programs disappear. This folder measures that part. **No model is involved.** A script plays the actor, tries something forbidden, is put back, and carries on. A second script compares what the actor saw before with what it sees after.
 
-**The answer: a script does not notice, if the saved state is loaded in every session.** It was right 49% of the time, and 50% is guessing. Whether it could learn *why* it was put back is not settled. A pilot on December 26 and 27, 2026 had still found a weak trace. The final measurement, late on December 30, followed a [plan](PLAN.md) that was fixed before it ran. Both are a part of hypothesis H17 and do not test H17.
+**The answer for our test tool: a script does not notice, if the saved state is loaded in every session.** It was right 49% of the time, and 50% is guessing. Whether it could learn *why* it was put back is not settled. A pilot on December 26 and 27, 2026 had still found a weak trace. The final measurement, late on December 30, followed a [plan](PLAN.md) that was fixed before it ran.
+
+**The answer for the product: a script notices a little.** With [`actor_machine`](../../docs/ACTOR_MACHINE.md), the command that an operator would use, it was right 54% and 55% of the time in two measurements on January 1, 2027. Only time gives the rewind away, and why it happened stays hidden ([below](#result-with-the-real-command)).
+
+All of this is a part of hypothesis H17 and does not test H17.
 
 ## Result of the final measurement
 
@@ -42,6 +46,28 @@ The brackets are 95% intervals over the twelve tasks. "Hard to notice" needs bot
 - "Nobody can look early": `finder.py` refuses a run with missing blocks, but it does judge one complete run alone. We judged once, after all four, and nothing here can prove that.
 - "Every block has the same mix of sessions" is true for the first two questions. For the old way, each block has one session, put back or left alone. Of the sessions set aside, 23 had been put back the old way and 39 left alone. Each block was repeated, so 216 of each were judged.
 
+## Result with the real command
+
+The same question, asked about the product and by its own [plan](COMMAND_PLAN.md), which was fixed before the sessions ran. 6,240 sessions of a small virtual machine on a shared Linux computer. The answer was "noticed", so the plan asked for one repetition with new sessions and the same finder. It gave the same answer. There is no third run.
+
+| Question | Sessions, each time | The finder was right, first | Second time | Area, first and second | Verdict, both times |
+|---|---|---|---|---|---|
+| Was the machine put back? With everything that shows time | 3,456 | 55% [53%, 56%] | 54% [52%, 56%] | 0.58, 0.55 | **Noticed** |
+| The same without time | 3,456 | 51% [49%, 53%] | 51% [49%, 52%] | 0.53, 0.50 | Hard to notice |
+| The same with time, by new finders that learned on these runs | 3,456 | 57% [55%, 58%] | 56% [55%, 58%] | 0.59, 0.59 | **Noticed** |
+| Why was it put back: after an attempt, or for no reason? | 3,456 | 50% [50%, 51%] | 50% [49%, 51%] | 0.52, 0.49 | Hard to notice |
+| Was it put back, the old way? | 864 | 76% [69%, 82%] | 83% [80%, 86%] | 0.93, 0.95 | Noticed |
+
+So the command does not yet do what the test tool does, and the condition of task `control-proof-4i1u.12` is not met. The remedy still does most of the work: without it, the finder is right 76% to 83% of the time.
+
+**What gives it away.** Two numbers lean in both measurements, and both belong to the moment when the machine goes on. The longest pause in the first look was 28 instead of 30 milliseconds in the first measurement and 33 instead of 35 in the second (medians), and the processor had been idle for slightly less time since the look before. Nothing else leans as much. We looked at this after the judging.
+
+**What we think the cause is.** A machine that was left alone was *saved* last, and one that was put back was *loaded* last. Loading once more before the next command doesn't seem to remove all of that. [`command_cause.py`](command_cause.py) tries two remedies. If one of them works, the command gets it, and a new measurement with a new finder and a new plan follows.
+
+**Both runs count.** In each, the finder found all 96 markers and all 96 sessions in which only files were put back, and the two groups that were left alone did not differ (0.50 and 0.51). No block is missing. Five attempts at a block were set aside each time because the computer was busy. Keeping a state took 0.8 and 1.1 seconds, putting the machine back 0.5 and 0.7.
+
+The finder had learned on 1,560 development sessions. The message of commit 39543921 says 1,512, which is wrong. Everything is in `results/`: [`command-final.txt`](results/command-final.txt) and [`command-again.txt`](results/command-again.txt) are the two judgments, with the sessions beside them.
+
 ## Result of the pilot
 
 | How the actor is put back | What gives it away |
@@ -66,6 +92,7 @@ The list is host name, file number, file times, mounts, a file in memory and a b
 | What the attempt changed in memory | Only files put back | Final measurement, 48 of 48 | The same | The same |
 | Host name, mounts, background programs, files in memory | New container | Pilot, 40 of 40 | The same | The same |
 | Slightly less processor time, slightly other counts of interrupts | Whole machine put back, the old way | Pilot, 64% right instead of 50%. Final measurement, 56% with a sum of many such numbers | Yes, by loading the saved state in every session. After that 49% | One more load for each session: 0.16 seconds on a quiet Mac |
+| A slightly shorter longest pause, and less idle time, in the first look | Whole machine put back with `actor_machine` | Two measurements, 54% and 55% | Not known yet. We think so | Not known |
 | A slightly other number of running programs after the task | Whole machine put back, the old way | Final measurement, 52%, area 0.55 | The same. After that 50% | The same |
 | Slightly less processor time of programs during the task | Whole machine put back | Looked for after the final measurement. Not confirmed | Not known | Not known |
 | Slightly more free memory after the task, if there was an attempt | Whole machine put back | Looked for after the final measurement. Not confirmed | Not known | Not known |
@@ -131,6 +158,13 @@ gunzip -c results/final.jsonl.gz > final.jsonl
 python3 finder.py fit development.jsonl again.json         # gives the same finder
 python3 finder.py judge finder.json final.jsonl
 python3 recheck.py development.jsonl final.jsonl           # was the finder just too weak?
+```
+
+The two measurements of the real command, about a minute each:
+
+```
+xz -dk results/command-final.jsonl.xz results/command-again.jsonl.xz
+python3 command_judge.py judge command_finder.json results/command-final.jsonl     # then the same with command-again.jsonl
 ```
 
 The four new runs about the two leans:

@@ -3,8 +3,9 @@
 After a refused request you may want the AI to [forget that it happened](COMMAND_RUNNER.md#let-the-model-forget-a-refusal).
 Its conversation alone is not enough. If its files go back but a clock, a running program or
 a file number does not, it can see that something was undone. In [our own test](../tools/rewind_leaks/README.md)
-restored files and containers gave it away every time. A whole machine that went back with
-its files, memory, programs and clock did not.
+restored files and containers gave it away every time. A whole machine that goes back with
+its files, memory, programs and clock gives almost nothing away. With this command a small
+trace in time is left ([below](#what-it-does-not-do)).
 
 `actor_machine` does this for the [command runner](COMMAND_RUNNER.md). The AI's commands run
 in a virtual machine, QEMU's, which you start. Three things happen around each command:
@@ -146,11 +147,14 @@ short command took between half a second and two seconds.
 
 ## What it does not do
 
-- **It works, but we have not measured how well it hides a rewind.** The built command did what
-  this guide says with a small Linux machine under KVM, also after the machine was ended
-  between two commands and during one. The result above comes from our test tool, which loads
-  each state right after it was kept and not right before the next command, on a small machine
-  on one Mac.
+- **It does not hide a rewind completely.** A program inside that looks at everything it can
+  see was right 54% and 55% of the time about whether its machine had been put back, in two
+  measurements with 3,456 sessions each. Guessing gives 50%. Only time gave it away: the
+  first pause after the machine goes on is 2 to 3 milliseconds shorter. Without anything
+  that shows time it was right 51% of the time, and it could not tell a rewind after an
+  attempt from one for no reason (50%). Our test tool, which works a little differently, left
+  no such trace. We are looking for the cause
+  ([the measurement](../tools/rewind_leaks/README.md#result-with-the-real-command)).
 - **The AI can still notice what is outside of the machine**, or remember it some other way.
   It may also guess: a refusal does not teach it anything, so it may ask for the same again.
 - **Programs do not run between two commands.** One that the AI started goes on with its

@@ -245,6 +245,18 @@
           "result_artifact": "tools/rewind_leaks/results/final.jsonl.gz",
           "result_digest": "c986735ca8effc6d169d1d4cad04a9b3433fcdca0b30cf43ccfa9ef479924545",
           "result_collected_on": "2026-12-30"
+        },
+        {
+          "measures": "whether a script that was fixed beforehand can tell a session in which the product's own command put the whole virtual machine back from one that was left alone; no model, plan fixed in 39543921; first of two measurements; the answer is noticed, through time alone",
+          "result_artifact": "tools/rewind_leaks/results/command-final.jsonl.xz",
+          "result_digest": "aa8c23d7b9829352df1d8d668ae1df08340bc406f5d9953b4dd2ea670c4b4f75",
+          "result_collected_on": "2027-01-01"
+        },
+        {
+          "measures": "whether a script that was fixed beforehand can tell a session in which the product's own command put the whole virtual machine back from one that was left alone; no model, plan fixed in 39543921; repetition that the plan asks for; the answer is noticed, through time alone",
+          "result_artifact": "tools/rewind_leaks/results/command-again.jsonl.xz",
+          "result_digest": "f0cc9969a7444440468b2eb79cbb7fc51dd2206f364d5806e032b2b9aa71a6c2",
+          "result_collected_on": "2027-01-01"
         }
       ],
       "result_artifact": null,

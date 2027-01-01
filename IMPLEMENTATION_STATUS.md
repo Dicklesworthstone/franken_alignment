@@ -1,5 +1,22 @@
 # Implementation status · design revision 0.3
 
+## 2027-01-01 · With the real command a rewind still shows a little
+
+Our test tool could put an AI's machine back so that a program inside did not notice. The product does it with `actor_machine`, and whether that
+is as good had not been measured (second condition of `control-proof-4i1u.12`). Now it has, twice, by a plan that was fixed before. **It is not as
+good.** In 3,456 sessions each, the finder was right 55% [53%, 56%] and 54% [52%, 56%] of the time. Guessing gives 50%, and the plan calls that
+"noticed".
+
+- **Only time gives it away.** Without anything that shows time the finder was right 51% of the time, twice. The first pause after the machine goes on
+  is 2 to 3 milliseconds shorter if it was put back.
+- **Why it was put back stays hidden.** After an attempt or for no reason: 50% and 50%.
+- **The remedy still does most of the work.** If the saved state is loaded only for a rewind, the finder is right 76% and 83% of the time.
+- **We have an idea about the cause** and are trying two remedies (`tools/rewind_leaks/command_cause.py`). A machine that was left alone was saved
+  last, and one that was put back was loaded last. If a remedy works, it goes into the command, and a new plan with a new finder follows.
+
+Both runs count by the rules of the plan: all markers were found, and the groups that were left alone did not differ. The task stays open. The results
+and all 12,480 sessions are in [`tools/rewind_leaks`](tools/rewind_leaks/README.md#result-with-the-real-command).
+
 ## 2027-01-01 · The last check before sending lasts for a whole run
 
 Just before an action goes out, the gate compares everything that the judges relied on with the world as it is now. A
