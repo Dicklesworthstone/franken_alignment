@@ -277,7 +277,7 @@ fn only_original_independent_benign_labels_charge_a_held_learned_case() {
     assert_eq!(
         foreign_roles
             .evaluator
-            .assess(&mut host, revision, &ticket, assessment.clone())
+            .assess(&mut host, revision, &ticket, assessment)
             .err(),
         Some(Error::Binding.into())
     );
@@ -304,7 +304,7 @@ fn only_original_independent_benign_labels_charge_a_held_learned_case() {
     assert!(
         roles
             .evaluator
-            .assess(&mut host, revision, &ticket, benign.clone())
+            .assess(&mut host, revision, &ticket, benign)
             .unwrap()
     );
     let window = &host.andon_ledger().unwrap().windows()[&1];

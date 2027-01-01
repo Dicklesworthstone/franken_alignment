@@ -1,6 +1,5 @@
 //! Owned monitored inference feeds the original actor/control/effect chain.
 #[path = "support/hosted_decoder.rs"]
-#[allow(dead_code)]
 mod support;
 use fa_reference::Error;
 use fa_reference::action::consequence::activation::monitor::decoder::observation::DecoderAvailability;

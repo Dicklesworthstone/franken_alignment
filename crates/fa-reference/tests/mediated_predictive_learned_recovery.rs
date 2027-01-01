@@ -12,7 +12,6 @@ use custody::{
 #[path = "mediated_predictive_learned_recovery/native_fixture.rs"]
 mod native_fixture;
 #[path = "support/learned_text_model.rs"]
-#[allow(dead_code)]
 mod numerical;
 #[path = "mediated_predictive_learned_recovery/stream_control.rs"]
 mod stream_control;

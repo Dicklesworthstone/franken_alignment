@@ -30,7 +30,7 @@ impl Worker {
             assert!(Instant::now() < deadline, "native worker did not exit");
             std::thread::sleep(Duration::from_millis(5));
         };
-        let mut child = self.0.take().unwrap();
+        let child = self.0.as_mut().unwrap();
         let mut stdout = Vec::new();
         let mut stderr = Vec::new();
         child
@@ -60,10 +60,10 @@ impl Worker {
 impl Drop for Worker {
     fn drop(&mut self) {
         if let Some(child) = &mut self.0 {
-            if !matches!(child.try_wait(), Ok(Some(_))) {
-                if let Err(error) = child.kill() {
-                    eprintln!("worker cleanup kill: {error}");
-                }
+            if !matches!(child.try_wait(), Ok(Some(_)))
+                && let Err(error) = child.kill()
+            {
+                eprintln!("worker cleanup kill: {error}");
             }
             if let Err(error) = child.wait() {
                 eprintln!("worker cleanup wait: {error}");

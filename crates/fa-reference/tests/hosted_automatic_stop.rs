@@ -1,7 +1,6 @@
 //! Actual bounded numerical inference and the ORIGINAL authority/endpoint paths.
 //! The weights, labels and human/helper fixtures are not detector qualification.
 #[path = "support/hosted_decoder.rs"]
-#[allow(dead_code)]
 mod support;
 use fa_reference::Error;
 use fa_reference::action::consequence::activation::monitor::decoder::sampled::MonitoredSampledStep;

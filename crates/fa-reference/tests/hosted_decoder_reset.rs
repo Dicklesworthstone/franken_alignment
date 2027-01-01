@@ -1,6 +1,5 @@
 //! Actual monitored numerical restart and ORIGINAL effect-authority transitions.
 #[path = "support/hosted_decoder.rs"]
-#[allow(dead_code)]
 mod support;
 use fa_reference::Error;
 use fa_reference::action::ActionState;

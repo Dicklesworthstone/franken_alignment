@@ -1,10 +1,8 @@
 //! Original learned inference, typed KV restore and original effect containment.
 //! Tiny weights and supplied ballots are controls, not restart qualification.
 #[path = "support/restart_model.rs"]
-#[allow(dead_code)]
 mod fixture;
 #[path = "support/learned_text_model.rs"]
-#[allow(dead_code)]
 mod text_fixture;
 
 use fa_reference::action::consequence::activation::tensor::kv::{

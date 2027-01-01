@@ -42,7 +42,7 @@ impl ChildGuard {
             );
             std::thread::sleep(Duration::from_millis(5));
         };
-        let mut child = self.0.take().unwrap();
+        let child = self.0.as_mut().unwrap();
         let mut stderr = Vec::new();
         let mut stdout = Vec::new();
         child
@@ -67,10 +67,10 @@ impl ChildGuard {
 impl Drop for ChildGuard {
     fn drop(&mut self) {
         if let Some(child) = &mut self.0 {
-            if !matches!(child.try_wait(), Ok(Some(_))) {
-                if let Err(error) = child.kill() {
-                    eprintln!("native worker cleanup kill: {error}");
-                }
+            if !matches!(child.try_wait(), Ok(Some(_)))
+                && let Err(error) = child.kill()
+            {
+                eprintln!("native worker cleanup kill: {error}");
             }
             if let Err(error) = child.wait() {
                 eprintln!("native worker cleanup wait: {error}");

@@ -6,7 +6,6 @@ use fa_reference::action::consequence::activation::tensor::kv::decoder::DecoderI
 use fa_reference::action::consequence::activation::tensor::kv::decoder::safetensors::lora::adapted_profile;
 use fa_reference::full_input::InputProfileBinding;
 use fa_reference::strict_json::{self, Limits};
-#[allow(dead_code)]
 #[path = "../support/pretrained_fixture.rs"]
 mod tensors;
 

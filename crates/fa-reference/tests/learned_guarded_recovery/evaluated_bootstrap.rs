@@ -3,7 +3,6 @@ use super::*;
 use fa_reference::action::consequence::oversight::credibility::{
     Assessment, EvaluationProtocol, Fraction, GroundTruth,
 };
-#[allow(dead_code)]
 #[path = "../support/learned_text_model.rs"]
 mod text_fixture;
 

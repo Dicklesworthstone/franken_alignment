@@ -871,7 +871,6 @@ fn historical_audit_and_recovery_bind_registration_before_any_identity_measureme
 }
 
 #[path = "support/learned_text_model.rs"]
-#[allow(dead_code)]
 mod text_model;
 use fa_reference::action::consequence::activation::{
     consistency::{BinaryForecast, ErrorBudget, ForecastRegistration},

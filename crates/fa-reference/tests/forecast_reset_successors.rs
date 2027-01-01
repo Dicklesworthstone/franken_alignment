@@ -5,7 +5,6 @@
 #[path = "mediated_predictive_learned_recovery/native_fixture.rs"]
 mod native_fixture;
 #[path = "support/learned_text_model.rs"]
-#[allow(dead_code)]
 mod numerical;
 #[path = "forecast_reset_successors/restart_audit.rs"]
 mod restart_audit;

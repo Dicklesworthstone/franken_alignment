@@ -1,7 +1,6 @@
 //! Registered base shards, one actual static adapter, and the original worker.
 #![forbid(unsafe_code)]
 #![cfg(unix)]
-#[allow(dead_code)]
 #[path = "support/native_worker_assets.rs"]
 mod assets;
 #[path = "native_worker_lora_sharded/fixture.rs"]
@@ -15,7 +14,6 @@ mod process_tests;
 #[allow(dead_code)]
 #[path = "native_worker_rotary/fixture.rs"]
 mod rotary_assets;
-#[allow(dead_code)]
 #[path = "support/native_worker_v2_assets.rs"]
 mod v2_assets;
 

@@ -59,7 +59,7 @@ fn bos_empty_and_literal_inputs_follow_the_fixed_template_without_deduplication(
         .encode(b"", TokenizationBudget::default())
         .unwrap();
     assert_eq!(empty.tokens(), &[259]);
-    assert_eq!(empty.spans(), &[0..0]);
+    assert_eq!(empty.spans(), std::slice::from_ref(&(0..0)));
     assert!(empty.source().is_empty());
     assert_eq!(empty.work(), TokenizationWork::default());
     let literal = tokenizer

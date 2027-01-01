@@ -1,7 +1,6 @@
 //! Original binary, private socketpair, loaded adapter, inference and commit/reveal.
 #![forbid(unsafe_code)]
 #![cfg(unix)]
-#[allow(dead_code)]
 #[path = "support/native_worker_assets.rs"]
 mod assets;
 #[path = "native_worker_lora/fixture.rs"]
@@ -11,7 +10,6 @@ mod process;
 #[allow(dead_code)]
 #[path = "native_worker_rotary/fixture.rs"]
 mod rotary_assets;
-#[allow(dead_code)]
 #[path = "support/native_worker_v2_assets.rs"]
 mod v2_assets;
 use fa_reference::round::Verdict;

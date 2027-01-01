@@ -26,7 +26,6 @@ use fa_reference::round::Verdict;
 use support::*;
 
 #[path = "support/learned_text_model.rs"]
-#[allow(dead_code)]
 mod text_fixture;
 
 #[test]

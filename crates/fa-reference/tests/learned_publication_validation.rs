@@ -5,7 +5,6 @@
 #![forbid(unsafe_code)]
 #[path = "learned_publication_validation/deferral.rs"]
 mod deferral;
-#[allow(dead_code)]
 #[path = "support/learned_text_model.rs"]
 mod fixture;
 #[path = "support/file_mediation.rs"]

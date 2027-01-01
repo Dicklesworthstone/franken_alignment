@@ -3,7 +3,6 @@
 //! or a separate external endpoint or hostile-process perimeter qualification.
 #![cfg(unix)]
 #![forbid(unsafe_code)]
-#[allow(dead_code)]
 #[path = "support/learned_text_model.rs"]
 mod fixture;
 #[path = "learned_credential_policy/support.rs"]

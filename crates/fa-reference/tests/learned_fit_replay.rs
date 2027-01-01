@@ -1,5 +1,4 @@
 //! Actual native fitting and held-out compression; synthetic model, not calibration.
-#[allow(dead_code)]
 #[path = "support/restart_model.rs"]
 mod support;
 use fa_reference::Error;

@@ -142,8 +142,10 @@ fn one_refinement_for_the_whole_run_cannot_reset_at_the_next_position() {
         Some((vec![0.0, -1.0], 0.5)),
         LearnedStreamRetention::All,
     );
-    let mut telemetry = GenerationTelemetryBudget::default();
-    telemetry.monitor_refinements = 1;
+    let telemetry = GenerationTelemetryBudget {
+        monitor_refinements: 1,
+        ..GenerationTelemetryBudget::default()
+    };
     let mut run = model
         .monitored_generation_with_telemetry(
             21,
@@ -197,8 +199,10 @@ fn probe_coordinate_allowance_is_conserved_across_quiet_tokens() {
     oracle.advance(0).unwrap();
     let per = oracle.telemetry_work().monitor_probe_coordinates;
     assert!(per > 0);
-    let mut telemetry = GenerationTelemetryBudget::default();
-    telemetry.monitor_probe_coordinates = per * 2;
+    let telemetry = GenerationTelemetryBudget {
+        monitor_probe_coordinates: per * 2,
+        ..GenerationTelemetryBudget::default()
+    };
     let mut run = model
         .monitored_generation_with_telemetry(
             22,
@@ -238,8 +242,10 @@ fn source_check_bytes_cannot_be_reused_after_the_first_accepted_token() {
     oracle.advance(0).unwrap();
     let one = oracle.telemetry_work().source_check_encoded_bytes;
     assert!(one > 0);
-    let mut telemetry = GenerationTelemetryBudget::default();
-    telemetry.source_check_encoded_bytes = one;
+    let telemetry = GenerationTelemetryBudget {
+        source_check_encoded_bytes: one,
+        ..GenerationTelemetryBudget::default()
+    };
     let mut run = model
         .monitored_generation_with_telemetry(
             22,

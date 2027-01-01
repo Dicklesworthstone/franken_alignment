@@ -830,8 +830,10 @@ fn verified_replay_and_policy_comparison_do_not_refill_original_telemetry_caps()
     // Same recipe except a lifetime source-check ceiling that covers precisely
     // the first position. The unrestricted positive control really continues.
     control.run_to_stop().unwrap();
-    let mut budget = GenerationTelemetryBudget::default();
-    budget.source_check_values = one_position;
+    let budget = GenerationTelemetryBudget {
+        source_check_values: one_position,
+        ..GenerationTelemetryBudget::default()
+    };
     let mut limited = model
         .replayable_monitored_generation(
             21,

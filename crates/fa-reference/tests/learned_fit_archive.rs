@@ -1,5 +1,4 @@
 //! Original fit replay from real files, then the original learned generation path.
-#[allow(dead_code)]
 #[path = "support/restart_model.rs"]
 mod support;
 use fa_reference::Error;
