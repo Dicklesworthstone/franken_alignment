@@ -34,8 +34,5 @@ where
     // fresh policy evidence too. This helper does not resume the numerical owner,
     // renew a pending forecast, clear lost coverage or replenish spent work.
     deadline.check(time())?;
-    if control.checkpoint(driver, reviewer, deadline, time)? {
-        return Ok(false);
-    }
-    Ok(true)
+    Ok(!control.checkpoint(driver, reviewer, deadline, time)?)
 }

@@ -67,7 +67,12 @@ pub(super) fn parse(args: &[String]) -> Result<Parsed<'_>, String> {
         return Err(usage());
     }
     let mut rhythms = Vec::new();
-    for pair in options.chunks_exact(2).filter(|pair| pair[0] == "--every") {
+    for pair in options
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .filter(|pair| pair[0] == "--every")
+    {
         let value = &pair[1];
         let digits = value.bytes().all(|byte| byte.is_ascii_digit());
         let every = value.parse::<u64>().ok().filter(|every| *every != 0);
@@ -80,7 +85,11 @@ pub(super) fn parse(args: &[String]) -> Result<Parsed<'_>, String> {
     if rhythms.len() > MAX_RHYTHMS {
         return Err(usage());
     }
-    let others = options.chunks_exact(2).filter(|pair| pair[0] != "--every");
+    let others = options
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .filter(|pair| pair[0] != "--every");
     let selected = Arguments::of_pairs(config, others).ok_or_else(usage)?;
     Ok((selected, works, rhythms))
 }

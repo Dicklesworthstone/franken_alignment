@@ -30,7 +30,7 @@ fn arguments(args: &[String]) -> Result<u64, String> {
     }
     let operation = operation.parse::<u64>().map_err(|_| USAGE.to_owned())?;
     let mut seen = BTreeSet::new();
-    for pair in args[6..].chunks_exact(2) {
+    for pair in args[6..].as_chunks::<2>().0 {
         let flag = pair[0].as_str();
         if !matches!(
             flag,

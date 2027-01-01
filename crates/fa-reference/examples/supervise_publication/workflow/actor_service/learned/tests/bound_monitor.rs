@@ -1,7 +1,6 @@
 //! The real operator loader compares complete trained assets before permitting
 //! original generation. Synthetic signal tests are not detector qualification.
 #[path = "../../../../../../tests/support/bound_kv_monitor.rs"]
-#[allow(dead_code)]
 mod trained;
 
 use super::super::monitor::MonitorInput;

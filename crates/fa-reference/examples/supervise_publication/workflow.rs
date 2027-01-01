@@ -636,21 +636,21 @@ where
                 FileDriverEvent::ReviewApplied { receipt, .. }
                     if receipt.policy.control.decision.consequence == Consequence::HoldEffect =>
                 {
-                    if let Some(held_review) = &held_review {
-                        if held_review.wait(
+                    if let Some(held_review) = &held_review
+                        && held_review.wait(
                             driver,
                             reviewer,
                             config,
                             deadline,
                             &mut control,
                             time,
-                        )? {
-                            // The operator's further round has read the evidence again.
-                            if let Some(present) = config.source.current() {
-                                judged = present.identity();
-                            }
-                            continue;
+                        )?
+                    {
+                        // The operator's further round has read the evidence again.
+                        if let Some(present) = config.source.current() {
+                            judged = present.identity();
                         }
+                        continue;
                     }
                     cancel_unspent(driver, request)?;
                     return Ok(());

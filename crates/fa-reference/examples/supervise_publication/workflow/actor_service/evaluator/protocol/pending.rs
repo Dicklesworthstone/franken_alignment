@@ -274,14 +274,13 @@ pub(crate) fn page_metadata(
             if value["complete"].as_bool() != Some(next.is_none()) {
                 return Err("pending-case completeness contradicts its continuation".into());
             }
-            if let Some(next) = next {
-                if cases.len() != MAX_PENDING_EVALUATION_PAGE
+            if let Some(next) = next
+                && (cases.len() != MAX_PENDING_EVALUATION_PAGE
                     || next != previous
                     || total <= cases.len() as u64 + u64::from(after.is_some())
-                    || next == u64::MAX
-                {
-                    return Err("pending-case continuation skips or invents a boundary".into());
-                }
+                    || next == u64::MAX)
+            {
+                return Err("pending-case continuation skips or invents a boundary".into());
             }
             if after.is_none()
                 && (cases.len() != (total as usize).min(MAX_PENDING_EVALUATION_PAGE)

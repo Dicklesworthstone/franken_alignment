@@ -29,7 +29,7 @@ fn evict(
     for _ in 0..130 {
         revision += 1;
         let mut current = keys.to_vec();
-        current.push(if revision % 2 == 0 { 99 } else { 100 });
+        current.push(if revision.is_multiple_of(2) { 99 } else { 100 });
         image = image
             .advance(
                 image.generation(),

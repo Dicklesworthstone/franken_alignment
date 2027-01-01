@@ -57,8 +57,8 @@ impl Inventory {
                 let Some(page) = pending::page_metadata(request, receipt)? else {
                     return Ok(Progress::Unknown);
                 };
-                if let Some(prior) = previous {
-                    if page.evaluation_revision != prior.evaluation_revision
+                if let Some(prior) = previous
+                    && (page.evaluation_revision != prior.evaluation_revision
                         || page.total_pending != prior.total_pending
                         || page.journal_revision < prior.journal_revision
                         || page.control_sequence < prior.control_sequence
@@ -66,10 +66,9 @@ impl Inventory {
                         || (page.journal_revision == prior.journal_revision
                             && (page.control_sequence != prior.control_sequence
                                 || page.authority_epoch != prior.authority_epoch
-                                || page.unfinished_reviews != prior.unfinished_reviews))
-                    {
-                        return Err("pending inventory changed its original count or moved its acknowledged history backwards".into());
-                    }
+                                || page.unfinished_reviews != prior.unfinished_reviews)))
+                {
+                    return Err("pending inventory changed its original count or moved its acknowledged history backwards".into());
                 }
                 let remaining = page
                     .total_pending

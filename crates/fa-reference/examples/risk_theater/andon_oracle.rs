@@ -475,8 +475,10 @@ mod tests {
         Address::new("andon-oracle", kind, id, Some(1)).unwrap()
     }
     fn policy(threshold: u64) -> QueryPolicy {
-        let mut extended = ExtendedQueryPolicy::default();
-        extended.andon_roster_closure_threshold = threshold;
+        let extended = ExtendedQueryPolicy {
+            andon_roster_closure_threshold: threshold,
+            ..ExtendedQueryPolicy::default()
+        };
         QueryPolicy::new(
             address(Noun::Run, "run"),
             7,

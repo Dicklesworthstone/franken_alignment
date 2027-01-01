@@ -98,12 +98,10 @@ pub(super) fn verify(
         for change in &frontier.changes {
             match change {
                 HistoryChange::Insert(record) => {
-                    if let Some((original, active)) = source.get(&record.address) {
-                        if *original != record || *active {
-                            return Err(
-                                "consequence source identity changed or was inserted twice",
-                            );
-                        }
+                    if let Some((original, active)) = source.get(&record.address)
+                        && (*original != record || *active)
+                    {
+                        return Err("consequence source identity changed or was inserted twice");
                     }
                     source.insert(record.address.clone(), (record, true));
                 }

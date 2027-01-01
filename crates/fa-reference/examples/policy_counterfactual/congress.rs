@@ -205,7 +205,7 @@ pub(super) fn compare(args: &[OsString], scored: bool) -> Result<String, String>
     let (start, width) = if scored { (3, 3) } else { (1, 2) };
     if args.len() < start + width
         || args.len() > start + width * MAX_CASES
-        || (args.len() - start) % width != 0
+        || !(args.len() - start).is_multiple_of(width)
     {
         return Err(if scored {
             format!(

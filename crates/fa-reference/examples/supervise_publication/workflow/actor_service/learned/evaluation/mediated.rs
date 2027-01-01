@@ -309,20 +309,18 @@ impl Selection {
                 Ok,
             )?
         };
-        if !pending {
-            if let Some(finish_after) = historical {
-                match finish_after {
-                    Some(after) => recovery
-                        .learned_text_stream_finish_request(after, loaded.request)
-                        .map_err(debug)?,
-                    None => recovery
-                        .learned_text_stream_message_request(loaded.request)
-                        .map_err(debug)?,
-                };
-                // Selection can traverse the original request book. Stop and
-                // the finite deadline retain priority before the sole Fence.
-                pending = control.recovery_boundary(deadline, time)?;
-            }
+        if !pending && let Some(finish_after) = historical {
+            match finish_after {
+                Some(after) => recovery
+                    .learned_text_stream_finish_request(after, loaded.request)
+                    .map_err(debug)?,
+                None => recovery
+                    .learned_text_stream_message_request(loaded.request)
+                    .map_err(debug)?,
+            };
+            // Selection can traverse the original request book. Stop and
+            // the finite deadline retain priority before the sole Fence.
+            pending = control.recovery_boundary(deadline, time)?;
         }
         if pending {
             let retained = learned_recovery::StopRetention::admit(config, loaded)?;
@@ -331,11 +329,11 @@ impl Selection {
                 .map_err(debug)?;
             let outcome = control.stop_recovery(target, deadline, time)?;
             let mut terminal = outcome.terminal_message();
-            if let Ok(history) = &outcome.application.result {
-                if let Err(error) = retained.retain(config, history) {
-                    terminal.push_str("; ");
-                    terminal.push_str(&error);
-                }
+            if let Ok(history) = &outcome.application.result
+                && let Err(error) = retained.retain(config, history)
+            {
+                terminal.push_str("; ");
+                terminal.push_str(&error);
             }
             return Err(terminal);
         }

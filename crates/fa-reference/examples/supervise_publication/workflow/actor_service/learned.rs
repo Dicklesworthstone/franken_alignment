@@ -1069,8 +1069,8 @@ where
             }
             LearnedTextRelease::Finish
         } else {
-            if let Some(command) = message_continuation {
-                if !continuation::prepare(
+            if let Some(command) = message_continuation
+                && !continuation::prepare(
                     &mut driver,
                     reviewer,
                     config,
@@ -1078,9 +1078,9 @@ where
                     control,
                     deadline,
                     time,
-                )? {
-                    return Ok(false);
-                }
+                )?
+            {
+                return Ok(false);
             }
             if !identity::prepare(
                 &mut driver,

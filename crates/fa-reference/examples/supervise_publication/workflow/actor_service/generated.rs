@@ -34,7 +34,7 @@ pub(super) fn command(args: &[String], credibility: Option<&Path>) -> Result<(),
     {
         return finish::command(args, credibility);
     }
-    if !matches!(args.len(), 4 | 5 | 6) || args[0] != "create-generated" || credibility.is_some() {
+    if !matches!(args.len(), 4..=6) || args[0] != "create-generated" || credibility.is_some() {
         return Err(USAGE.into());
     }
     // Closed option admission precedes all configuration/model reads and I/O.

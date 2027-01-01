@@ -172,21 +172,19 @@ impl Selection {
                 Ok,
             )?
         };
-        if !pending {
-            if let Some(finish_after) = historical {
-                match finish_after {
-                    Some(after) => recovery
-                        .learned_text_stream_finish_request(after, loaded.request)
-                        .map_err(debug)?,
-                    None => recovery
-                        .learned_text_stream_message_request(loaded.request)
-                        .map_err(debug)?,
-                };
-                // The pure historical selector may traverse the request book.
-                // Re-arbitrate its remaining lease and any newly queued Stop
-                // before acknowledging a Fence or issuing the evaluator role.
-                pending = control.recovery_boundary(deadline, time)?;
-            }
+        if !pending && let Some(finish_after) = historical {
+            match finish_after {
+                Some(after) => recovery
+                    .learned_text_stream_finish_request(after, loaded.request)
+                    .map_err(debug)?,
+                None => recovery
+                    .learned_text_stream_message_request(loaded.request)
+                    .map_err(debug)?,
+            };
+            // The pure historical selector may traverse the request book.
+            // Re-arbitrate its remaining lease and any newly queued Stop
+            // before acknowledging a Fence or issuing the evaluator role.
+            pending = control.recovery_boundary(deadline, time)?;
         }
         // Ready has its own checkpoint. A checked pending Stop reaches only
         // the native terminal target, before ordinary fencing or ANY live role.
@@ -196,16 +194,14 @@ impl Selection {
                 .map_err(debug)?;
             let outcome = control.stop_recovery(target, deadline, time)?;
             let mut terminal = outcome.terminal_message();
-            if let Ok(history) = &outcome.application.result {
-                if let Some(path) = loaded.anchor_output.as_deref() {
-                    if let Err(error) =
-                        super::super::anchors::export_acknowledged(history.history_anchor(), path)
-                    {
-                        terminal.push_str(&format!(
+            if let Ok(history) = &outcome.application.result
+                && let Some(path) = loaded.anchor_output.as_deref()
+                && let Err(error) =
+                    super::super::anchors::export_acknowledged(history.history_anchor(), path)
+            {
+                terminal.push_str(&format!(
                             "; history anchor retention failed: {error}; keep the previous archive and select a new output path"
                         ));
-                    }
-                }
             }
             return Err(terminal);
         }

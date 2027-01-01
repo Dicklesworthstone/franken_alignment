@@ -223,12 +223,14 @@ pub(super) fn path(value: &str) -> Result<PathBuf, String> {
     Ok(path)
 }
 pub(super) fn hex(value: &str, limit: usize) -> Result<Vec<u8>, String> {
-    if value.len() % 2 != 0 || value.len() / 2 > limit {
+    if !value.len().is_multiple_of(2) || value.len() / 2 > limit {
         return Err("invalid bounded hex value".into());
     }
     value
         .as_bytes()
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|pair| {
             fn digit(byte: u8) -> Option<u8> {
                 match byte {

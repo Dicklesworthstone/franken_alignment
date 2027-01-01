@@ -493,17 +493,17 @@ impl Intake {
             if let Some(service) = evaluator.as_deref_mut() {
                 service.checkpoint_driver(driver);
             }
-            if !actor_transport_failed {
-                if let Err(error) = self.observe_transport(driver.supervisor_mut()) {
-                    failure = Some(match failure {
-                        Some(original) => format!("{original}; actor response transport: {error}"),
-                        None => error,
-                    });
-                    actor_transport_failed = true;
-                    // Stop the failed actor transport, retaining the independent
-                    // operator's original bounded historical reply opportunity.
-                    self.session.revoke();
-                }
+            if !actor_transport_failed
+                && let Err(error) = self.observe_transport(driver.supervisor_mut())
+            {
+                failure = Some(match failure {
+                    Some(original) => format!("{original}; actor response transport: {error}"),
+                    None => error,
+                });
+                actor_transport_failed = true;
+                // Stop the failed actor transport, retaining the independent
+                // operator's original bounded historical reply opportunity.
+                self.session.revoke();
             }
             let remaining = window.saturating_sub(started.elapsed());
             let pause = self

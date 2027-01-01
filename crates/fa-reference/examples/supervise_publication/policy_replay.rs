@@ -46,7 +46,7 @@ fn command_with_elapsed(
             if [&args[1], &args[2], &args[4], &args[6]]
                 .iter()
                 .any(|value| value.is_empty() || value.starts_with("--"))
-                || rest.chunks_exact(2).any(|pair| {
+                || rest.as_chunks::<2>().0.iter().any(|pair| {
                     !matches!(
                         pair[0].as_str(),
                         "--publication-profile"

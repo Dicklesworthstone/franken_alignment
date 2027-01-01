@@ -753,10 +753,10 @@ where
             let revision = driver.supervisor().host().map_err(debug)?.revision();
             driver.require_topology(revision, topology).map_err(debug)?;
         }
-        if let Some(control) = &mut early_control {
-            if control.checkpoint(&mut driver, &reviewer, &deadline, &mut time)? {
-                return Ok(());
-            }
+        if let Some(control) = &mut early_control
+            && control.checkpoint(&mut driver, &reviewer, &deadline, &mut time)?
+        {
+            return Ok(());
         }
         let recorded = {
             let host = driver.supervisor().host().map_err(debug)?;
@@ -772,20 +772,20 @@ where
         if !recorded {
             if let Some(path) = credibility {
                 deadline.check(time())?;
-                if let Some(control) = &mut early_control {
-                    if control.checkpoint(&mut driver, &reviewer, &deadline, &mut time)? {
-                        return Ok(());
-                    }
+                if let Some(control) = &mut early_control
+                    && control.checkpoint(&mut driver, &reviewer, &deadline, &mut time)?
+                {
+                    return Ok(());
                 }
                 {
                     let mut host = driver.supervisor_mut().host_mut().map_err(debug)?;
                     qualification::activate(&mut host, &config, path)?;
                 }
                 deadline.check(time())?;
-                if let Some(control) = &mut early_control {
-                    if control.checkpoint(&mut driver, &reviewer, &deadline, &mut time)? {
-                        return Ok(());
-                    }
+                if let Some(control) = &mut early_control
+                    && control.checkpoint(&mut driver, &reviewer, &deadline, &mut time)?
+                {
+                    return Ok(());
                 }
             }
             // Never fall back to unqualified weights after recovery. This check is
@@ -799,10 +799,10 @@ where
         }
         if driver.topology().is_some() {
             deadline.check(time())?;
-            if let Some(control) = &mut early_control {
-                if control.checkpoint(&mut driver, &reviewer, &deadline, &mut time)? {
-                    return Ok(());
-                }
+            if let Some(control) = &mut early_control
+                && control.checkpoint(&mut driver, &reviewer, &deadline, &mut time)?
+            {
+                return Ok(());
             }
             let revision = driver.supervisor().host().map_err(debug)?.revision();
             let refreshed = driver.refresh_topology(revision).map_err(debug)?;
@@ -820,10 +820,10 @@ where
             }
             let now = time();
             deadline.check(now)?;
-            if let Some(control) = &mut early_control {
-                if control.checkpoint(&mut driver, &reviewer, &deadline, &mut time)? {
-                    return Ok(());
-                }
+            if let Some(control) = &mut early_control
+                && control.checkpoint(&mut driver, &reviewer, &deadline, &mut time)?
+            {
+                return Ok(());
             }
             let mut host = driver.supervisor_mut().host_mut().map_err(debug)?;
             let revision = host.revision();
@@ -874,10 +874,10 @@ where
                 // Independent stop wins before the one supervisor-owned bootstrap,
                 // just as it does before ordinary actor-triggered source acquisition.
                 deadline.check(time())?;
-                if let Some(control) = &mut early_control {
-                    if control.checkpoint(&mut driver, &reviewer, &deadline, &mut time)? {
-                        return Ok(());
-                    }
+                if let Some(control) = &mut early_control
+                    && control.checkpoint(&mut driver, &reviewer, &deadline, &mut time)?
+                {
+                    return Ok(());
                 }
                 precheck = precheck::Service::start(
                     settings,
@@ -1040,33 +1040,28 @@ where
         let started = Instant::now();
         let mut actor_transport_failed = false;
         while started.elapsed() < Duration::from_millis(actor.reply_ms) {
-            if owner_start == OwnerStart::Reconciled {
-                if let Some(control) = &mut early_control {
-                    if let Err(error) =
-                        control.checkpoint(&mut driver, &reviewer, &deadline, &mut time)
-                    {
-                        // Preserve the already produced native reply throughout
-                        // this finite grace, including a failed cleanup.
-                        failure.get_or_insert(error);
-                    }
-                }
+            if owner_start == OwnerStart::Reconciled
+                && let Some(control) = &mut early_control
+                && let Err(error) = control.checkpoint(&mut driver, &reviewer, &deadline, &mut time)
+            {
+                // Preserve the already produced native reply throughout
+                // this finite grace, including a failed cleanup.
+                failure.get_or_insert(error);
             }
             if let Some(service) = &mut operator {
                 service.checkpoint();
             }
-            if let Some(control) = &mut early_control {
-                if let Err(error) = control.native_stop(&mut driver, &mut time) {
-                    failure.get_or_insert(error);
-                }
+            if let Some(control) = &mut early_control
+                && let Err(error) = control.native_stop(&mut driver, &mut time)
+            {
+                failure.get_or_insert(error);
             }
-            if !actor_transport_failed {
-                if let Err(error) = ingress.observe(&mut driver) {
-                    failure.get_or_insert(error);
-                    actor_transport_failed = true;
-                    // The actor transport does not own the independent
-                    // operator's remaining original terminal reply grace.
-                    ingress.revoke();
-                }
+            if !actor_transport_failed && let Err(error) = ingress.observe(&mut driver) {
+                failure.get_or_insert(error);
+                actor_transport_failed = true;
+                // The actor transport does not own the independent
+                // operator's remaining original terminal reply grace.
+                ingress.revoke();
             }
             pause(actor.poll_ms);
         }

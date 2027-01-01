@@ -40,7 +40,9 @@ struct Arguments<'a> {
 impl<'a> Arguments<'a> {
     /// The options that every question about one recorded history takes.
     fn historical(config: &'a str, options: &'a [String]) -> Option<Self> {
-        (options.len() % 2 == 0)
+        options
+            .len()
+            .is_multiple_of(2)
             .then(|| Self::of_pairs(config, options.chunks_exact(2)))
             .flatten()
     }
@@ -81,7 +83,7 @@ impl<'a> Arguments<'a> {
         let mut changes = false;
         let mut page_size = None;
         let mut recipe = None;
-        for pair in args[2..].chunks_exact(2) {
+        for pair in args[2..].as_chunks::<2>().0 {
             if pair[1].is_empty() || pair[1].starts_with("--") {
                 return Err(USAGE.into());
             }

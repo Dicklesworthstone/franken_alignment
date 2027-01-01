@@ -191,10 +191,10 @@ impl<'a> Captured<'a> {
                 )),
             }
         }
-        if let (Some((_, anchor)), Some((_, checkpoint))) = (&captured.history, &captured.source) {
-            if anchor != checkpoint.history_anchor() {
-                return Err("acknowledged recovery archives describe different cuts; preserve the original owner and previous custody".into());
-            }
+        if let (Some((_, anchor)), Some((_, checkpoint))) = (&captured.history, &captured.source)
+            && anchor != checkpoint.history_anchor()
+        {
+            return Err("acknowledged recovery archives describe different cuts; preserve the original owner and previous custody".into());
         }
         if !failures.is_empty() {
             return Err(captured.retain_error(failures.join("; ")));

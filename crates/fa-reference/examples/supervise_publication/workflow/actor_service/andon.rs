@@ -501,10 +501,10 @@ where
         .map_err(debug)?;
     let outcome = control.stop_recovery(target, deadline, time)?;
     let mut message = outcome.terminal_message();
-    if let Ok(stopped) = &outcome.application.result {
-        if let Err(error) = custody.retain(stopped.history_anchor()) {
-            message.push_str(&format!("; history anchor retention failed: {error}; preserve the previous archive; no Stop retry was sent"));
-        }
+    if let Ok(stopped) = &outcome.application.result
+        && let Err(error) = custody.retain(stopped.history_anchor())
+    {
+        message.push_str(&format!("; history anchor retention failed: {error}; preserve the previous archive; no Stop retry was sent"));
     }
     Err(message)
 }

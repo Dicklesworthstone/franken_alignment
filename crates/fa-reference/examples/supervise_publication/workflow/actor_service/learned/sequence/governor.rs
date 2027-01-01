@@ -200,12 +200,10 @@ pub(super) fn check(
                 &requests,
             )?;
         }
-        if let Some(path) = loaded.anchor_output.as_deref() {
-            if fields::resolve_root(path)? == socket {
-                return Err(
-                    "learned governor socket conflicts with retained history custody".into(),
-                );
-            }
+        if let Some(path) = loaded.anchor_output.as_deref()
+            && fields::resolve_root(path)? == socket
+        {
+            return Err("learned governor socket conflicts with retained history custody".into());
         }
         if let Some(selected) = loaded.topology.as_ref() {
             let (mut reserved, output) = match selected {
@@ -224,12 +222,12 @@ pub(super) fn check(
                 }
             }
         }
-        if let Some(precheck) = entry.precheck.as_ref() {
-            if fields::resolve_root(precheck.socket_path())? == socket {
-                return Err(
-                    "learned governor socket conflicts with selected disclosure custody".into(),
-                );
-            }
+        if let Some(precheck) = entry.precheck.as_ref()
+            && fields::resolve_root(precheck.socket_path())? == socket
+        {
+            return Err(
+                "learned governor socket conflicts with selected disclosure custody".into(),
+            );
         }
     }
     Ok(())

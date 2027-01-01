@@ -134,7 +134,7 @@ pub(super) fn unhex(text: &str, limit: usize) -> Result<Vec<u8>, String> {
     };
     let mut bytes = Vec::new();
     bytes.try_reserve_exact(text.len() / 2).map_err(debug)?;
-    for pair in text.as_bytes().chunks_exact(2) {
+    for pair in text.as_bytes().as_chunks::<2>().0 {
         bytes.push((nibble(pair[0])? << 4) | nibble(pair[1])?);
     }
     Ok(bytes)

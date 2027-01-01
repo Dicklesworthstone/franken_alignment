@@ -152,9 +152,9 @@ pub(super) fn render(
     }
     // These are original event observations for the SAME attempt. A later
     // round's dispatch never becomes an application by the selected refinement.
-    write!(
+    writeln!(
         out,
-        ",\"terminal_outcome_recorded\":{},\"reconciliation_recorded\":{}}},\"replay_work\":{{\"verified_events\":\"{}\",\"attempted_events\":\"{}\"}}}}}},\"disclosure\":\"summary_only_no_payload_or_helper_input_bytes\",\"authority\":\"none\",\"external_receipt\":\"not_verified\"}}\n",
+        ",\"terminal_outcome_recorded\":{},\"reconciliation_recorded\":{}}},\"replay_work\":{{\"verified_events\":\"{}\",\"attempted_events\":\"{}\"}}}}}},\"disclosure\":\"summary_only_no_payload_or_helper_input_bytes\",\"authority\":\"none\",\"external_receipt\":\"not_verified\"}}",
         effect.outcome().is_some(),
         effect.reconciliation().is_some(),
         progress.replayed_events,

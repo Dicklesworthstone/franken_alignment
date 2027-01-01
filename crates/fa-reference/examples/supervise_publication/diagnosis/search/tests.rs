@@ -361,7 +361,7 @@ fn explicit_empty_and_unsuccessful_menus_retain_denominators_without_inventing_a
         assert!(array(&output, "unreported_masks").is_empty());
     }
     // Maximum ordered menu preserves all duplicate alternatives and 256 cases.
-    let candidates = vec![r#"{"kind":"units","value":1}"#; MAX_SEARCH_CANDIDATES].join(",");
+    let candidates = [r#"{"kind":"units","value":1}"#; MAX_SEARCH_CANDIDATES].join(",");
     let mut out = Vec::new();
     invoke(&case.args(901, &document(&candidates)), &mut out).unwrap();
     assert_eq!(
@@ -391,7 +391,7 @@ fn closed_menu_admission_bounds_every_occurrence_and_never_ignores_an_option() {
         good.replace("6f6b", "6F6B"),
         good.replace("6f6b", "f"),
         good.replace("\"value\":1", "\"value\":18446744073709551616"),
-        document(&vec![r#"{"kind":"units","value":1}"#; MAX_SEARCH_CANDIDATES + 1].join(",")),
+        document(&[r#"{"kind":"units","value":1}"#; MAX_SEARCH_CANDIDATES + 1].join(",")),
     ] {
         assert!(Menu::decode(bad.as_bytes()).is_err(), "{bad}");
     }

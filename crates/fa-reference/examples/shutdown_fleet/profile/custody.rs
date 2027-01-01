@@ -23,11 +23,11 @@ pub(in super::super) struct Custody {
 }
 impl Options {
     pub fn parse(mode: Mode, args: &[String]) -> Result<Self, String> {
-        if args.len() > 4 || args.len() % 2 != 0 {
+        if args.len() > 4 || !args.len().is_multiple_of(2) {
             return Err("invalid coordinator custody options".into());
         }
         let mut result = Self::default();
-        for pair in args.chunks_exact(2) {
+        for pair in args.as_chunks::<2>().0 {
             let slot = match pair[0].as_str() {
                 "--coordinator-anchor" => &mut result.input,
                 "--retain-coordinator-anchor" => &mut result.output,

@@ -102,13 +102,13 @@ pub(super) fn run(
     // heuristics. Its expected pre-vote material is reconstructed from the exact
     // externally anchored history, not independently authenticated as a source.
     let decision = replay.archive().verify(replay.anchor()).map_err(debug)?;
-    if let FileReviewCompletion::Applied(applied) = replay {
-        if let Ok(receipt) = applied.application() {
-            applied
-                .archive()
-                .verify_receipt(applied.anchor(), receipt)
-                .map_err(debug)?;
-        }
+    if let FileReviewCompletion::Applied(applied) = replay
+        && let Ok(receipt) = applied.application()
+    {
+        applied
+            .archive()
+            .verify_receipt(applied.anchor(), receipt)
+            .map_err(debug)?;
     }
     checkpoint()?;
     let report = match replay {
@@ -281,9 +281,9 @@ fn render(
         }
         out.write_str("}")?;
     }
-    write!(
+    writeln!(
         out,
-        "],\"historical_effects\":{{\"executions_at_review\":\"{}\",\"executions_at_journal_cut\":\"{}\",\"charged_at_journal_cut\":\"{}\",\"reserved_at_journal_cut\":\"{}\"}},\"replay_work\":{{\"verified_events\":\"{}\",\"attempted_events\":\"{}\"}}}}}},\"disclosure\":\"summary_only_no_payload_or_helper_input_bytes\",\"authority\":\"none\",\"external_receipt\":\"not_verified\"}}\n",
+        "],\"historical_effects\":{{\"executions_at_review\":\"{}\",\"executions_at_journal_cut\":\"{}\",\"charged_at_journal_cut\":\"{}\",\"reserved_at_journal_cut\":\"{}\"}},\"replay_work\":{{\"verified_events\":\"{}\",\"attempted_events\":\"{}\"}}}}}},\"disclosure\":\"summary_only_no_payload_or_helper_input_bytes\",\"authority\":\"none\",\"external_receipt\":\"not_verified\"}}",
         completed.executions,
         journal.executions,
         journal.control.ledger.charged,

@@ -753,13 +753,13 @@ where
         Ok(())
     })();
     let mut failure = result.err();
-    if run.review().status() == NativeReviewStatus::Running {
-        if let Err(error) = run.cancel(run.review().revision()) {
-            failure = Some(format!(
-                "{}; original native cancellation: {error:?}",
-                failure.unwrap_or_else(|| "native review did not finish".into())
-            ));
-        }
+    if run.review().status() == NativeReviewStatus::Running
+        && let Err(error) = run.cancel(run.review().revision())
+    {
+        failure = Some(format!(
+            "{}; original native cancellation: {error:?}",
+            failure.unwrap_or_else(|| "native review did not finish".into())
+        ));
     }
     // cancel() retires original numerical custody before fallible journal work.
     // This owner therefore has no running review to detach from its driver.
@@ -938,6 +938,6 @@ where
         }
         // Bound stop responsiveness independently of an unusually large poll
         // interval. Never advance a logical clock to simulate elapsed time.
-        super::super::super::pause(poll_ms.min(50).max(1).min(due.0 - now.0));
+        super::super::super::pause(poll_ms.clamp(1, 50).min(due.0 - now.0));
     }
 }
