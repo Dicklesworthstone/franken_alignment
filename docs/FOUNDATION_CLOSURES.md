@@ -4,10 +4,15 @@ FrankenAlignment is to grow on Asupersync and packages of the FrankenSuite. Befo
 somebody has to answer for everything it brings: every package behind it, every script that runs during
 the build, every line of foreign code. This page says how much that is today.
 
-The numbers are from 2026-12-30. For each package that [the plan](../COMPREHENSIVE_PLAN_FOR_THE_DESIGN_OF_FRANKENALIGNMENT.md#5-foundation-audit-and-reuse-contracts)
+The numbers are from 2027-01-01, for the revisions of 2026-12-30. For each package that [the plan](../COMPREHENSIVE_PLAN_FOR_THE_DESIGN_OF_FRANKENALIGNMENT.md#5-foundation-audit-and-reuse-contracts)
 wants to use, Cargo resolved the whole graph at the newest published revision, for Macs and for Linux, with
 the smallest set of features that somebody could ask for. The full list, package by package with source,
 checksum and features, is in [`registry/foundation_closures.json`](../registry/foundation_closures.json).
+It also says what the files of each package show: other languages, libraries, and words for the internet,
+for starting programs, for files and for environment variables.
+
+The plan names one more project, the Doodlestein Self-Releaser (DSR). It starts the checks on the operator's
+machines and brings nothing into the build, so it isn't in the list.
 
 **Nothing here is admitted.** The build still holds nine packages from outside and none of these.
 
@@ -24,24 +29,44 @@ checksum and features, is in [`registry/foundation_closures.json`](../registry/f
 | `frankentorch-kernel-cpu` | Numerical kernels | 18 | 16 | 5 | 2 | no | no |
 | `fnx-classes` | Graph views | 26 | 22 | 7 | 1 | no | no |
 | `frankentorch-api` | Model, tap and gradients | 31 | 24 | 8 | 2 | Rayon | no |
-| `fnx-algorithms` | Dominators and cuts | 45 | 38 | 12 | 1 | Rayon | no |
-| `asupersync`, as it comes | Everything, with network protocols | 120 | 106 | 24 | 10 | no | `libc`, `linux-raw-sys` |
-| `fgdb-types` | Typed references | 140 | 125 | 25 | 9 | no | `libc`, `linux-raw-sys` |
-| `frankensearch-core` | Identities of search results | 153 | 139 | 26 | 11 | no | `libc`, `linux-raw-sys` |
-| `frankensearch-index` | Search | 162 | 147 | 28 | 12 | no | `libc`, `linux-raw-sys` |
-| `fsqlite-mvcc` | Witnesses and versions | 172 | 146 | 29 | 10 | no | `libc`, `linux-raw-sys` |
-| `fgdb` | Graph store | 178 | 139 | 29 | 9 | Rayon | `libc`, `linux-raw-sys` |
-| `ffs-repair` | Coded repair | 180 | 164 | 29 | 12 | Rayon | `libc`, `linux-raw-sys` |
-| `fsqlite` | Control store | 181 | 149 | 30 | 10 | no | `libc`, `linux-raw-sys` |
-| `ffs-mvcc` | Shared version bytes | 187 | 170 | 29 | 12 | Rayon | `libc`, `linux-raw-sys` |
+| `fnx-algorithms` | Dominators and cuts | 45 | 38 | 12 | 1 | Rayon | `blake3` |
+| `asupersync`, as it comes | Everything, with network protocols | 120 | 106 | 24 | 10 | no | `libc`, `linux-raw-sys`, `signal-hook`, `sysinfo` |
+| `fgdb-types` | Typed references | 140 | 125 | 25 | 9 | no | `libc`, `linux-raw-sys`, `signal-hook`, `sysinfo` |
+| `frankensearch-core` | Identities of search results | 153 | 139 | 26 | 11 | no | `libc`, `linux-raw-sys`, `signal-hook`, `sysinfo` |
+| `frankensearch-index` | Search | 162 | 147 | 28 | 12 | no | `libc`, `linux-raw-sys`, `signal-hook`, `sysinfo` |
+| `fsqlite-mvcc` | Witnesses and versions | 172 | 146 | 29 | 10 | no | `blake3`, `io-uring`, `libc`, `linux-raw-sys`, `signal-hook`, `sysinfo` |
+| `fgdb` | Graph store | 178 | 139 | 29 | 9 | Rayon | `blake3`, `libc`, `linux-raw-sys`, `signal-hook`, `sysinfo` |
+| `ffs-repair` | Coded repair | 180 | 164 | 29 | 12 | Rayon | `blake3`, `libc`, `linux-raw-sys`, `signal-hook`, `sysinfo` |
+| `fsqlite` | Control store | 181 | 149 | 30 | 10 | no | `blake3`, `io-uring`, `libc`, `linux-raw-sys`, `signal-hook`, `sysinfo` |
+| `ffs-mvcc` | Shared version bytes | 187 | 170 | 29 | 12 | Rayon | `blake3`, `libc`, `linux-raw-sys`, `signal-hook`, `sysinfo` |
 
-The table shows Linux. On a Mac the numbers differ by up to six, and `linux-raw-sys` is absent. The file
-also has `franken_markdown` with its command line: 20 packages, 17 from outside.
+The table shows Linux. On a Mac the numbers differ by up to six. `linux-raw-sys` and `io-uring` are absent
+there, and up to eight packages link Apple's frameworks and system libraries. The file also has
+`franken_markdown` with its command line: 20 packages, 17 from outside.
+
+Foreign code means other languages, libraries that are not Rust, or the system's own functions and calls.
+`blake3` and `signal-hook` compile C or assembly. Until 2027-01-01 this column went by names and by what a
+package declares, so it missed them and said "no" for `fnx-algorithms`.
+
+## What they can reach
+
+Whether a package may open a connection matters more here than its size. This goes by the words in its
+code outside tests. Code that the chosen features leave out counts too, so it names more than a build holds.
+
+- **`fnp-ndarray`** has nothing: no internet, no programs, no files and no environment variables.
+- **`franken_markdown`** has code for the internet and for starting programs. The code for the internet is in
+  its command line, which the smallest set of features leaves out.
+- **`asupersync`** has both, also where only its core was asked for. That core is meant to work without them.
+- **`franken-kernel`, `franken-evidence` and `franken-decision`** have code for neither.
+- **Everything built on the whole Asupersync** brings six to eight packages with code for the internet.
+- **Build scripts** of 17 packages start programs, mostly the compiler, to ask for its version. None has code for
+  the internet, and no package holds machine code that was compiled before.
 
 ## What follows from it
 
 **Two packages could come first.** `fnp-ndarray` and `franken_markdown` bring nothing from outside, run no
-build script and need no foreign code. What is left for them is to read their own sources and to decide.
+build script and need no foreign code. `fnp-ndarray` can't reach anything either. What is left is to read
+their own sources and to decide.
 
 **Asupersync has a small core now.** In September its smallest build still needed the serialization,
 cryptography and process packages, and that blocked everything built on it. Since then a feature,
@@ -78,7 +103,8 @@ scheduler, and a cancelled region in one would mean nothing to the other.
 python3 tools/foundation_closures/collect.py FOLDER_WITH_THE_REPOSITORIES NEW_EMPTY_FOLDER registry/foundation_closures.json
 ```
 
-It takes about 40 seconds, compiles nothing and stays off the network. A package that Cargo has never
+With an earlier inventory as a fourth argument, it takes the revisions of that one. It takes about a
+minute, compiles nothing and stays off the network. A package that Cargo has never
 downloaded on the machine is an error. The revisions are those of `origin/main` as last fetched.
 
 The official check compares the file with the policy. Every foundation that the policy names must be in it,
@@ -87,9 +113,11 @@ works out itself. It can't collect the graphs again, because the repositories ar
 
 ## What this does not show
 
-- That a package is safe, correct or even compiles. No source of a foundation was read for this page.
-- What a build script or a macro does. The file says only that there is one.
-- What the packages do while they run, such as fetching a model.
+- That a package is safe, correct or even compiles. A program searched the sources for words, and nobody has
+  read them.
+- What a build script or a macro does. The file says only that there is one, and what it has words for.
+- What the packages do while they run. Code that fetches a model has to use one of the packages for the
+  internet named above, but whether it does isn't shown here.
 - The state of tomorrow. The file names its revisions, and these repositories change every day.
 - That a graph is as small as it could be. Cargo reports a feature that one platform asks for on all of
   them, so a graph may be larger than the build. It is never smaller.

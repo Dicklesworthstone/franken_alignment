@@ -107,16 +107,22 @@ The first review, at `5e947702bb68c1852d1237895ebd069d88e58c1e`, covered seven `
 | Environment variables | None read by either library. The helper program and `xtask` read their command lines. `xtask` also reads where Lean and TLC are installed: `ELAN_HOME`, `HOME`, `PATH` and `TLA2TOOLS_JAR`. `toolchain-record` also copies the variables that can change a build, such as `RUSTFLAGS`, into its record |
 | Clock | One place in the library, the deadline of a native helper process. Every other time is supplied by the host |
 | Randomness | None in either library; seeds and salts are supplied by the host. The example programs read `/dev/urandom` for review codes and salts |
-| Files compiled in from outside the scanned folders | Seven, exactly those the gate names in `EMBEDDED_INPUTS` |
+| Files compiled in from outside the scanned folders | Ten, exactly those the gate names in `EMBEDDED_INPUTS` |
 
 The official check compares five of these rows with the code: the internet, sockets, other programs,
 file changes and file reads. The policy names every file that opens a socket, starts a program, changes
-files or reads them, 13, 7, 28 and 52 of them, examples included. A file that is missing from a list is refused, and so is one that no
+files or reads them, examples included. A file that is missing from a list is refused, and so is one that no
 longer belongs there. The check ([`os_reach.rs`](../xtask/src/os_reach.rs)) begins at the targets that
 Cargo reports and follows every `mod`, as the compiler does, so a file's name does not decide whether it
 counts as a test. It also refuses a Rust file that nothing compiles, because tests in it would never
 run. Until 2026-12-28 the policy said that both libraries work in memory only. That had
 long been wrong, and nothing compared it with the code.
+
+The same check follows `include_str!` and `include_bytes!`, tests included, and refuses a file that is
+compiled in without being in the reviewed snapshot. Until 2027-01-01 three such files were missing there.
+
+`web/engine` is not covered by any of this. It runs the demonstrations on the website in a browser, is a
+workspace of its own and is not part of a release. So `wasm32` is no target of the product.
 
 Reading means contents. Who owns a file and whether it exists is asked in more places, and none of them is
 on the list. The names of the tools that `xtask` starts are compared only with a fixed list in the
