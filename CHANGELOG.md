@@ -1,5 +1,12 @@
 # Changelog
 
+## 2027-01-01 · The official check looks where it had looked away
+
+A second reader found 29 kinds of compiler warnings that were switched off for the whole project, and three files that were built into the
+program without being on the list of reviewed files. 25 kinds of warnings are on again, and what they had hidden is corrected. None of it was
+a fault in what the product does. The check now finds files that are built in by itself. The list of what each possible foundation would bring
+also says which packages contain code for the internet or in other languages. [What they would bring](docs/FOUNDATION_CLOSURES.md)
+
 ## 2027-01-01 · A real model goes on from a stored copy of its own memory
 
 The second founding essay treats the states inside a model as save points that can be stored in little space. This was now tried on a real

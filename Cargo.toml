@@ -12,35 +12,15 @@ unsafe_code = "forbid"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
-bool_assert_comparison = "allow"
-chunks_exact_to_as_chunks = "allow"
-clone_on_copy = "allow"
-collapsible_if = "allow"
-collapsible_match = "allow"
-derivable_impls = "allow"
-drop_non_drop = "allow"
-duplicate_mod = "allow"
-duplicated_attributes = "allow"
-field_reassign_with_default = "allow"
-large_enum_variant = "allow"
-manual_clamp = "allow"
-manual_div_ceil = "allow"
-manual_is_multiple_of = "allow"
-manual_range_patterns = "allow"
-map_clone = "allow"
-module_inception = "allow"
-needless_bool = "allow"
-op_ref = "allow"
-redundant_closure = "allow"
-result_large_err = "allow"
-single_match = "allow"
-single_range_in_vec_init = "allow"
-sliced_string_as_bytes = "allow"
+# Four exceptions, reviewed on 2027-01-01. Every other warning stops the official check.
+# Each part is asked for by name and most have types of their own. A bundle would only move the list.
 too_many_arguments = "allow"
-unnecessary_unwrap = "allow"
-useless_vec = "allow"
-write_with_newline = "allow"
-zombie_processes = "allow"
+# Tests and examples include the same fixture files by path, so the compiler reads them again.
+duplicate_mod = "allow"
+# One value at a time: the owner of a recovery, a driver, an answer. None is kept in long lists.
+large_enum_variant = "allow"
+# These errors give the caller its own driver, listener or connection back, so that it isn't lost.
+result_large_err = "allow"
 
 [profile.release]
 lto = "thin"

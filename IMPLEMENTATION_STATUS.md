@@ -1,5 +1,26 @@
 # Implementation status · design revision 0.3
 
+## 2027-01-01 · The official check had blind spots, and they are closed
+
+An independent reader went through the tasks that hold back most of the others and found two places where the check said "passed" without
+having looked:
+
+- **29 Clippy warnings were switched off for the whole workspace**, and 19 more kinds for the library, among them unused code. That
+  happened in October while two lines of work were merged, and no later entry here mentioned it. 25 of the 29 are on again and the
+  library's list is gone. What they had hidden was corrected in about 330 places. None was a fault in what the product does. Two functions
+  that nothing used are gone, and one test now looks at a value that it had only carried along. Four exceptions stay, with their reasons in
+  [`Cargo.toml`](Cargo.toml): many arguments, large values, large errors, and fixture files that several tests share.
+- **Three files were compiled into the program without being in the reviewed snapshot.** The check now follows every `include_str!` and
+  `include_bytes!` itself and refuses a file that nobody reviewed.
+
+**What each foundation would bring is complete now** ([page](docs/FOUNDATION_CLOSURES.md), packet `FA-053`). The list of 433 packages also
+says which contain foreign code and which have code for the internet, for starting programs, for files and for environment variables. It
+corrects its first version, which said "no foreign code" for one package that compiles C through `blake3`. `fnp-ndarray` reaches nothing at
+all. Everything on the whole of Asupersync brings six to eight packages with code for the internet. None of them is admitted.
+
+A source of evidence can now be read as often as a journal has room for, 4,096 times. A new test reads one that often and sees the next
+reading refused.
+
 ## 2027-01-01 · The second essay's premise, measured on a real model for the first time
 
 The introspection essay assumes that a model's states lie on a surface with few dimensions and can therefore be stored cheaply (FI-I01,
