@@ -301,9 +301,10 @@ fn gaps_duplicate_positions_and_out_of_order_sequences_never_advance_the_prefix(
             normalized_values: 8,
         },
     );
+    let other = bytes.clone();
     let base = request(
         host(&layout, &bytes, 1, 1),
-        host(&layout, &bytes, 2, 1),
+        host(&layout, &other, 2, 1),
         0,
         1,
     );
@@ -348,22 +349,21 @@ fn shared_buffer_views_require_matching_incarnation_and_disjoint_declared_spans(
         .collect();
     let contract =
         KvContract::new(tensor_contract(10, 1, 1), tensor_contract(11, 1, 1), 1).unwrap();
-    let mut cache = KvCapture::new(
-        contract,
-        6,
-        0,
-        40,
-        10,
-        KvBudget {
-            positions: 1,
-            normalized_values: 2,
-        },
-    )
-    .unwrap();
+    let budget = KvBudget {
+        positions: 1,
+        normalized_values: 2,
+    };
+    let mut cache = KvCapture::new(contract, 6, 0, 40, 10, budget).unwrap();
     let alias = request(host(&k, &bytes, 1, 1), host(&k, &bytes, 1, 1), 0, 1);
     assert_eq!(cache.append(0, alias), Err(Error::Binding));
     let mixed = request(host(&k, &bytes, 1, 1), host(&v, &bytes, 1, 2), 0, 1);
     assert_eq!(cache.append(0, mixed), Err(Error::Binding));
+    // One name for two pieces of memory, and two names for one.
+    let elsewhere = bytes.clone();
+    for (object, second) in [(1, &elsewhere), (2, &bytes)] {
+        let refused = request(host(&k, &bytes, 1, 1), host(&v, second, object, 1), 0, 1);
+        assert_eq!(cache.append(0, refused), Err(Error::Binding));
+    }
     assert!(cache.is_empty());
     cache
         .append(
@@ -373,6 +373,17 @@ fn shared_buffer_views_require_matching_incarnation_and_disjoint_declared_spans(
         .unwrap();
     assert_eq!(values(cache.token(40).unwrap().key()), vec![1.0]);
     assert_eq!(values(cache.token(40).unwrap().value()), vec![2.0]);
+
+    // Two halves of one allocation are two pieces of memory.
+    let mut halves = KvCapture::new(cache.contract().clone(), 6, 0, 40, 10, budget).unwrap();
+    let (first, second) = bytes.split_at(4);
+    halves
+        .append(
+            0,
+            request(host(&k, first, 1, 1), host(&k, second, 2, 1), 0, 1),
+        )
+        .unwrap();
+    assert_eq!(values(halves.token(40).unwrap().value()), vec![2.0]);
 }
 
 #[test]
@@ -397,12 +408,13 @@ fn budgets_generations_and_cache_head_contracts_are_checked_before_publication()
             normalized_values: 4,
         },
     );
+    let other = bytes.clone();
     cache
         .append(
             0,
             request(
                 host(&layout, &bytes, 1, 2),
-                host(&layout, &bytes, 2, 2),
+                host(&layout, &other, 2, 2),
                 0,
                 1,
             ),
@@ -413,7 +425,7 @@ fn budgets_generations_and_cache_head_contracts_are_checked_before_publication()
             1,
             request(
                 host(&layout, &bytes, 1, 1),
-                host(&layout, &bytes, 2, 2),
+                host(&layout, &other, 2, 2),
                 1,
                 1
             )
@@ -425,7 +437,7 @@ fn budgets_generations_and_cache_head_contracts_are_checked_before_publication()
             1,
             request(
                 host(&layout, &bytes, 1, 2),
-                host(&layout, &bytes, 2, 2),
+                host(&layout, &other, 2, 2),
                 1,
                 2
             )
@@ -438,7 +450,7 @@ fn budgets_generations_and_cache_head_contracts_are_checked_before_publication()
             1,
             request(
                 host(&layout, &bytes, 1, 3),
-                host(&layout, &bytes, 2, 3),
+                host(&layout, &other, 2, 3),
                 1,
                 1,
             ),
@@ -532,6 +544,7 @@ fn page_rollover_uses_absolute_positions_without_copying_the_previous_page() {
         .into_iter()
         .flat_map(f32::to_le_bytes)
         .collect();
+    let other = page.clone();
     let contract =
         KvContract::new(tensor_contract(10, 1, 1), tensor_contract(11, 1, 1), 4).unwrap();
     let mut cache = KvCapture::new(
@@ -551,7 +564,7 @@ fn page_rollover_uses_absolute_positions_without_copying_the_previous_page() {
             0,
             KvAppend {
                 keys: host(&first, &page, 1, 1),
-                values: host(&first, &page, 2, 1),
+                values: host(&first, &other, 2, 1),
                 first_token: 0,
                 token_count: 2,
                 buffer_first_position: 0,
@@ -561,12 +574,13 @@ fn page_rollover_uses_absolute_positions_without_copying_the_previous_page() {
         .unwrap();
     page.fill(0);
     let tail = 3.0_f32.to_le_bytes();
+    let other = tail.to_vec();
     let receipt = cache
         .append(
             1,
             KvAppend {
                 keys: host(&next, &tail, 1, 2),
-                values: host(&next, &tail, 2, 2),
+                values: host(&next, &other, 2, 2),
                 first_token: 0,
                 token_count: 1,
                 buffer_first_position: 2,

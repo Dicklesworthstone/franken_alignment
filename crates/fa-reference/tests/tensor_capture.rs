@@ -223,6 +223,26 @@ fn each_encoding_and_byte_order_produces_the_same_registered_probe_alarm() {
 }
 
 #[test]
+fn a_capture_has_at_most_65_536_values() {
+    let sized = |heads, channels| {
+        TensorContract::new(
+            profile(),
+            ScalarEncoding::Binary32,
+            ByteOrder::Little,
+            heads,
+            channels,
+        )
+        .map(|contract| contract.dimensions())
+    };
+    for (heads, channels) in [(1, 65_536), (256, 256), (65_536, 1)] {
+        assert_eq!(sized(heads, channels), Ok(65_536));
+        assert_eq!(sized(heads, channels + 1), Err(Error::Limit));
+        assert_eq!(sized(heads + 1, channels), Err(Error::Limit));
+    }
+    assert_eq!(sized(usize::MAX, 2), Err(Error::Overflow));
+}
+
+#[test]
 fn malformed_layouts_aliases_and_checked_arithmetic_refuse() {
     for (shape, strides) in [
         ([1, 1, 2, 2], [0, 0, 4, 4]),

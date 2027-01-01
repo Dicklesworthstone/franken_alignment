@@ -221,10 +221,15 @@ fn shared_backing_requires_disjoint_layer_spans_and_one_incarnation() {
     good.append(0, requests.clone()).unwrap();
     assert_eq!(good.len(), 2);
     let overlapping = make(&buffers.kb, 4);
+    let mut two_names = requests.clone();
+    two_names.get_mut(&20).unwrap().keys.identity.object = 78;
     requests.get_mut(&20).unwrap().keys.layout = &overlapping;
-    let mut bad = capture();
-    assert_eq!(bad.append(0, requests), Err(Error::Binding));
-    assert!(bad.is_empty());
+    // Two layers in one place, and one buffer that the second layer calls by another name.
+    for refused in [requests, two_names] {
+        let mut bad = capture();
+        assert_eq!(bad.append(0, refused), Err(Error::Binding));
+        assert!(bad.is_empty());
+    }
 }
 
 #[test]

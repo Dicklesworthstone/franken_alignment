@@ -19,6 +19,7 @@ mod session;
 mod state_source;
 mod stopping;
 mod stream;
+pub use activation::{DescribedTensor, DescribedTensorError};
 pub use session::{ObservedReview, ObservedSession, ReviewWindow};
 
 use super::{CommitteeContract, CommitteeInput};

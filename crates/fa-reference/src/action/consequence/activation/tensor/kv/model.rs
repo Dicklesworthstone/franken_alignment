@@ -325,18 +325,7 @@ impl ModelKvCapture {
                     return Err(Error::Stale);
                 }
                 for previous in &spans {
-                    if previous.identity.object == tensor.identity.object {
-                        if previous.identity.generation != tensor.identity.generation
-                            || !std::ptr::eq(previous.bytes, tensor.bytes)
-                        {
-                            return Err(Error::Binding);
-                        }
-                        let left = previous.layout.byte_range();
-                        let right = tensor.layout.byte_range();
-                        if left.start < right.end && right.start < left.end {
-                            return Err(Error::Binding);
-                        }
-                    }
+                    previous.beside(&tensor)?;
                 }
                 generations.insert(tensor.identity.object, tensor.identity.generation);
                 if generations.len() > MAX_MODEL_BUFFER_IDENTITIES {

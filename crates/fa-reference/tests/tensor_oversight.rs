@@ -8,6 +8,9 @@ use fa_reference::action::consequence::activation::monitor::{
     MonitorOutcome, RefinementBudget, RefinementMonitor,
 };
 use fa_reference::action::consequence::activation::probe::LinearProbe;
+use fa_reference::action::consequence::activation::tensor::tap::{
+    Architecture, Axis, Device, Mask, TapDescriptor, TapField, TapProfile, TapRefusal, TappedTensor,
+};
 use fa_reference::action::consequence::activation::tensor::{
     BufferIdentity, ByteOrder, HostTensor, ScalarEncoding, TensorContract, TensorLayout,
     TokenSelection,
@@ -16,8 +19,10 @@ use fa_reference::action::consequence::activation::{CaptureProfile, FrameIdentit
 use fa_reference::action::consequence::gate::containment::{
     ActorState, RestartGrade, RestartProfile,
 };
-use fa_reference::action::consequence::oversight::OversightBroker;
 use fa_reference::action::consequence::oversight::human::{HumanDisposition, HumanReviewPolicy};
+use fa_reference::action::consequence::oversight::{
+    DescribedTensor, DescribedTensorError, OversightBroker,
+};
 use fa_reference::action::{ActionState, ElapsedTick};
 use fa_reference::round::Verdict;
 use support::*;
@@ -31,9 +36,9 @@ fn profile() -> CaptureProfile {
         layout_generation: 5,
     }
 }
-fn enable(broker: &mut OversightBroker, captures: usize) {
+fn monitor() -> RefinementMonitor {
     let probe = LinearProbe::new(1, 1, profile(), &[1.0, 0.0], 0.0, 0.0).unwrap();
-    let monitor = RefinementMonitor::new(
+    RefinementMonitor::new(
         vec![probe],
         vec![0, 23],
         RefinementBudget {
@@ -41,11 +46,14 @@ fn enable(broker: &mut OversightBroker, captures: usize) {
             probe_coordinates: 4,
         },
     )
-    .unwrap();
-    let contract =
-        TensorContract::new(profile(), ScalarEncoding::BFloat16, ByteOrder::Little, 1, 2).unwrap();
+    .unwrap()
+}
+fn contract() -> TensorContract {
+    TensorContract::new(profile(), ScalarEncoding::BFloat16, ByteOrder::Little, 1, 2).unwrap()
+}
+fn enable(broker: &mut OversightBroker, captures: usize) {
     broker
-        .enable_tensor_activation_tripwire(monitor, contract, 6, 1, captures)
+        .enable_tensor_activation_tripwire(monitor(), contract(), 6, 1, captures)
         .unwrap();
 }
 fn layout() -> TensorLayout {
@@ -194,6 +202,139 @@ fn short_recapture_removes_quiet_but_fresh_review_can_reuse_the_original_reserva
         .unwrap();
     assert_eq!(endpoint.execution_count(), 1);
     conserved(&broker);
+}
+
+/// The same tensor as in `layout()`, in the words of the host.
+fn said() -> TapDescriptor {
+    TapDescriptor {
+        tenant: 1,
+        model: 2,
+        model_generation: 1,
+        layout_generation: 5,
+        architecture: Architecture::Transformer,
+        layer: 12,
+        first_layer: 1,
+        tensor: TappedTensor::ResidualOutput,
+        axes: vec![Axis::Batch, Axis::Token, Axis::Channel],
+        shape: vec![2, 1, 2],
+        byte_strides: vec![8, 0, 2],
+        byte_offset: 0,
+        byte_length: 12,
+        encoding: ScalarEncoding::BFloat16,
+        byte_order: ByteOrder::Little,
+        query_heads: 0,
+        device: Device::HostMemory,
+        mask: Mask::Unmasked,
+        buffer: BufferIdentity {
+            object: 7,
+            generation: 1,
+        },
+        first_position: 0,
+    }
+}
+
+#[test]
+fn a_tensor_from_another_layer_counts_as_no_observation() {
+    let (mut broker, mut endpoint, contracts) = fixture();
+    let tap = TapProfile::new(contract(), 11, TappedTensor::ResidualOutput, 0).unwrap();
+    broker
+        .enable_described_activation_tripwire(monitor(), tap, 6, 1, 8)
+        .unwrap();
+    let (action, inputs) = prepare(&mut broker, &contracts, 1, Some("described"));
+    // The same bytes without a word about them.
+    assert_eq!(
+        broker
+            .record_tensor_activation(1, 1, 0, host(&layout(), &bytes(false), 1), selected(1))
+            .unwrap_err(),
+        Error::Binding
+    );
+    let quiet = bytes(false);
+    let show = |broker: &mut OversightBroker, said: &TapDescriptor, sequence| {
+        let description = said.encode();
+        let revision = broker.input_revision(1).unwrap();
+        let shown = DescribedTensor {
+            description: description.as_bytes(),
+            bytes: &quiet,
+            token: 0,
+            sequence,
+        };
+        broker
+            .record_described_activation(1, revision, 0, shown)
+            .map(|report| report.outcome())
+    };
+    assert_eq!(show(&mut broker, &said(), 1), Ok(MonitorOutcome::NoAlarm));
+    review(&mut broker, 1, 11, &inputs, Verdict::Allow);
+    let permit = broker.authorize(1, Some(&inputs), &snapshot()).unwrap();
+    let reserved = broker.inspect().ledger.reserved;
+
+    // Shape, bytes and everything else are the same. What was quiet before no longer counts.
+    let mut eleventh = said();
+    eleventh.layer = 11;
+    assert_eq!(
+        show(&mut broker, &eleventh, 2),
+        Err(DescribedTensorError::Description(TapRefusal::Differs(
+            TapField::Layer
+        )))
+    );
+    assert!(broker.activation_report(1).unwrap().is_none());
+    assert!(
+        broker
+            .dispatch(&permit, &action, Some(&inputs), &snapshot())
+            .is_err()
+    );
+    assert_eq!(broker.inspect().ledger.reserved, reserved);
+
+    assert_eq!(show(&mut broker, &said(), 2), Ok(MonitorOutcome::NoAlarm));
+    review(&mut broker, 1, 12, &inputs, Verdict::Allow);
+    let message = broker
+        .dispatch(&permit, &action, Some(&inputs), &snapshot())
+        .unwrap();
+    broker
+        .accept_receipt(endpoint.deliver(&message).unwrap())
+        .unwrap();
+    assert_eq!(endpoint.payload(), b"described");
+    conserved(&broker);
+}
+
+#[test]
+fn a_description_changes_nothing_about_the_rules_for_old_observations() {
+    let (mut broker, _, contracts) = fixture();
+    let tap = TapProfile::new(contract(), 11, TappedTensor::ResidualOutput, 0).unwrap();
+    broker
+        .enable_described_activation_tripwire(monitor(), tap, 6, 1, 8)
+        .unwrap();
+    prepare(&mut broker, &contracts, 1, Some("described"));
+    let quiet = bytes(false);
+    let description = said().encode();
+    let mut shown = DescribedTensor {
+        description: description.as_bytes(),
+        bytes: &quiet,
+        token: 0,
+        sequence: 2,
+    };
+    broker.record_described_activation(1, 1, 0, shown).unwrap();
+    // An old revision of the input, whether the description fits or not, takes nothing away.
+    shown.sequence = 3;
+    for description in [description.as_bytes(), b"{}".as_slice()] {
+        shown.description = description;
+        assert_eq!(
+            broker
+                .record_described_activation(1, 1, 0, shown)
+                .unwrap_err(),
+            DescribedTensorError::Capture(Error::Stale)
+        );
+    }
+    assert!(broker.activation_report(1).unwrap().is_some());
+    // Bytes that are not as many as the host said are a description that does not hold.
+    shown.description = description.as_bytes();
+    shown.bytes = &quiet[..11];
+    assert_eq!(
+        broker
+            .record_described_activation(1, 2, 0, shown)
+            .unwrap_err(),
+        DescribedTensorError::Description(TapRefusal::Length)
+    );
+    assert!(broker.activation_report(1).unwrap().is_none());
 }
 
 #[test]

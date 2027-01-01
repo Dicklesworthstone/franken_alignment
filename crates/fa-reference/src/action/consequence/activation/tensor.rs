@@ -5,6 +5,7 @@
 //! nor authenticates host metadata. Capturing owns only the selected token.
 
 pub mod kv;
+pub mod tap;
 
 use super::{CaptureProfile, FrameIdentity, MAX_VALUES, SourceFrame};
 use crate::Error;
@@ -153,6 +154,22 @@ impl HostTensor<'_> {
             return Err(Error::Incomplete);
         }
         Ok(())
+    }
+
+    /// Whether the two may be captured together. One piece of memory has one name and one
+    /// incarnation, and nothing in it belongs to both tensors. Two names for it would let an old
+    /// incarnation come back, because every name has a count of its own.
+    fn beside(&self, other: &HostTensor<'_>) -> Result<(), Error> {
+        let apart = if self.identity.object == other.identity.object {
+            let (one, two) = (self.layout.byte_range(), other.layout.byte_range());
+            self.identity.generation == other.identity.generation
+                && std::ptr::eq(self.bytes, other.bytes)
+                && (one.end <= two.start || two.end <= one.start)
+        } else {
+            let (one, two) = (self.bytes.as_ptr_range(), other.bytes.as_ptr_range());
+            one.end <= two.start || two.end <= one.start
+        };
+        apart.then_some(()).ok_or(Error::Binding)
     }
 }
 

@@ -41,8 +41,8 @@ pub use broker::learned_host;
 pub use broker::policy_governance;
 pub use broker::refinement;
 pub use broker::{
-    MAX_CAPTURED_INPUT_BYTES, MAX_OBSERVED_ROUNDS, ObservedReceipt, ObservedReview,
-    ObservedSession, OversightBroker, ReviewWindow,
+    DescribedTensor, DescribedTensorError, MAX_CAPTURED_INPUT_BYTES, MAX_OBSERVED_ROUNDS,
+    ObservedReceipt, ObservedReview, ObservedSession, OversightBroker, ReviewWindow,
 };
 pub use packet::{
     CommitteeContract, CommitteeInput, HelperContract, MAX_COMMITTEE_BYTES, action_frame,

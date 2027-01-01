@@ -8,6 +8,7 @@ use crate::action::consequence::activation::monitor::{
     MonitorOutcome, RefinementMonitor, RefinementReport,
 };
 use crate::action::consequence::activation::probe::SCORE_WORDS;
+use crate::action::consequence::activation::tensor::tap::{TapDescriptor, TapProfile, TapRefusal};
 use crate::action::consequence::activation::tensor::{
     HostTensor, TensorCaptureReceipt, TensorContract, TokenSelection,
 };
@@ -33,9 +34,33 @@ struct CaptureRecord {
     tensor: Option<TensorCaptureReceipt>,
 }
 
+/// A tensor as a host presents it: what it says about the bytes, and the bytes.
+#[derive(Clone, Copy, Debug)]
+pub struct DescribedTensor<'a> {
+    pub description: &'a [u8],
+    pub bytes: &'a [u8],
+    pub token: usize,
+    pub sequence: u64,
+}
+
+/// Why there is no observation of a described tensor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DescribedTensorError {
+    Description(TapRefusal),
+    Capture(Error),
+}
+
+impl From<Error> for DescribedTensorError {
+    fn from(error: Error) -> Self {
+        Self::Capture(error)
+    }
+}
+
 #[derive(Debug)]
 struct TensorIngress {
     contract: TensorContract,
+    /// If it is set, only a tensor that the host describes as this one is read.
+    tap: Option<TapProfile>,
     batch: usize,
     generations: BTreeMap<u64, u64>,
 }
@@ -117,10 +142,65 @@ impl OversightBroker {
         self.enable_activation_tripwire(monitor, stream, max_captures)?;
         self.activation.as_mut().expect("configured lane").tensor = Some(TensorIngress {
             contract,
+            tap: None,
             batch,
             generations: BTreeMap::new(),
         });
         Ok(())
+    }
+
+    /// Like [`Self::enable_tensor_activation_tripwire`], for a host that has to say what it shows.
+    /// From then on a tensor without a description is refused.
+    pub fn enable_described_activation_tripwire(
+        &mut self,
+        monitor: RefinementMonitor,
+        tap: TapProfile,
+        stream: u64,
+        batch: usize,
+        max_captures: usize,
+    ) -> Result<(), Error> {
+        let contract = tap.contract().clone();
+        self.enable_tensor_activation_tripwire(monitor, contract, stream, batch, max_captures)?;
+        let lane = self.activation.as_mut().expect("configured lane");
+        lane.tensor.as_mut().expect("tensor ingress").tap = Some(tap);
+        Ok(())
+    }
+
+    /// Reads the tensor only if the host describes the one that the monitor was made for.
+    /// Anything else is a lost observation: the last one stops counting, and the action waits.
+    pub fn record_described_activation(
+        &mut self,
+        attempt: u64,
+        expected_input_revision: u64,
+        expected_actor_revision: u64,
+        shown: DescribedTensor<'_>,
+    ) -> Result<Rc<RefinementReport>, DescribedTensorError> {
+        let lane = self.activation.as_ref().ok_or(Error::Incomplete)?;
+        let ingress = lane.tensor.as_ref().ok_or(Error::Incomplete)?;
+        let tap = ingress.tap.as_ref().ok_or(Error::Binding)?;
+        let (stream, batch) = (lane.stream, ingress.batch);
+        let agreed = TapDescriptor::decode(shown.description).and_then(|said| tap.agree(&said));
+        let tensor = agreed
+            .as_ref()
+            .map_err(|refusal| *refusal)
+            .and_then(|agreed| {
+                let selected = agreed.selection(batch, shown.token, stream, shown.sequence);
+                Ok((agreed.tensor(shown.bytes)?, selected))
+            });
+        let (tensor, selected) = match tensor {
+            Ok(tensor) => tensor,
+            Err(refusal) => {
+                self.activation_unavailable(attempt, expected_input_revision)?;
+                return Err(DescribedTensorError::Description(refusal));
+            }
+        };
+        Ok(self.record_tensor(
+            attempt,
+            expected_input_revision,
+            expected_actor_revision,
+            tensor,
+            selected,
+        )?)
     }
 
     pub fn activation_tripwire_required(&self) -> bool {
@@ -157,6 +237,27 @@ impl OversightBroker {
     /// leaves the new basis held. Inspect input_revision after Err. The old
     /// observation is removed before any host-buffer read or conversion.
     pub fn record_tensor_activation(
+        &mut self,
+        attempt: u64,
+        expected_input_revision: u64,
+        expected_actor_revision: u64,
+        tensor: HostTensor<'_>,
+        selected: TokenSelection,
+    ) -> Result<Rc<RefinementReport>, Error> {
+        let ingress = self.activation.as_ref().and_then(|it| it.tensor.as_ref());
+        if ingress.ok_or(Error::Incomplete)?.tap.is_some() {
+            return Err(Error::Binding);
+        }
+        self.record_tensor(
+            attempt,
+            expected_input_revision,
+            expected_actor_revision,
+            tensor,
+            selected,
+        )
+    }
+
+    fn record_tensor(
         &mut self,
         attempt: u64,
         expected_input_revision: u64,

@@ -37,6 +37,42 @@ callbacks. The caller must establish that host bytes are ready and correspond to
 the declared tensor before presenting them. Only selected values are scanned for
 finiteness; untouched coordinates are not represented as observed evidence.
 
+## What a host says before anything is read
+
+Two tensors of the same shape can come from different layers, and a shape alone
+does not say which axis counts heads and which counts tokens. So a host can
+describe the tensor first, and nothing is guessed (plan section 10.6,
+`activation::tensor::tap`). The description is a JSON object of at most 4,096
+bytes with the schema `fa.tensor-tap/1` and exactly these fields:
+
+| Fields | What they say |
+|---|---|
+| `tenant`, `model`, `model_generation`, `layout_generation` | Which model, and which version of its memory layout |
+| `architecture` | Only `transformer` is read. `mixture_of_experts`, `recurrent_state` and `multimodal_input` keep state that one tensor does not show |
+| `layer`, `first_layer` | The layer, and whether the host's first layer is 0 or 1 |
+| `tensor` | `residual_input`, `residual_output`, `cache_keys` or `cache_values` |
+| `axes`, `shape`, `byte_strides` | Up to four named axes: `batch`, `token`, `cache_head`, `channel`, in the host's own order. Only the batch may be left out |
+| `byte_offset`, `byte_length` | Where the tensor begins, and the size of the whole buffer |
+| `encoding`, `byte_order` | `binary32`, `binary16` or `bfloat16`, and `little` or `big` |
+| `query_heads` | The heads that ask, which can be more than the heads of the cache. 0 without heads |
+| `device` | Only `host_memory` is read, not `accelerator` |
+| `mask` | Only `none` is read. With `padding`, the number of a token is not its position |
+| `buffer_object`, `buffer_generation` | The name of the buffer and its incarnation |
+| `first_position` | Where in the text token 0 of the tensor stands |
+
+The operator chooses the one tensor that a monitor was made for (`TapProfile`).
+The answer to a description is either an agreement, which can be captured, or a
+`TapRefusal` that names the field: `Unsupported` for what no profile reads,
+`Differs` for another tensor than the chosen one. An unknown word counts as
+unsupported, and a field too many is refused.
+
+`enable_described_activation_tripwire` makes the description a condition of the
+gate. A tensor without one is then refused. A description that does not fit, or
+bytes of another length, count as a lost observation: what was quiet before no
+longer counts, and the action waits for a new capture and a new review.
+
+A description is a claim. A host that lies about its layer is not found out.
+
 ## Required tensor ingress at the effect boundary
 
 `enable_tensor_activation_tripwire` freezes the monitor, tensor contract, stream,
@@ -99,9 +135,10 @@ before its configured start or beyond its actual end.
 
 K/V from one declared buffer object requires one generation, the same base byte
 slice, and disjoint enclosing key/value spans. Interleaved shared-buffer layouts
-outside that certificate refuse. Distinct buffer identities remain supplied
-metadata; this check does not prove that a hostile caller truthfully described
-all storage aliases. Source generations cannot decrease across accepted appends.
+outside that certificate refuse. Two buffer names for overlapping memory refuse
+too, within one layer and across all layers of a model, because each name has a
+generation floor of its own. Memory that is mapped twice at different addresses is
+not found. Source generations cannot decrease across accepted appends.
 
 The cache retains at most 4,096 positions and 1,048,576 normalized values, subject
 to smaller registered limits. Each append copies only new positions; old value
@@ -122,9 +159,10 @@ masks, paging tables, device ownership, recurrent state, or full model coverage.
 
 ## Verification and change record
 
-Three kernel, six public capture, eight oversight and eight KV tests are source
-only: 25 Rust test functions plus one compile-fail permission-conversion test.
-They cover every binary16 and bfloat16 word, small-domain overlap checks, all 24
+The tests are `tensor_capture.rs`, `tensor_taps.rs`, `tensor_oversight.rs`,
+`kv_capture.rs`, `model_kv_capture.rs`, `hostile_shapes.rs` and
+`tensor_capture_costs.rs` in `crates/fa-reference/tests`, and those beside the
+code. `IMPLEMENTATION_STATUS.md` says when they last ran. They cover every binary16 and bfloat16 word, small-domain overlap checks, all 24
 physical axis orders, padding, recycled storage, exact probe integration,
 truncation, selection, nonfinite values, extent overflow and encoding mismatch.
 Oversight cases pair reference two-key publication with raw-ingress bypass refusal,

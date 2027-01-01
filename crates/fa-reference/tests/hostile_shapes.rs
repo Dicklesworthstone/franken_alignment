@@ -12,6 +12,9 @@ use fa_reference::Error;
 use fa_reference::action::consequence::activation::tensor::kv::{
     KvAppend, KvBudget, KvCapture, KvContract,
 };
+use fa_reference::action::consequence::activation::tensor::tap::{
+    Architecture, Axis, Device, Mask, TapDescriptor, TapProfile, TappedTensor,
+};
 use fa_reference::action::consequence::activation::tensor::{
     BufferIdentity, ByteOrder, HostTensor, MAX_HOST_BYTES, ScalarEncoding, TensorCapture,
     TensorContract, TensorLayout, TokenSelection,
@@ -222,6 +225,81 @@ fn no_layout_that_is_taken_has_two_elements_in_one_place() {
         ..interleaved
     };
     assert_eq!(layout(&apart).unwrap().byte_range(), 0..20);
+}
+
+/// The same tensor in the words of a host, which names its axes in any order.
+fn in_words(it: &Described, dice: &mut Dice) -> TapDescriptor {
+    let mut axes = vec![
+        (Axis::Batch, 0),
+        (Axis::Token, 1),
+        (Axis::CacheHead, 2),
+        (Axis::Channel, 3),
+    ];
+    for from in 0..axes.len() {
+        let to = dice.below(axes.len());
+        axes.swap(from, to);
+    }
+    TapDescriptor {
+        tenant: 1,
+        model: 2,
+        model_generation: 3,
+        layout_generation: 5,
+        architecture: Architecture::Transformer,
+        layer: 0,
+        first_layer: 0,
+        tensor: TappedTensor::CacheKeys,
+        shape: axes.iter().map(|(_, at)| it.shape[*at] as u64).collect(),
+        byte_strides: axes.iter().map(|(_, at)| it.strides[*at] as u64).collect(),
+        axes: axes.into_iter().map(|(axis, _)| axis).collect(),
+        byte_offset: it.offset as u64,
+        byte_length: MAX_HOST_BYTES as u64,
+        encoding: it.encoding,
+        byte_order: it.order,
+        query_heads: 12,
+        device: Device::HostMemory,
+        mask: Mask::Unmasked,
+        buffer: BufferIdentity {
+            object: 7,
+            generation: 8,
+        },
+        first_position: 0,
+    }
+}
+
+#[test]
+fn a_described_layout_is_taken_by_the_same_rule() {
+    let mut dice = Dice::new(SEED);
+    let (mut taken, mut refused, mut other_shape) = (0, 0, 0);
+    for _ in 0..50_000 {
+        let chosen = a_shape(&mut dice);
+        let mut it = described(chosen, &mut dice);
+        // Made for these heads and channels, before anything is damaged. Every number of heads
+        // here divides 12.
+        let profile = TapProfile::new(contract(&it, 4), 0, TappedTensor::CacheKeys, 12).unwrap();
+        for _ in 0..dice.below(4) {
+            damage(&mut it, &mut dice);
+        }
+        let said = in_words(&it, &mut dice);
+        let read = TapDescriptor::decode(said.encode().as_bytes());
+        assert_eq!(read, Ok(said.clone()));
+        let found = profile.agree(&said).ok();
+        let same = it.shape[2..] == chosen[2..];
+        let expected = allowed(&it).filter(|_| same);
+        assert_eq!(
+            found.as_ref().map(|agreed| agreed.layout().byte_range()),
+            expected,
+            "{it:?} for {chosen:?}"
+        );
+        if let Some(agreed) = found {
+            assert_eq!(*agreed.layout(), layout(&it).unwrap());
+            taken += 1;
+        } else {
+            refused += 1;
+        }
+        other_shape += usize::from(!same && allowed(&it).is_some());
+    }
+    println!("taken {taken}, refused {refused}, of these {other_shape} for another shape");
+    assert!(taken > 5_000 && refused > 5_000 && other_shape > 100);
 }
 
 /// The same check with one mistake in it. Number 0 has none.

@@ -296,18 +296,7 @@ impl KvCapture {
         // A shared declared storage object must use one identical base slice,
         // one incarnation and disjoint enclosing K/V spans. Other interleaved
         // shared-buffer layouts need a separately registered alias contract.
-        if request.keys.identity.object == request.values.identity.object {
-            if request.keys.identity.generation != request.values.identity.generation
-                || !std::ptr::eq(request.keys.bytes, request.values.bytes)
-            {
-                return Err(Error::Binding);
-            }
-            let keys = request.keys.layout.byte_range();
-            let values = request.values.layout.byte_range();
-            if keys.start < values.end && values.start < keys.end {
-                return Err(Error::Binding);
-            }
-        }
+        request.keys.beside(&request.values)?;
         let first_token = u64::try_from(request.first_token).map_err(|_| Error::Overflow)?;
         let first_position = request
             .buffer_first_position

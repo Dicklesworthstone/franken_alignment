@@ -1,5 +1,20 @@
 # Implementation status · design revision 0.3
 
+## 2027-01-01 · A host has to say which tensor it shows
+
+The gate can look at numbers from inside a model. Until now it knew their shape and took the caller's word for the rest, so a tensor of the
+same shape from another layer would have passed without a remark. Now a host describes the tensor first (packet `FA-085`, plan section 10.6):
+model, layer, which tensor it is, the name of every axis, precision, memory and position in the text. The operator has chosen one tensor, and
+any other is refused with the field that differs. Mixtures of experts, recurrent state, several media, padded batches and memory of an
+accelerator are refused by name ([the format](docs/TENSOR_CAPTURE_REFERENCE.md#what-a-host-says-before-anything-is-read)).
+
+If the gate asks for descriptions, one that does not fit takes the last quiet observation away, and the action waits. One piece of memory may
+no longer have two names, because each name has its own count of versions and an old version could have come back under the other one.
+
+An independent reader had found that this format and the refusal of unsupported models were missing. Also new are an attack on the format with
+20,000 damaged messages, 50,000 layouts in the words of a host against a rule written a second time, and the cost of a first capture. A host
+that lies is not found out, and no real serving host is connected. It compiles without a warning. Its tests have not run yet.
+
 ## 2027-01-01 · A plan says how an object gets here
 
 An observation plan (packet `FA-069`) could not say whether an object is read where it is or sent by somebody else, although plan section 14.7
