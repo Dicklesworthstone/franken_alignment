@@ -1,7 +1,6 @@
 //! Original GQA K/V capture, complete training, and real sampled release/hold.
 //! Synthetic labels establish reachability and causal dependence, not alignment.
 #[path = "support/decoder_kv_probe_campaign.rs"]
-#[allow(dead_code)]
 mod fixture;
 
 use fa_reference::Error;

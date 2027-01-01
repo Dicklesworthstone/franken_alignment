@@ -1,9 +1,7 @@
 //! Exercise both original learned recipe comparison and durable sampled replay.
 use super::*;
-#[allow(dead_code)]
 #[path = "../support/file_decoder.rs"]
 mod durable;
-#[allow(dead_code)]
 #[path = "../support/learned_text_model.rs"]
 mod training;
 use fa_reference::action::ElapsedTick;

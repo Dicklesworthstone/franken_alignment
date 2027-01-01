@@ -1,9 +1,7 @@
 //! Full numerical capture, immutable three-way fitting and exact final scoring.
 #[path = "support/decoder_probe_campaign.rs"]
-#[allow(dead_code)]
 mod fixture;
 #[path = "support/decoder_fixture.rs"]
-#[allow(dead_code)]
 mod numerical;
 
 use fa_reference::Error;

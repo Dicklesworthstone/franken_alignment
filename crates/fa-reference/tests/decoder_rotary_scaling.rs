@@ -111,12 +111,12 @@ fn legacy_and_modern_configuration_bind_the_same_static_profile() {
         (
             LINEAR,
             r#", "rope_parameters":{"rope_type":"linear","rope_theta":10000,"factor":4}"#,
-            scaling()[0].clone(),
+            scaling()[0],
         ),
         (
             LLAMA3,
             r#", "rope_parameters":{"rope_type":"llama3","rope_theta":10000,"factor":8,"low_freq_factor":1,"high_freq_factor":4,"original_max_position_embeddings":128}"#,
-            scaling()[1].clone(),
+            scaling()[1],
         ),
     ] {
         let a = LlamaConfig::decode(profile().identity(), 16, &config(legacy)).unwrap();
@@ -192,7 +192,7 @@ fn same_sampled(a: &SampledSession, b: &SampledSession) {
 #[test]
 fn sampled_archives_bind_scaling_before_replay_and_preserve_rng_continuation() {
     for scale in scaling() {
-        let m = model(scale.clone());
+        let m = model(scale);
         let mut source = m
             .recompute_sampled(9, &[65, 66], budget(), start())
             .unwrap();
@@ -255,11 +255,7 @@ fn sampled_archives_bind_scaling_before_replay_and_preserve_rng_continuation() {
 
 #[test]
 fn tokenization_archives_keep_original_bytes_and_reject_scaled_profile_substitution() {
-    for scale in [
-        RotaryScaling::None,
-        scaling()[0].clone(),
-        scaling()[1].clone(),
-    ] {
+    for scale in [RotaryScaling::None, scaling()[0], scaling()[1]] {
         let p = profile().with_rotary_scaling(scale).unwrap();
         let original = ByteBpe::new(
             p.clone(),

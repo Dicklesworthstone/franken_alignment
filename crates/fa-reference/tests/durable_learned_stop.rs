@@ -2,10 +2,8 @@
 //! Fixture weights/ballots are controls, not detector effectiveness evidence.
 #![cfg(unix)]
 #![forbid(unsafe_code)]
-#[allow(dead_code)]
 #[path = "support/restart_model.rs"]
 mod fixture;
-#[allow(dead_code)]
 #[path = "support/learned_text_model.rs"]
 mod text_fixture;
 

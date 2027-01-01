@@ -1,6 +1,5 @@
 //! Continuations and complete recipe binding over independently merged dense data.
 use super::*;
-#[allow(dead_code)]
 #[path = "../support/learned_text_model.rs"]
 mod training;
 use fa_reference::action::consequence::activation::tensor::kv::decoder::sampling::{

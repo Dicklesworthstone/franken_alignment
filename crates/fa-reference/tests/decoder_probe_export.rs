@@ -1,7 +1,6 @@
 //! Actual fitted monitor export, existing JSON import and held-token enforcement.
 #![forbid(unsafe_code)]
 #[path = "support/decoder_probe_campaign.rs"]
-#[allow(dead_code)]
 mod fixture;
 
 use fa_reference::Error;

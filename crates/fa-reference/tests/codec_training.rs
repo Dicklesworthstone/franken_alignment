@@ -1,7 +1,6 @@
 //! Original decoder and fitter controls; small weights are not training quality.
 #![forbid(unsafe_code)]
 #[path = "support/restart_model.rs"]
-#[allow(dead_code)]
 mod fixture;
 use fa_reference::Error;
 use fa_reference::action::consequence::activation::tensor::kv::{

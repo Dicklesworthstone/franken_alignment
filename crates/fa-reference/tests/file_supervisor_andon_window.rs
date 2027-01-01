@@ -117,7 +117,7 @@ fn missing_occurrence_window_unblocks_only_the_original_independent_label_and_re
     let bytes = root.bytes();
     let revision = host.revision();
     assert_eq!(
-        evaluator.assess(&mut host, revision, &ticket, assessment.clone()),
+        evaluator.assess(&mut host, revision, &ticket, assessment),
         Err(JournalError::Contract(Error::Missing))
     );
     assert_eq!(root.bytes(), bytes);
@@ -174,7 +174,7 @@ fn missing_occurrence_window_unblocks_only_the_original_independent_label_and_re
         let revision = host.revision();
         assert!(
             evaluator
-                .assess(&mut host, revision, &ticket, assessment.clone())
+                .assess(&mut host, revision, &ticket, assessment)
                 .unwrap()
         );
         let second = &host.andon_ledger().unwrap().windows()[&2];
@@ -232,7 +232,7 @@ fn missing_occurrence_window_unblocks_only_the_original_independent_label_and_re
     let fresh_ticket = restored.evaluation_ticket(103).unwrap();
     let revision = restored.revision();
     assert_eq!(
-        evaluator.assess(&mut restored, revision, &fresh_ticket, assessment.clone()),
+        evaluator.assess(&mut restored, revision, &fresh_ticket, assessment),
         Err(JournalError::Contract(Error::Binding))
     );
     let bytes = root.bytes();

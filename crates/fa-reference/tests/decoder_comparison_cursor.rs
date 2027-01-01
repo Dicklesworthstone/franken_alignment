@@ -19,7 +19,7 @@ fn complete(mut run: DecoderComparisonCursor) -> DecoderContinuationComparison {
         let work = run.work().unwrap();
         assert_eq!(work.entered_tokens, (i + 1) as u64);
         assert_eq!(work.completed.tokens, (i + 1) as u64);
-        assert_eq!(work.completed_pairs, (i + 1) / 2);
+        assert_eq!(work.completed_pairs, i.div_ceil(2));
         assert_eq!(work.retained_logit_values, 2 * (i + 1));
     }
     assert_eq!(run.status(), DecoderComparisonStatus::Complete);

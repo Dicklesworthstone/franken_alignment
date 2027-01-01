@@ -339,7 +339,7 @@ fn late_merge_overflow_spends_the_full_product_reservation_and_cannot_retry_free
     let base = base();
     let mut rows = adapter(1, false, &["q_proj"]);
     for row in &mut rows {
-        for value in row.bytes.chunks_exact_mut(4) {
+        for value in row.bytes.as_chunks_mut::<4>().0 {
             value.copy_from_slice(&f32::MAX.to_le_bytes());
         }
     }

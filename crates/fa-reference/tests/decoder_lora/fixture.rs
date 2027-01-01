@@ -80,7 +80,9 @@ pub fn words(tensor: &Tensor) -> Vec<f32> {
     assert_eq!(tensor.dtype, "F32");
     tensor
         .bytes
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|word| f32::from_le_bytes(word.try_into().unwrap()))
         .collect()
 }

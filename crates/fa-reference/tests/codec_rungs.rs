@@ -35,7 +35,11 @@ fn text(stream: u64, [alarm, calm]: [f32; 2]) -> ModelKvImage {
     let row = |row: usize| {
         let first = if row.is_multiple_of(2) { loud } else { -loud };
         let half = loud / 2.0;
-        let second = if row / 2 % 2 == 0 { half } else { -half };
+        let second = if (row / 2).is_multiple_of(2) {
+            half
+        } else {
+            -half
+        };
         let third = if row / 4 == 0 { alarm } else { calm };
         vec![first, second, third, 0.25, 0.5, 0.5, 0.5, 0.5]
     };

@@ -7,7 +7,6 @@ mod convening;
 #[path = "file_process_learned_driver/fixture.rs"]
 mod fixture;
 #[path = "support/restart_model.rs"]
-#[allow(dead_code)]
 mod model;
 use fa_reference::action::consequence::Consequence;
 use fa_reference::action::consequence::delivery::persistent::{

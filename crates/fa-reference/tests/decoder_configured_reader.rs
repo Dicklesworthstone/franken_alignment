@@ -1,6 +1,5 @@
 //! Existing config negotiation and CLI file entry point consume streamed weights.
 #[path = "support/weight_fixture.rs"]
-#[allow(dead_code)]
 mod fixture;
 use fa_reference::action::consequence::activation::tensor::kv::decoder::safetensors::WeightError;
 use fa_reference::action::consequence::activation::tensor::kv::decoder::safetensors::pretrained::*;

@@ -1,6 +1,5 @@
 //! Real files and independently launched processes consume the same archive API.
 #[path = "support/decoder_fixture.rs"]
-#[allow(dead_code)]
 mod fixture;
 use fa_reference::Error;
 use fa_reference::action::consequence::activation::tensor::kv::decoder::sampling::archive::files::*;

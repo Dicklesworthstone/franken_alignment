@@ -1,9 +1,7 @@
 //! Real File and fault-injected Read paths feed the original numerical decoder.
 #[path = "support/weight_fixture.rs"]
-#[allow(dead_code)]
 mod fixture;
 #[path = "support/pretrained_fixture.rs"]
-#[allow(dead_code)]
 mod official;
 use fa_reference::action::consequence::activation::tensor::kv::decoder::safetensors::reader::*;
 use fa_reference::action::consequence::activation::tensor::kv::decoder::safetensors::{

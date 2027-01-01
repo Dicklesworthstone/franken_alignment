@@ -411,8 +411,5 @@ fn mismatched_endpoint_and_recovery_key_cannot_rebind_the_credential() {
         failure.error,
         BrokerReconnectError::Contract(Error::Binding)
     ));
-    assert_eq!(
-        format!("{:?}", failure.offline).contains("opaque-secret"),
-        false
-    );
+    assert!(!format!("{:?}", failure.offline).contains("opaque-secret"));
 }

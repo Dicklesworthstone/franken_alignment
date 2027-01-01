@@ -2,7 +2,6 @@
 #![cfg(unix)]
 #![forbid(unsafe_code)]
 #[path = "support/restart_model.rs"]
-#[allow(dead_code)]
 mod model;
 use fa_reference::action::consequence::activation::probe::learned::{KvGroup, KvRow};
 use fa_reference::action::consequence::activation::tensor::kv::{

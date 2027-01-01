@@ -1,6 +1,5 @@
 //! Operator configuration feeds the same monitored stochastic owner.
 #[path = "support/decoder_fixture.rs"]
-#[allow(dead_code)]
 mod fixture;
 use fa_reference::Error;
 use fa_reference::action::consequence::activation::monitor::decoder::observation::DecoderAvailability;

@@ -1,6 +1,5 @@
 //! Exact trained artifact provisioning through original model and policy APIs.
 #[path = "support/bound_kv_monitor.rs"]
-#[allow(dead_code, unused_imports)]
 mod fixture;
 use fa_reference::Error;
 use fa_reference::action::consequence::activation::{

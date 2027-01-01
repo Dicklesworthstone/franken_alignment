@@ -1,7 +1,6 @@
 //! The stop mailbox retains observations while refusing new intake.
 
 #[path = "support/actor_gateway.rs"]
-#[allow(dead_code)]
 mod support;
 
 use fa_reference::Error;

@@ -1,6 +1,5 @@
 //! A complete indexed model, not a last-writer-wins merge of parameter files.
 #[path = "support/weight_fixture.rs"]
-#[allow(dead_code)]
 mod fixture;
 use fa_reference::action::consequence::activation::tensor::kv::decoder::safetensors::shards::*;
 use fa_reference::action::consequence::activation::tensor::kv::decoder::safetensors::{

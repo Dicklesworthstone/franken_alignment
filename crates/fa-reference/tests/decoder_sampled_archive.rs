@@ -1,6 +1,5 @@
 //! Portable data is never installed until the original stochastic path checks it.
 #[path = "support/decoder_fixture.rs"]
-#[allow(dead_code)]
 mod fixture;
 use fa_reference::Error;
 use fa_reference::action::consequence::activation::tensor::kv::decoder::sampling::archive::*;

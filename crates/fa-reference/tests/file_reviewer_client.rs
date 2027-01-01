@@ -349,7 +349,7 @@ impl Read for Choppy {
     fn read(&mut self, bytes: &mut [u8]) -> io::Result<usize> {
         let count = self.counts.reads.get() + 1;
         self.counts.reads.set(count);
-        if count % 3 == 0 {
+        if count.is_multiple_of(3) {
             return Err(io::ErrorKind::Interrupted.into());
         }
         let end = bytes.len().min(7);
@@ -360,7 +360,7 @@ impl Write for Choppy {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
         let count = self.counts.writes.get() + 1;
         self.counts.writes.set(count);
-        if count % 4 == 0 {
+        if count.is_multiple_of(4) {
             return Err(io::ErrorKind::WouldBlock.into());
         }
         self.stream.write(&bytes[..bytes.len().min(11)])

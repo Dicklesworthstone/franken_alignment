@@ -205,7 +205,7 @@ fn cancellation_at_every_boundary_preserves_unpaired_numerical_and_sampling_work
         assert_eq!(before.numerical.completed_pairs, completed / 2);
         assert_eq!(
             before.control_draws,
-            ((completed + 1) / 2).saturating_sub(1) as u64
+            completed.div_ceil(2).saturating_sub(1) as u64
         );
         assert_eq!(
             before.intervention_draws,
