@@ -24,6 +24,12 @@ The complete residual layout is bounded before allocation; graph and residual
 searches and augmenting arc work share an explicit ceiling. Exhaustion returns no
 candidate. Reported counts are not latency or a production SLO.
 
+The ceiling is 8,388,608 visits of an edge or arc. Nobody has shown that every admitted
+graph has a plan within it. One of the hardest graphs that we could build sends its flow
+through the same 32 gates sixteen times, by turns in both directions. With 172 nodes, 64 gates and
+all 4,096 edges it needs 4.6 million visits. The former ceiling of 4,194,304 refused it,
+although the graph is admitted.
+
 ## Memory
 
 A plan needs the declared edges ordered by the node where they begin (the projection)
@@ -95,7 +101,7 @@ additional dependencies, journal tags, effect permits or weakened gates are adde
 
 ## Verification status
 
-Thirteen planner tests and a compile-fail example were added. They cover serial
+The planner's tests and a compile-fail example cover serial
 and joint cuts, multiple roots/sinks, parallel/reverse/self-loop edges, a flow
 requiring reversal of an earlier choice, original-edge bypass witnesses,
 incomplete inventory, integer overflow and exact/one-over resource bounds.
@@ -118,5 +124,10 @@ roles and retries, coverage loss, recovery, and all five deterministic storage
 barriers for both certification and topology publication. Injected barriers are
 not hardware power-loss tests.
 
-Token/delimiter scanning passed. No production activation, speedup claim or bead
-closure follows from source alone.
+`tests/mediation_planning_costs.rs` plans the largest graphs, each in a process of its own,
+so that the first plan is a cold one. It checks the visits and the memory that the process
+needed at its peak, and what one visit or one byte less does. With `--nocapture` it prints
+one `fa.cut-planning-cost/1` line for each. The graphs of 100,000 nodes are beyond the public
+limits. Their lists are counted in the process that the other unit tests share.
+
+No production activation or speedup claim follows from these tests.

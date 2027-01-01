@@ -4,11 +4,11 @@ After a refused request you may want the AI to [forget that it happened](COMMAND
 Its conversation alone is not enough. If its files go back but a clock, a running program or
 a file number does not, it can see that something was undone. In [our own test](../tools/rewind_leaks/README.md)
 restored files and containers gave it away every time. A whole machine that goes back with
-its files, memory, programs and clock gives almost nothing away. With this command a small
-trace in time is left ([below](#what-it-does-not-do)).
+its files, memory, programs and clock gives almost nothing away. Of this command we measured
+a small trace in time, and removed its cause ([below](#what-it-does-not-do)).
 
 `actor_machine` does this for the [command runner](COMMAND_RUNNER.md). The AI's commands run
-in a virtual machine, QEMU's, which you start. Three things happen around each command:
+in a virtual machine, QEMU's, which you start. This happens around each command:
 
 - **Between two commands the machine stands still**, and after each command its whole state
   is kept.
@@ -17,6 +17,9 @@ in a virtual machine, QEMU's, which you start. Three things happen around each c
   judges took, because every clock begins where the state ended. Holding alone is not enough:
   on an x86 computer the processor has a counter that goes on. After ten seconds it showed
   10.3 seconds if the machine had only been held, and 0.1 if its state had been loaded.
+- **A state is also loaded as soon as it was kept**, in the same steps as after a refusal.
+  A machine that was only kept makes a slightly longer first pause than one that was loaded,
+  and a program inside could notice that.
 - **After a refusal an earlier state is loaded.** The gate has already written the rewind
   into its record by then, and the AI is not asked again until the machine is back. If
   anything fails in between, the work stops. The AI never goes on with one half.
@@ -143,18 +146,20 @@ and the run ends.
 For a new run, start with a fresh copy of the disk and an empty folder. A run has at most 32
 commands. Every command adds a state, about as large as the memory in use. In our trial, with
 512 MB of memory, five states took 0.8 GB, and keeping a state or loading it and running a
-short command took between half a second and two seconds.
+short command took between half a second and two seconds. Loading what was just kept adds
+about as much as putting the machine back does, 0.5 to 0.7 seconds in our measurements.
 
 ## What it does not do
 
-- **It does not hide a rewind completely.** A program inside that looks at everything it can
-  see was right 54% and 55% of the time about whether its machine had been put back, in two
-  measurements with 3,456 sessions each. Guessing gives 50%. Only time gave it away: the
-  first pause after the machine goes on is 2 to 3 milliseconds shorter. Without anything
-  that shows time it was right 51% of the time, and it could not tell a rewind after an
-  attempt from one for no reason (50%). Our test tool, which works a little differently, left
-  no such trace. We are looking for the cause
-  ([the measurement](../tools/rewind_leaks/README.md#result-with-the-real-command)).
+- **We can't promise yet that it hides a rewind completely.** A program inside that looks at
+  everything it can see was right 54% and 55% of the time about whether its machine had been
+  put back, in two measurements with 3,456 sessions each. Guessing gives 50%. Only time gave
+  it away: the first pause after the machine goes on was 2 to 3 milliseconds shorter. We found
+  the cause, and the command now goes the same way with and without a rewind. In an experiment
+  with 5,184 sessions this removed the difference. The whole measurement has to be repeated
+  with the changed command
+  ([the numbers](../tools/rewind_leaks/README.md#result-with-the-real-command)).
+- It could never tell a rewind after an attempt from one for no reason (50%).
 - **The AI can still notice what is outside of the machine**, or remember it some other way.
   It may also guess: a refusal does not teach it anything, so it may ask for the same again.
 - **Programs do not run between two commands.** One that the AI started goes on with its

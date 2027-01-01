@@ -153,6 +153,7 @@ production stream adapter, and these tests are not crash or alignment proofs.
 | Another model or another text for a judge; nobody can say what the state is | before the publication |
 | Other meaning of the same values; new policy, even with the same rules | before the publication |
 | Stop of the service, or its restart | before the publication |
+| The time that the action itself was given runs out | before the publication |
 | The person's yes runs out, or the judges decide about another request | after the person said yes and before the publication |
 | The person takes the yes back | after it was given and before the dispatch |
 | The attempt is cancelled | before the dispatch |
@@ -164,6 +165,31 @@ No second change repairs the first: a yes that was lost needs a new review.
 
 `tests/publication_schedules.rs` runs each of these changes at each of six moments on
 the durable service, and all ordered pairs of them at three moments, against this table.
+
+## What it costs
+
+The service looks three times: before the automatic key, before the dispatch and right
+before the publication. The same test file lets four actions out while the evidence, the
+rules, the clock or the service itself change, between never and seven times for each
+action. The change comes after all the work has been done, where it costs the most. The
+test prints
+
+- for every proposal and for every action that went out: how many steps and bytes the three
+  looks compared, and how much the history grew;
+- the same once more for only those actions during which the change happened;
+- how often an action was refused and for which reason (`TooLate` if the time of the yes or
+  of the action had run out); each refusal needed a new review;
+- the time of each of the three steps, next to those of a service that does not look;
+- how long a service takes to start again from its history, and the most memory of each run.
+
+Nothing goes out without three looks, and no attempt may cost more than twice as much as one
+on a quiet day. An action or a yes that is too old is refused before the last look.
+
+A gate keeps the evidence and the newest observation of every action until the run ends.
+One action can hold up to about 4.6 MiB of values and texts, and 128 of them about 590 MiB.
+The service with a history on disk cannot come near this: all of it is in that history,
+which ends at 16 MiB. A host that uses the gate without one has to choose fewer `bindings`
+if its evidence is large.
 
 ## Regression coverage
 

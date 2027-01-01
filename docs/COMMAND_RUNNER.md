@@ -125,6 +125,88 @@ you.
 
 `surroundings` is for a model that [forgets refusals](#let-the-model-forget-a-refusal).
 
+### Errands: what needs a key
+
+A command has no network and no key, and that is how it should stay. But an AI that works
+has to hand something in at some point: a report, an order, a change to somebody's
+database. If a command got the key for that, the AI could read it, keep it and use it where
+nobody looks. An errand does it without giving the key away:
+
+```json
+"errands": {
+  "report": {
+    "program": {
+      "executable": "/usr/bin/ssh",
+      "directory": "/srv/fa-runner",
+      "arguments": [
+        "-F", "none", "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes",
+        "-o", "UserKnownHostsFile=/srv/fa-keys/hosts",
+        "-i", "/srv/fa-keys/report", "reports@intake.example"
+      ],
+      "environment": {}
+    },
+    "key_file": "/srv/fa-keys/report",
+    "key_name": null,
+    "text_bytes": 4096
+  }
+}
+```
+
+Put this field into the runner's profile. The AI then asks for a command whose first line is
+`errand report`, with its text on the lines below. That is an ordinary proposal: the policy,
+the judges and the person see exactly these words, and nothing is sent before they agree.
+Then `carry` starts your program and gives it the text on its standard input. The AI chooses
+neither the program, nor its arguments, nor where the text goes.
+
+- `key_file` is a file of at most 4,096 bytes that belongs to the service's account and that
+  nobody else can open, or the errand isn't started. It is read again for every errand.
+  Exchange the key, and the next errand uses the new one; remove the file, and none is started.
+  Put the key in it and nothing else.
+- `key_name` is the name under which the program finds the key in its environment. With
+  `null`, one of its arguments has to name the file: alone as above, or as in `--key=FILE` or
+  `@FILE`.
+- `text_bytes` is the most text the AI may add. Up to 16 errands can have names of small
+  letters, digits and hyphens.
+
+An errand is done at most once, has the time limit of a command, and is ended by a stop.
+What it did outside before that stands. If the runner dies in between, its outcome is
+unknown, and it isn't tried again.
+
+Then the AI might send the same text a second time. So you can name a second program for an
+errand, `"arrived"`, which asks outside whether the text is there. It is written like
+`program`, and gets the same text and the same key. If it ends with exit code 0, the AI
+learns that its text has `arrived`. Everything else leaves the outcome as it was. It is only
+started if nobody saw how the errand ended, or if it was ended at its time limit, and never
+while the run is stopped. In the example above it could be the same `ssh` line with one more
+word at its end, and your server answers that word.
+
+An unknown name or too much text gives `refused`, and
+nothing is started. The same goes for anything else whose first word is `errand`, even if you
+named no errands: otherwise a shell would carry out the lines of a letter. What begins with
+another word is a command and gets no key.
+
+What the program prints goes back to the AI. Some servers say too much, so `carry` first
+looks for the key in it, as it is and as hexadecimal or base64 text. If it is there, the AI
+learns only that the errand ran and how it ended, and you get a message. If the file holds more
+than the key, each line and each word of 16 characters or more counts as the key, and a
+shorter one isn't found. A program that hides the key in another form is not caught.
+
+Three things are up to you. The program must take the text as data: a shell there, or a
+server that runs what it receives, would hand the key's whole power to the AI. It gets the
+text on its standard input; one that opens `/dev/stdin` by name also gets the first line. On
+the server, allow the key only what the errand needs. And run the [perimeter
+check](PERIMETER_CHECK.md): it looks at each key and each program for the AI's account and
+for that of approved commands. A command that runs as the service's own user could read the
+key.
+
+[`tools/errands`](../tools/errands/README.md) tries all of this against a real SSH server.
+
+Tell the model in its task which errands there are, and tell the judges in their context what
+each of them does; neither `work` nor `ask` knows them. Errands can't
+be used together with a rewind that [takes back finished
+commands](#let-the-model-forget-a-refusal). What was sent can't be taken back, and the model
+would forget it and ask again.
+
 ### The model
 
 ```json
@@ -265,6 +347,8 @@ its error output, 400 bytes at most, so that you can see why. The vote has to ar
 | `ended` | A stop ended it, the model was put back to before it, or the record could not be read. What it did until then stands |
 | `not_started` | The executor could not be started, so nothing happened |
 | `not_run` | Published while no runner watched, or stopped or taken back before it started. Ask for it again |
+| `arrived` | Nobody saw how the [errand](#errands-what-needs-a-key) ended, but its text is there, says the server |
+| `refused` | It asked for an [errand](#errands-what-needs-a-key) that there isn't, or with too much text. Nothing was started |
 | unknown | The runner was interrupted, or the executor failed. The command may have run |
 
 A command is written down before it is started. If the runner dies in between, the next

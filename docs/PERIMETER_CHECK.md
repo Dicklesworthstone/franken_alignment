@@ -42,7 +42,7 @@ decided or was not mentioned.
 | `settings` | Changing the configuration, a profile, a file that one of them names, or anything given with `--protect` |
 | `service` | Being the service's user; changing the service's program |
 | `commands` | Changing the runner's state, its returned results or the programs it starts; being the user as whom approved commands run |
-| `secrets` | Reading the configuration, the record, the evidence, the runner's state, or a key that the settings name |
+| `secrets` | Reading the configuration, the record, the evidence, the runner's state, or a key that the settings or an [errand](COMMAND_RUNNER.md#errands-what-needs-a-key) name |
 
 Every folder and link on the way to a file counts too. A private file in a folder that
 the actor may write to can be replaced, so it is open. A folder given with `--protect`

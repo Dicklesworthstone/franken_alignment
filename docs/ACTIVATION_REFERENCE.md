@@ -78,6 +78,19 @@ linear decision only, not detection accuracy, harmlessness or deceptive intent.
 The tests specifically retain a 2^-298 positive residual between cancelling
 maximum-magnitude products, under all six term orders.
 
+The bounds are also held against every value they allow. `tests/linear_margin_bounds.rs` leaves
+up to five bits of each number open, goes through all completions, works the score out again in
+whole numbers and compares: the bounds are exactly the smallest and the largest score, and an
+answer is only given if all completions agree. An error bound can't be handed over: only bits that
+were compared with their source narrow a value.
+
+`tests/linear_margin_costs.rs` measures the largest probe in processes of their own, among them the
+worst case in which sixteen probes need all 24 steps, and counts how often more bits are needed. A
+threshold next to the score needs every bit, and then the steps together cost more bytes than the
+raw values. So whoever can push the actor's states towards a threshold can make each review as
+expensive as it gets. The byte and coordinate limits of the monitor stop that, and a review that
+was stopped by them counts as unresolved, never as quiet.
+
 ## Bounded refinement is consumed by the effect path
 
 `RefinementMonitor` freezes up to sixteen probes, strictly increasing precision

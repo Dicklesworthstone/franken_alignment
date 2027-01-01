@@ -223,9 +223,10 @@ A separate 256-fact case checks conservative rendering of 16,384 weighted
 supports, overflow on an omitted contribution, atomic retry, and recovery of
 the exact two remaining paths after retractions. The unit test injects
 incorrect weights, prefix order, membership, width, precision and atom counts
-into the independent verifier.
+into the independent verifier. Another unit test spoils a finding that the engine keeps
+from cut to cut: the next cut is refused, unless it builds that finding anew.
 
-Nine tests in `standing_oversight_incremental.rs` add weighted joins, independent
+The tests in `standing_oversight_incremental.rs` add weighted joins, independent
 blocker multiplicities, same-ID replacement, final-batch width, idle coarsening
 and spill, hidden-support recovery, exact tuple hash collisions, both graph join
 directions and bounded index retention. Mixed histories compare all four queries
@@ -258,21 +259,33 @@ accepted.
 | the sender follows another model, codec, monitor, policy or calibration | refused |
 | both change their rules and a message under the old ones comes late | the engine rebuilds itself, the late message is refused |
 | after a crash the engine goes on from an older copy | refused until the missing cuts have come |
-| somebody still uses the result of the cut before | nobody can refuse a copy; `to_frontier_seq` says how old it is |
+| somebody still uses the result of the cut before | `require_current` refuses it and accepts the newest result. An old result under the newest number is refused if anything in it has changed since |
 | a message says that it is whole, but a deletion or an addition is missing or a weight is wrong | the engine often cannot know; the comparison with the source shows it, and a new engine from all facts of the source repairs it |
+
+`require_current` compares a receipt with what the engine has: the question, the rules, the
+number of the cut, the findings and their precision. Whoever never asks is not stopped.
+
+The engine keeps its findings in three ways, and the same faults happen to each: it refuses
+what is too wide, it computes everything anew, or it shortens the finding. With two supports
+as the limit, the last two happen all the time. A shortened finding must have the first two
+supports in order, the weight of all supports and the number of facts behind them.
 
 The last row is the limit of this design. The engine compares every cut with the batch
 evaluator, but on its own copy of the facts. If the copy is wrong, both agree on the wrong
 answer. Only a comparison with the source finds that.
 
-With `--nocapture` the test prints one `fa.oversight-campaign/1` line for each query, with
-the number of faults made, refused, accepted and followed by a difference, and one
-`fa.oversight-costs/1` line: the time on the clock and on a processor for following one
-cut, for the batch evaluator alone, for starting again from all facts and for a rebuild
-under new rules, and the bytes that the engine and the batch evaluator estimate for
-themselves. Following a cut includes the batch evaluation, so it cannot be cheaper.
+With `--nocapture` the test prints one `fa.oversight-campaign/2` line for each query: how many
+results were compared, how many of them were different (the test demands none), and the number
+of faults made, refused, accepted and followed by a difference.
 
-The source is a random generator with 160 fact IDs over 12 nodes, not a real feed.
+One `fa.oversight-costs/2` line for each query and size gives the time on the clock and on a
+processor for following one cut, for the batch evaluator alone, for starting again from all
+facts and for a rebuild under new rules. Following a cut includes the batch evaluation, so it
+cannot be cheaper. One `fa.oversight-memory/1` line for each query and kind of work gives the
+memory that a process of its own needed at its peak, next to the engine's own estimate.
+
+The source is a random generator over 12 nodes, not a real feed. The faults happen among 160
+facts, the costs are measured with 160 and with 512, as many as there may be.
 
 ## Observe a named source and protected sink across cuts
 
