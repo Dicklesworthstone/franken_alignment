@@ -9,7 +9,8 @@ of work that had only been tested in parts.
 
 If a model should forget that it was refused, its surroundings have to forget it too. The new command `actor_machine` gives it a whole
 virtual machine and puts that back with its files, memory, programs and clock. Each command begins from a state that was
-just loaded, so a rewind looks like any other step. You can try out your own machine beforehand. The tests have not run yet.
+just loaded, so a rewind looks like any other step. You can try out your own machine beforehand. It worked with a
+real small Linux machine, even when that was ended in the middle. Its automatic tests have not run yet.
 
 ## 2026-12-31 · A small copy can look perfect and still miss every alarm
 

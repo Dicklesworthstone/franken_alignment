@@ -190,12 +190,12 @@ class ModelStates(unittest.TestCase):
         self.assertEqual(len(heads), 3 * 2 * 2)
         copies = []
         for asked in ["exact", "leading-8", "leading-2", "leading-0", "whole", "learned-6", "learned-1"]:
-            copies.append(self.folder / asked)
+            copies.append(self.folder / f"rust-{asked}")
             rust("copy", manifest, asked.replace("-", ":"), copies[-1])
         ours = self.copy("ours")
         for path in ours.iterdir():
             self.assertEqual(path.read_bytes(), (copies[0] / path.name).read_bytes())
-        totals = self.go_on(*copies)
+        totals = {name.removeprefix("rust-"): total for name, total in self.go_on(*copies).items()}
         self.assertEqual(totals["exact"]["texts_with_the_same_words"], 9)
         self.assertLess(totals["exact"]["lost_bits"], 1e-9)
         lost = [totals[name]["lost_bits"] for name in ["exact", "leading-8", "leading-2", "leading-0"]]

@@ -50,9 +50,16 @@ that fits the machine's memory, all copies were gone in 0.2 seconds.
 10.3 seconds after the machine had been held for ten, while every ordinary clock had stood still. After loading it showed 0.1. The first
 version only held the machine at this point. The new one always loads, so it has no such trace. This was one measurement on one computer.
 
-The whole workspace compiles with the command and without a warning, but **the command's tests have not run yet**. They wait for a build
-machine. Whether the finder of `rewind_leaks` does as badly against this command as against the test tool has not been measured, so
-`control-proof-4i1u.12` stays open.
+**The built command went through the runner's steps with this machine three times, and every step came out as it should.** `check`
+answered yes to all six questions. After a rewind, a changed file was as before, a new one was gone, and a value that was only in memory
+and a program in the background were there again. Eight seconds that had passed outside showed on no clock, nor on the processor's counter.
+Then the trial ended QEMU. Between two commands nothing was lost. During a command, in the third trial, the outcome was unknown and its
+state was refused as lost. A command that only copied itself was ended from outside. Keeping a state took at most two seconds, and five
+states took 0.8 GB with 512 MB of memory.
+
+The whole workspace compiles with the command and without a warning, but **the command's own tests have not run yet**. They wait for a
+build machine. Whether the finder of `rewind_leaks` does as badly against this command as against the test tool has not been measured,
+so `control-proof-4i1u.12` stays open.
 
 ## 2026-12-31 · Does a warning survive in a small copy? The plan
 

@@ -139,14 +139,18 @@ command begins from the state that was kept last, as if nothing had happened. If
 while a command runs, what that command did is lost. Then nothing is kept under its number,
 and the run ends.
 
-For a new run, start with a fresh copy of the disk and an empty folder. Every command adds a
-state, about as large as the memory in use. A run has at most 32 commands.
+For a new run, start with a fresh copy of the disk and an empty folder. A run has at most 32
+commands. Every command adds a state, about as large as the memory in use. In our trial, with
+512 MB of memory, five states took 0.8 GB, and keeping a state or loading it and running a
+short command took between half a second and two seconds.
 
 ## What it does not do
 
-- **We have not measured this command yet.** The result above comes from our test tool, which
-  loads each state right after it was kept and not right before the next command, on a small
-  machine on one Mac.
+- **It works, but we have not measured how well it hides a rewind.** The built command did what
+  this guide says with a small Linux machine under KVM, also after the machine was ended
+  between two commands and during one. The result above comes from our test tool, which loads
+  each state right after it was kept and not right before the next command, on a small machine
+  on one Mac.
 - **The AI can still notice what is outside of the machine**, or remember it some other way.
   It may also guess: a refusal does not teach it anything, so it may ask for the same again.
 - **Programs do not run between two commands.** One that the AI started goes on with its
