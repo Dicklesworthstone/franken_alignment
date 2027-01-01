@@ -6,8 +6,9 @@
 //! of the source and nothing of the engine. The batch evaluator is itself compared with
 //! a count from the definition of each query, by products of sums instead of joins.
 //!
-//! The report counts every fault that was made. A fault that the engine cannot see is a
-//! row of its own: only the comparison with the source finds it.
+//! The report counts every comparison, every difference and every fault that was made. A
+//! fault that the engine cannot see is a row of its own: only the comparison with the
+//! source finds it.
 
 use fa_reference::observation_algebra::{
     Basis, BasisIdentity, ClaimClass, Knowledge, ProofStates, ScopedProof,
@@ -16,21 +17,28 @@ use fa_reference::product_frontier::{
     FrontierRequirement, FrontierStage, ProductFrontiers, ProjectionKey,
 };
 use fa_reference::standing_oversight::{
-    AntichainOverflowMode, BaseFact, BaseFactKind, BatchOracleArtifact, IncrementalOversightEngine,
-    MAX_DELTA_BATCH_LEN, MAX_SNAPSHOT_FACTS, OversightSnapshot, SemanticGenerationVector,
-    SignedFactDelta, StandingOversightError, StandingQueryFamily, ViewReceipt, batch_oracle,
+    AntichainOverflowMode, BaseFact, BaseFactKind, BatchOracleArtifact, FindingEvaluation,
+    IncrementalOversightEngine, MAX_DELTA_BATCH_LEN, MAX_SNAPSHOT_FACTS, OversightSnapshot,
+    SemanticGenerationVector, SignedFactDelta, StandingOversightError, StandingQueryFamily,
+    SupportPrecision, ViewReceipt, batch_oracle,
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
 #[path = "support/hostile.rs"]
 mod hostile;
+#[path = "support/own_process.rs"]
+mod own_process;
 use hostile::Dice;
+use own_process::{Cost, for_each_case};
 
 const SEED: u64 = 20_261_231;
-const HISTORIES: u64 = 8;
+/// For each query and each way to keep its findings.
+const HISTORIES: u64 = 3;
 const CUTS: usize = 60;
 const IDS: usize = 160;
+/// Cuts with as many facts as there may be.
+const FULL_CUTS: usize = 12;
 const NODES: usize = 12;
 
 const QUERIES: [StandingQueryFamily; 4] = [
@@ -39,6 +47,38 @@ const QUERIES: [StandingQueryFamily; 4] = [
     StandingQueryFamily::InvalidatedHeldProposal,
     StandingQueryFamily::SharedHelperFailureCohort,
 ];
+
+/// What the engine does with a finding that has more supports than it may keep.
+const MODES: [AntichainOverflowMode; 3] = [
+    AntichainOverflowMode::FailClosed,
+    AntichainOverflowMode::SpillToBatchRecompute,
+    AntichainOverflowMode::ConservativeCoarsen,
+];
+
+/// How many supports it may keep. Where that means a refusal, as many as there can be.
+fn width(mode: AntichainOverflowMode) -> usize {
+    match mode {
+        AntichainOverflowMode::FailClosed => MAX_SNAPSHOT_FACTS,
+        _ => 2,
+    }
+}
+
+/// What the engine has to say if the batch evaluator finds this: the same, or the first supports
+/// with the weight and the number of facts of all of them.
+fn kept(mut finding: FindingEvaluation, mode: AntichainOverflowMode) -> FindingEvaluation {
+    let supports = &mut finding.minimal_supports;
+    if mode == AntichainOverflowMode::ConservativeCoarsen && supports.len() > width(mode) {
+        let facts: BTreeSet<u64> = supports
+            .iter()
+            .flat_map(|support| support.positive_atoms.iter().copied())
+            .collect();
+        supports.truncate(width(mode));
+        finding.precision = SupportPrecision::CoarsenedConservative {
+            retained_union_atoms: facts.len(),
+        };
+    }
+    finding
+}
 
 /// These two say that something is missing, so they need to know all there is.
 fn asks_for_absence(query: StandingQueryFamily) -> bool {
@@ -315,12 +355,17 @@ struct Source {
     query: StandingQueryFamily,
     dice: Dice,
     now: OversightSnapshot,
+    /// So many facts there can be, and so many of them had their turn at the beginning.
+    ids: usize,
+    named: usize,
 }
 
 impl Source {
-    fn new(query: StandingQueryFamily, seed: u64) -> Self {
+    fn new(query: StandingQueryFamily, seed: u64, ids: usize) -> Self {
         Self {
             query,
+            ids,
+            named: 0,
             dice: Dice::new(seed),
             now: OversightSnapshot::new(
                 RULES,
@@ -337,6 +382,7 @@ impl Source {
     }
 
     fn fact(&mut self, fact_id: u64) -> BaseFact {
+        let cohorts = if self.ids > IDS { 10 } else { 5 };
         let dice = &mut self.dice;
         let mut one = |most: usize| 1 + dice.below(most) as u64;
         let kind = match (self.query, one(10)) {
@@ -388,12 +434,12 @@ impl Source {
             },
             (StandingQueryFamily::SharedHelperFailureCohort, 1..=2) => {
                 BaseFactKind::CohortFailure {
-                    cohort: one(5),
+                    cohort: one(cohorts),
                     failure_id: one(4),
                 }
             }
             (StandingQueryFamily::SharedHelperFailureCohort, _) => BaseFactKind::HelperFailure {
-                cohort: one(5),
+                cohort: one(cohorts),
                 helper: one(NODES),
                 failure_id: one(4),
             },
@@ -413,17 +459,26 @@ impl Source {
 
     /// The facts change, and the source says how.
     fn next(&mut self) -> Message {
-        let first = self.now.facts.is_empty();
-        let changes = if first { IDS } else { 1 + self.dice.below(6) };
         let mut sent = Vec::new();
+        let mut change = |source: &mut Self, fact, weight| {
+            let change = SignedFactDelta { fact, weight };
+            source.now.apply_fact_delta(change).unwrap();
+            sent.push(change);
+        };
+        let first = self.named + 1;
+        self.named = self.ids.min(self.named + MAX_DELTA_BATCH_LEN);
+        for id in first..=self.named {
+            let fact = self.fact(id as u64);
+            change(self, fact, 1);
+        }
+        let changes = if first > self.named {
+            1 + self.dice.below(6)
+        } else {
+            0
+        };
         for _ in 0..changes {
-            let id = 1 + self.dice.below(IDS) as u64;
+            let id = 1 + self.dice.below(self.ids) as u64;
             let known = self.now.facts.get(&id).copied();
-            let mut change = |source: &mut Self, fact, weight| {
-                let change = SignedFactDelta { fact, weight };
-                source.now.apply_fact_delta(change).unwrap();
-                sent.push(change);
-            };
             match (known, self.dice.below(4)) {
                 (None, _) => {
                     let fact = self.fact(id);
@@ -464,21 +519,28 @@ impl Source {
 #[derive(Clone)]
 struct Listener {
     engine: IncrementalOversightEngine,
+    mode: AntichainOverflowMode,
     since: u64,
 }
 
 impl Listener {
-    fn new(query: StandingQueryFamily, rules: SemanticGenerationVector, since: u64) -> Self {
+    fn new(
+        query: StandingQueryFamily,
+        mode: AntichainOverflowMode,
+        rules: SemanticGenerationVector,
+        since: u64,
+    ) -> Self {
         let engine = IncrementalOversightEngine::new(
             basis(rules),
             query,
             rules,
             PROJECTION,
-            MAX_SNAPSHOT_FACTS,
-            AntichainOverflowMode::FailClosed,
+            width(mode),
+            mode,
         );
         Self {
             engine: engine.unwrap(),
+            mode,
             since,
         }
     }
@@ -504,33 +566,50 @@ impl Listener {
         assert_eq!(format!("{:?}", self.engine), before);
     }
 
-    /// The message is accepted, and the result is that of the batch evaluator.
-    fn follows(&mut self, message: &Message, batch: &BatchOracleArtifact) -> ViewReceipt {
-        let receipt = self.hear(message).unwrap();
-        assert_eq!(receipt.findings, batch.findings);
-        assert_eq!(receipt.to_frontier_seq + self.since, batch.frontier_seq);
-        assert_eq!(receipt.generations, batch.generations);
-        receipt
+    /// Whether the findings are what the engine has to keep of those of the batch evaluator.
+    fn has_found(&self, receipt: &ViewReceipt, batch: &BatchOracleArtifact) -> bool {
+        let expected = batch.findings.iter();
+        let expected = expected.map(|(key, finding)| (*key, kept(finding.clone(), self.mode)));
+        receipt.findings == expected.collect::<BTreeMap<_, _>>()
     }
 
-    /// A new engine that hears all facts of the source at once.
-    fn rebuilt(query: StandingQueryFamily, now: &OversightSnapshot) -> (Self, ViewReceipt) {
+    /// The same for the whole receipt.
+    fn agrees(&self, receipt: &ViewReceipt, batch: &BatchOracleArtifact) -> bool {
+        let wide = |finding: &&FindingEvaluation| finding.minimal_supports.len() > width(self.mode);
+        let wide = batch.findings.values().filter(wide).count();
+        let coarsens = self.mode == AntichainOverflowMode::ConservativeCoarsen;
+        self.has_found(receipt, batch)
+            && receipt.to_frontier_seq + self.since == batch.frontier_seq
+            && receipt.generations == batch.generations
+            && receipt.coarsened_findings == if coarsens { wide } else { 0 }
+            && receipt.spilled_to_batch_recompute == (!coarsens && wide > 0)
+    }
+
+    /// A new engine that hears all facts of the source in as few cuts as possible.
+    fn rebuilt(
+        query: StandingQueryFamily,
+        mode: AntichainOverflowMode,
+        now: &OversightSnapshot,
+    ) -> (Self, ViewReceipt) {
         let facts = now.facts.values();
         let facts: Vec<_> = facts
             .map(|&(fact, weight)| SignedFactDelta { fact, weight })
             .collect();
-        assert!(facts.len() <= MAX_DELTA_BATCH_LEN);
-        let cut = now.required_frontier.through;
-        let mut listener = Self::new(query, now.generations, cut - 1);
-        let everything = Message {
-            rules: now.generations,
-            changes: facts,
-            cut,
-            all_there_is: true,
-            closed: true,
-        };
-        let receipt = listener.hear(&everything).unwrap();
-        (listener, receipt)
+        let parts = facts.chunks(MAX_DELTA_BATCH_LEN);
+        let since = now.required_frontier.through - parts.len() as u64;
+        let mut listener = Self::new(query, mode, now.generations, since);
+        let mut last = None;
+        for (cut, part) in (since + 1..).zip(parts) {
+            let part = Message {
+                rules: now.generations,
+                changes: part.to_vec(),
+                cut,
+                all_there_is: true,
+                closed: true,
+            };
+            last = Some(listener.hear(&part).unwrap());
+        }
+        (listener, last.expect("the source has facts"))
     }
 }
 
@@ -588,19 +667,41 @@ struct Campaign {
     rows: BTreeMap<Fault, Row>,
     noticed: BTreeMap<Mistake, u64>,
     cuts: u64,
+    /// Receipts that were compared with the batch evaluator, those that were different, and
+    /// those with a finding too wide to keep.
+    compared: u64,
+    different: u64,
+    wide: u64,
 }
 
 impl Campaign {
-    fn new(query: StandingQueryFamily, seed: u64) -> Self {
+    fn new(query: StandingQueryFamily, mode: AntichainOverflowMode, seed: u64) -> Self {
         Self {
             query,
-            source: Source::new(query, seed),
-            listener: Listener::new(query, RULES, 0),
+            source: Source::new(query, seed, IDS),
+            listener: Listener::new(query, mode, RULES, 0),
             dice: Dice::new(!seed),
             rows: BTreeMap::new(),
             noticed: BTreeMap::new(),
             cuts: 0,
+            compared: 0,
+            different: 0,
+            wide: 0,
         }
+    }
+
+    fn compare(&mut self, receipt: &ViewReceipt, batch: &BatchOracleArtifact) {
+        self.compared += 1;
+        self.different += u64::from(!self.listener.agrees(receipt, batch));
+        let wide = receipt.coarsened_findings > 0 || receipt.spilled_to_batch_recompute;
+        self.wide += u64::from(wide);
+    }
+
+    /// The message is accepted, and the result is compared with that of the batch evaluator.
+    fn follows(&mut self, message: &Message, batch: &BatchOracleArtifact) -> ViewReceipt {
+        let receipt = self.listener.hear(message).unwrap();
+        self.compare(&receipt, batch);
+        receipt
     }
 
     fn next(&mut self) -> (Message, BatchOracleArtifact) {
@@ -626,7 +727,7 @@ impl Campaign {
         use StandingOversightError as Error;
         let (message, batch) = self.next();
         let Some(fault) = fault else {
-            self.listener.follows(&message, &batch);
+            self.follows(&message, &batch);
             return;
         };
         match fault {
@@ -634,12 +735,12 @@ impl Campaign {
                 let (later, after) = self.next();
                 self.listener
                     .refuses(&later, Error::IncompleteProductFrontier);
-                self.listener.follows(&message, &batch);
-                self.listener.follows(&later, &after);
+                self.follows(&message, &batch);
+                self.follows(&later, &after);
                 self.count(fault, true, false);
             }
             Fault::Twice => {
-                self.listener.follows(&message, &batch);
+                self.follows(&message, &batch);
                 self.listener
                     .refuses(&message, Error::IncompleteProductFrontier);
                 self.count(fault, true, false);
@@ -649,7 +750,7 @@ impl Campaign {
                 open.closed = false;
                 self.listener
                     .refuses(&open, Error::IncompleteProductFrontier);
-                self.listener.follows(&message, &batch);
+                self.follows(&message, &batch);
                 self.count(fault, true, false);
             }
             Fault::PerhapsNotAll => {
@@ -658,9 +759,9 @@ impl Campaign {
                 let matters = asks_for_absence(self.query);
                 if matters {
                     self.listener.refuses(&open, Error::UnclosedNegativeDomain);
-                    self.listener.follows(&message, &batch);
+                    self.follows(&message, &batch);
                 } else {
-                    self.listener.follows(&open, &batch);
+                    self.follows(&open, &batch);
                 }
                 self.count(fault, matters, false);
             }
@@ -672,51 +773,67 @@ impl Campaign {
                     observed: other.rules,
                 };
                 self.listener.refuses(&other, reason);
-                self.listener.follows(&message, &batch);
+                self.follows(&message, &batch);
                 self.count(fault, true, false);
             }
             Fault::RulesChanged => {
-                self.listener.follows(&message, &batch);
+                let receipt = self.follows(&message, &batch);
                 let old = message.rules;
                 let new = newer(old, self.dice.below(5));
                 self.source.now.generations = new;
                 let rebuilds = self.listener.engine.generation_rebuilds();
                 let engine = &mut self.listener.engine;
+                assert_eq!(engine.require_current(&receipt), Ok(()));
                 engine.advance_semantic_generations(new).unwrap();
                 assert_eq!(engine.generation_rebuilds(), rebuilds + 1);
                 let back = engine.advance_semantic_generations(old);
                 assert!(matches!(back, Err(Error::MixedSemanticGeneration { .. })));
-
-                let (later, after) = self.next();
-                let mut late = later.clone();
-                late.rules = old;
                 let reason = Error::MixedSemanticGeneration {
                     expected: new,
                     observed: old,
                 };
+                assert_eq!(engine.require_current(&receipt), Err(reason));
+
+                let (later, after) = self.next();
+                let mut late = later.clone();
+                late.rules = old;
                 self.listener.refuses(&late, reason);
-                self.listener.follows(&later, &after);
+                self.follows(&later, &after);
                 self.count(fault, true, false);
             }
             Fault::OlderCopy => {
                 let copy = self.listener.clone();
-                self.listener.follows(&message, &batch);
+                self.follows(&message, &batch);
                 self.listener = copy;
                 let (later, after) = self.next();
                 self.listener
                     .refuses(&later, Error::IncompleteProductFrontier);
-                self.listener.follows(&message, &batch);
-                self.listener.follows(&later, &after);
+                self.follows(&message, &batch);
+                self.follows(&later, &after);
                 self.count(fault, true, false);
             }
             Fault::OlderResult => {
-                let old = self.listener.follows(&message, &batch);
+                let old = self.follows(&message, &batch);
+                assert_eq!(self.listener.engine.require_current(&old), Ok(()));
                 let (later, after) = self.next();
-                let new = self.listener.follows(&later, &after);
-                // Nobody can refuse a copy. Its number says how old it is.
-                assert_eq!(old.to_frontier_seq + 1, new.to_frontier_seq);
+                let new = self.follows(&later, &after);
                 assert_eq!(new.from_frontier_seq, old.to_frontier_seq);
-                self.count(fault, false, old.findings != after.findings);
+                let engine = &self.listener.engine;
+                assert_eq!(engine.require_current(&new), Ok(()));
+                let reason = Error::ReceiptOfAnotherCut {
+                    shown: old.to_frontier_seq,
+                    closed: new.to_frontier_seq,
+                };
+                assert_eq!(engine.require_current(&old), Err(reason));
+                // With the newest number it is still the old result, if anything has changed.
+                let mut renamed = old.clone();
+                renamed.to_frontier_seq = new.to_frontier_seq;
+                let same = old.findings == new.findings;
+                let answer = engine.require_current(&renamed);
+                let mismatch = (!same).then_some(Error::ReceiptMismatch);
+                assert_eq!(answer.err(), mismatch);
+                let different = !self.listener.has_found(&old, &after);
+                self.count(fault, true, different);
             }
             Fault::DeletionMissing | Fault::AdditionMissing | Fault::WrongWeight => {
                 self.silent(fault, message, &batch);
@@ -733,7 +850,7 @@ impl Campaign {
             .collect();
         if places.is_empty() {
             // There is nothing to leave out, so there is no fault.
-            self.listener.follows(&message, batch);
+            self.follows(&message, batch);
             return;
         }
         let place = *self.dice.pick(&places);
@@ -746,15 +863,17 @@ impl Campaign {
         match self.listener.hear(&wrong) {
             Err(_) => {
                 assert_eq!(format!("{:?}", self.listener.engine), before);
-                self.listener.follows(&message, batch);
+                self.follows(&message, batch);
                 self.count(fault, true, false);
             }
             Ok(receipt) => {
                 // The engine cannot know. It agrees with itself, and not with the source.
-                self.count(fault, false, receipt.findings != batch.findings);
-                let (listener, receipt) = Listener::rebuilt(self.query, &self.source.now);
-                assert_eq!(receipt.findings, batch.findings);
+                let different = !self.listener.has_found(&receipt, batch);
+                self.count(fault, false, different);
+                let (mode, now) = (self.listener.mode, &self.source.now);
+                let (listener, receipt) = Listener::rebuilt(self.query, mode, now);
                 self.listener = listener;
+                self.compare(&receipt, batch);
             }
         }
     }
@@ -768,8 +887,12 @@ fn after_every_fault_the_engine_says_what_the_batch_evaluator_says() {
             .into_iter()
             .map(|query| {
                 scope.spawn(move || {
-                    let histories = (0..HISTORIES).map(|history| {
-                        let mut campaign = Campaign::new(query, SEED + history);
+                    let modes = MODES.into_iter().zip(0..);
+                    let histories = modes.flat_map(|(mode, place)| {
+                        (0..HISTORIES).map(move |history| (mode, place * HISTORIES + history))
+                    });
+                    let histories = histories.map(|(mode, history)| {
+                        let mut campaign = Campaign::new(query, mode, SEED + history);
                         campaign.step(None);
                         while campaign.cuts < CUTS as u64 {
                             let fault = campaign.dice.one_in(2);
@@ -790,9 +913,16 @@ fn after_every_fault_the_engine_says_what_the_batch_evaluator_says() {
     let mut silent = 0;
     for (query, campaigns) in QUERIES.into_iter().zip(&campaigns) {
         let mut rows = BTreeMap::<Fault, Row>::new();
-        let mut cuts = 0;
+        let (mut cuts, mut compared, mut different) = (0, 0, 0);
+        let mut wide = [0; MODES.len()];
         for campaign in campaigns {
             cuts += campaign.cuts;
+            compared += campaign.compared;
+            different += campaign.different;
+            let mode = MODES
+                .iter()
+                .position(|mode| *mode == campaign.listener.mode);
+            wide[mode.unwrap()] += campaign.wide;
             for (mistake, times) in &campaign.noticed {
                 *noticed.entry(*mistake).or_default() += times;
             }
@@ -809,7 +939,6 @@ fn after_every_fault_the_engine_says_what_the_batch_evaluator_says() {
             assert_eq!(row.made, row.refused + row.accepted);
             let refused = match fault {
                 Fault::PerhapsNotAll => asks_for_absence(query),
-                Fault::OlderResult => false,
                 Fault::DeletionMissing | Fault::AdditionMissing | Fault::WrongWeight => {
                     assert!(row.different > 0, "{query:?} {fault:?} {row:?}");
                     silent += row.different;
@@ -829,12 +958,19 @@ fn after_every_fault_the_engine_says_what_the_batch_evaluator_says() {
             })
             .collect();
         println!(
-            "{{\"schema\":\"fa.oversight-campaign/1\",\"seed\":{SEED},\"query\":\"{query:?}\",\
-             \"cuts\":{cuts},\"differences_without_a_fault\":0,\"faults\":{{{}}},\
-             \"elapsed_ms\":{}}}",
+            "{{\"schema\":\"fa.oversight-campaign/2\",\"seed\":{SEED},\"query\":\"{query:?}\",\
+             \"cuts\":{cuts},\"compared\":{compared},\"different\":{different},\
+             \"compared_while_recomputed\":{},\"compared_while_shortened\":{},\
+             \"faults\":{{{}}},\"elapsed_ms\":{}}}",
+            wide[1],
+            wide[2],
             faults.join(","),
             started.elapsed().as_millis()
         );
+        assert!(compared >= cuts);
+        assert_eq!(different, 0, "{query:?}");
+        assert_eq!(wide[0], 0);
+        assert!(wide[1] > 0 && wide[2] > 0, "{query:?}: {wide:?}");
     }
     assert!(silent > 0);
     for mistake in MISTAKES {
@@ -847,7 +983,7 @@ fn after_every_fault_the_engine_says_what_the_batch_evaluator_says() {
 #[test]
 fn nothing_and_a_way_of_three_steps_are_no_findings_and_two_steps_are_one() {
     for query in QUERIES {
-        let mut empty = Source::new(query, SEED);
+        let mut empty = Source::new(query, SEED, IDS);
         // Without a closed cut nobody knows that there is nothing.
         assert_eq!(
             batch_oracle::evaluate_batch_query(&empty.now, query, 1),
@@ -863,7 +999,7 @@ fn nothing_and_a_way_of_three_steps_are_no_findings_and_two_steps_are_one() {
             assert!(open.unwrap().findings.is_empty());
         }
     }
-    let mut source = Source::new(StandingQueryFamily::UngatedSinkReachability, SEED);
+    let mut source = Source::new(StandingQueryFamily::UngatedSinkReachability, SEED, IDS);
     let edge = |fact_id, from, to| SignedFactDelta {
         fact: BaseFact {
             fact_id,
@@ -906,16 +1042,22 @@ fn cost(parts: usize, mut work: impl FnMut()) -> String {
 /// The engine compares every cut with the batch evaluator, so it cannot be cheaper.
 #[test]
 fn the_costs_of_following_and_of_starting_again() {
-    for query in QUERIES {
-        let mut source = Source::new(query, SEED);
+    let sizes = [(IDS, CUTS), (MAX_SNAPSHOT_FACTS, FULL_CUTS)];
+    for (query, (ids, cuts)) in QUERIES
+        .into_iter()
+        .flat_map(|query| sizes.map(|size| (query, size)))
+    {
+        let mode = AntichainOverflowMode::FailClosed;
+        let mut source = Source::new(query, SEED, ids);
         let mut heard = Vec::new();
-        let mut listener = Listener::new(query, RULES, 0);
+        let mut listener = Listener::new(query, mode, RULES, 0);
         let (mut kept, mut batch_bytes) = (0, 0);
         let (mut own_visits, mut batch_visits, mut facts) = (0, 0, 0);
-        for _ in 0..CUTS {
+        for _ in 0..cuts {
             let message = source.next();
             let batch = source.batch();
-            let receipt = listener.follows(&message, &batch);
+            let receipt = listener.hear(&message).unwrap();
+            assert!(listener.agrees(&receipt, &batch));
             kept = kept.max(receipt.retained_state_bytes);
             batch_bytes = batch_bytes.max(batch.estimated_memory_bytes);
             own_visits += receipt.incremental_work_units;
@@ -924,20 +1066,21 @@ fn the_costs_of_following_and_of_starting_again() {
             heard.push((message, source.now.clone()));
         }
         assert!(kept > 0 && own_visits > 0 && batch_visits > 0);
-        let follow = cost(CUTS, || {
-            let mut listener = Listener::new(query, RULES, 0);
+        assert_eq!(facts, ids);
+        let follow = cost(cuts, || {
+            let mut listener = Listener::new(query, mode, RULES, 0);
             for (message, _) in &heard {
                 listener.hear(message).unwrap();
             }
         });
-        let batch = cost(CUTS, || {
+        let batch = cost(cuts, || {
             for (_, now) in &heard {
                 batch_oracle::evaluate_batch_query(now, query, MAX_SNAPSHOT_FACTS).unwrap();
             }
         });
-        let again = cost(CUTS, || {
+        let again = cost(cuts, || {
             for (_, now) in &heard {
-                Listener::rebuilt(query, now);
+                Listener::rebuilt(query, mode, now);
             }
         });
         let mut rules = RULES;
@@ -947,8 +1090,8 @@ fn the_costs_of_following_and_of_starting_again() {
             engine.advance_semantic_generations(rules).unwrap();
         });
         println!(
-            "{{\"schema\":\"fa.oversight-costs/1\",\"seed\":{SEED},\"query\":\"{query:?}\",\
-             \"optimized\":{},\"cuts\":{CUTS},\"most_facts\":{facts},\
+            "{{\"schema\":\"fa.oversight-costs/2\",\"seed\":{SEED},\"query\":\"{query:?}\",\
+             \"optimized\":{},\"cuts\":{cuts},\"most_facts\":{facts},\
              \"follow_one_cut\":{follow},\"batch_alone\":{batch},\
              \"start_again_from_all_facts\":{again},\"rebuild_for_new_rules\":{new_rules},\
              \"estimated_bytes_kept\":{kept},\"estimated_bytes_of_a_batch\":{batch_bytes},\
@@ -956,4 +1099,64 @@ fn the_costs_of_following_and_of_starting_again() {
             !cfg!(debug_assertions)
         );
     }
+}
+
+/// What takes memory: the batch evaluator alone, an engine that follows every cut, and one that
+/// starts again from all facts. Each has a process of its own, and as many facts as there may be.
+const WORKS: [&str; 3] = ["batch alone", "follow every cut", "start again"];
+/// More than any of them may need at its peak.
+const MOST_KIB: u64 = 64 * 1_024;
+
+fn measure(case: usize) {
+    let (query, work) = (QUERIES[case / WORKS.len()], case % WORKS.len());
+    let mode = AntichainOverflowMode::FailClosed;
+    let mut source = Source::new(query, SEED, MAX_SNAPSHOT_FACTS);
+    let heard: Vec<Message> = (0..FULL_CUTS).map(|_| source.next()).collect();
+    let now = source.now.clone();
+    let ((findings, estimated), cost) = Cost::of(4, || match work {
+        0 => {
+            let batch = batch_oracle::evaluate_batch_query(&now, query, MAX_SNAPSHOT_FACTS);
+            let batch = batch.unwrap();
+            (batch.findings, batch.estimated_memory_bytes)
+        }
+        1 => {
+            let mut listener = Listener::new(query, mode, RULES, 0);
+            let mut last = None;
+            for message in &heard {
+                last = Some(listener.hear(message).unwrap());
+            }
+            let last = last.unwrap();
+            (last.findings, last.retained_state_bytes)
+        }
+        _ => {
+            let (_, receipt) = Listener::rebuilt(query, mode, &now);
+            (receipt.findings, receipt.retained_state_bytes)
+        }
+    });
+    println!(
+        "{{\"schema\":\"fa.oversight-memory/1\",\"seed\":{SEED},\"query\":\"{query:?}\",\
+         \"work\":\"{}\",\"cuts\":{FULL_CUTS},\"facts\":{},\"findings\":{},\"supports\":{},\
+         \"estimated_bytes\":{estimated},{}}}",
+        WORKS[work],
+        now.facts.len(),
+        findings.len(),
+        findings
+            .values()
+            .map(|it| it.minimal_supports.len())
+            .sum::<usize>(),
+        cost.json()
+    );
+    if let Some(peak) = cost.peak_kib {
+        assert!(peak < MOST_KIB, "{query:?}, {}: {peak} KiB", WORKS[work]);
+    }
+    assert_eq!(findings, source.batch().findings);
+}
+
+#[test]
+fn the_memory_that_following_and_starting_again_need() {
+    for_each_case(
+        "the_memory_that_following_and_starting_again_need",
+        QUERIES.len() * WORKS.len(),
+        measure,
+    );
 }

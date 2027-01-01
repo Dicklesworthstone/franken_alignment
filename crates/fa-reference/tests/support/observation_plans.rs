@@ -9,8 +9,9 @@ use fa_reference::{
         MAX_OPERATOR_CANDIDATES, MAX_OPERATOR_DECODED_BYTES, MAX_OPERATOR_FRONTIERS,
         MAX_OPERATOR_INPUTS, MAX_OPERATOR_OUTPUTS, MAX_OPERATOR_WITNESSES, ObjectDeclaration,
         Obligation, ObligationKind, ObservationRequirement, OperatorContext, PrivacyLabel,
-        PrivacyRestrictions, ProjectionSpec, ProofStates, ReadWitness, RequirementClass,
-        ResourceEnvelope, ScopedProof, UncertaintyClass, WitnessSet,
+        PrivacyRestrictions, ProjectionSpec, ProofStates, ReadWitness, RegisteredLaw,
+        RegisteredLaws, RequirementClass, ResourceEnvelope, ScopedProof, UncertaintyClass,
+        WitnessSet,
         physical_plan::{CaptureRoute, PhysicalOperatorKind, PhysicalPlan, PhysicalPlanNode},
         plan_run::PlanSource,
     },
@@ -27,6 +28,8 @@ use std::collections::BTreeMap;
 pub const CLOSED_STREAM: u64 = 17;
 /// Only message 1 of this stream has arrived, and it is still open.
 pub const OPEN_STREAM: u64 = 18;
+/// This stream had one message and was closed after it.
+pub const SHORT_STREAM: u64 = 19;
 pub const SOURCE_GENERATION: u64 = 29;
 pub const MARKER_GENERATION: u64 = 43;
 pub const PRESENT_KEY: u64 = 61;
@@ -143,32 +146,56 @@ pub fn closed_requirement() -> FrontierRequirement {
     }
 }
 
-/// Asks for one message more than has arrived.
+/// Asks for the only message of the short stream, and for its end.
+pub fn short_requirement() -> FrontierRequirement {
+    FrontierRequirement {
+        key: key(SHORT_STREAM),
+        through: 1,
+        ..closed_requirement()
+    }
+}
+
+/// Asks for one message more than has arrived, and for the end after it.
 pub fn open_requirement() -> FrontierRequirement {
     FrontierRequirement {
         key: key(OPEN_STREAM),
         stage: FrontierStage::Captured,
         through: 2,
-        closure: None,
+        closure: Some(MARKER_GENERATION),
     }
 }
 
-/// Asks for the message that has arrived.
+/// Asks for the message that has arrived, and not for the end.
 pub fn arrived_requirement() -> FrontierRequirement {
     FrontierRequirement {
         through: 1,
+        closure: None,
         ..open_requirement()
     }
 }
 
 pub fn frontiers() -> ProductFrontiers {
-    let mut frontiers = ProductFrontiers::new(2, 8).expect("bounded frontiers");
-    for sequence in 1..=5 {
+    let mut frontiers = ProductFrontiers::new(3, 8).expect("bounded frontiers");
+    for stage in [FrontierStage::Captured, FrontierStage::Authenticated] {
+        for sequence in 1..=5 {
+            frontiers
+                .accept(key(CLOSED_STREAM), stage, sequence)
+                .expect("next message");
+        }
         frontiers
-            .accept(key(CLOSED_STREAM), FrontierStage::Authenticated, sequence)
-            .expect("next message");
+            .accept(key(SHORT_STREAM), stage, 1)
+            .expect("only message");
     }
-    frontiers.record_close(marker()).expect("the end arrived");
+    for end in [
+        marker(),
+        TrustedClosingMarker {
+            key: key(SHORT_STREAM),
+            final_sequence: 1,
+            ..marker()
+        },
+    ] {
+        frontiers.record_close(end).expect("the end arrived");
+    }
     frontiers
         .accept(key(OPEN_STREAM), FrontierStage::Captured, 1)
         .expect("first message");
@@ -200,6 +227,22 @@ pub fn snapshot() -> WitnessSnapshot {
     .expect("closed snapshot")
 }
 
+/// Every law that the steps below use, and a second one for decoding.
+pub fn laws() -> RegisteredLaws {
+    RegisteredLaws::new(vec![
+        RegisteredLaw::Verifies(
+            LawDeclaration::new(41, SOURCE_GENERATION, 4, 3).expect("verifier law"),
+        ),
+        RegisteredLaw::Refines(LawDeclaration::new(61, 4, 4, 3).expect("refinement law")),
+        RegisteredLaw::Decodes(lossless()),
+        RegisteredLaw::Decodes(DecodeLaw::RegisteredLossless(
+            LawDeclaration::new(52, 7, 4, 3).expect("another lossless law"),
+        )),
+        RegisteredLaw::Decodes(lossy()),
+    ])
+    .expect("a few laws")
+}
+
 /// A plan whose last step is the result.
 pub fn plan(steps: Vec<Step>) -> PhysicalPlan {
     let root = steps.len() - 1;
@@ -227,6 +270,7 @@ pub fn plan(steps: Vec<Step>) -> PhysicalPlan {
         .expect("every kind"),
         allowed_privacy: PrivacyRestrictions::new((1..=9).map(label).collect())
             .expect("nine labels"),
+        laws: laws(),
         frontiers: frontiers(),
         total_envelope: envelope(MAX_OPERATOR_BYTES, MAX_OPERATOR_CANDIDATES),
     }
@@ -269,12 +313,14 @@ pub fn projection(input: usize, source: u64) -> Step {
     )
 }
 
+/// Says that the stream is closed if its end has arrived.
 pub fn prefix(input: usize, requirement: FrontierRequirement) -> Step {
     (
         PhysicalOperatorKind::RequirePrefix {
             input,
             requirement,
-            claim_closed_prefix: requirement.closure.is_some(),
+            claim_closed_prefix: requirement.stage == FrontierStage::Authenticated
+                && frontiers().ends_there(requirement),
         },
         context(RequirementClass::Prefix, EXACT, &[], &[2]),
     )
@@ -311,6 +357,13 @@ pub fn checkpoint(input: usize, object_id: u64, law: DecodeLaw) -> Step {
 
 pub fn lossless() -> DecodeLaw {
     DecodeLaw::RegisteredLossless(LawDeclaration::new(51, 7, 4, 3).expect("lossless law"))
+}
+
+pub fn lossy() -> DecodeLaw {
+    DecodeLaw::Lossy {
+        profile_id: 3,
+        error_bound_id: 99,
+    }
 }
 
 pub fn refinement(parent: usize) -> Step {
@@ -504,6 +557,8 @@ pub struct Lab {
     pub margins: BTreeMap<u64, i64>,
     /// Shows the judge what was read by then, so that the view depends on the order of the steps.
     pub judge_sees_reads: bool,
+    /// There is a judge only as long as nothing else has been read.
+    pub judge_leaves: bool,
     pub reads: Vec<Read>,
 }
 
@@ -601,6 +656,9 @@ impl PlanSource for Lab {
     }
 
     fn judge_input(&mut self, profile_id: u64, bytes: usize) -> Option<ActualHelperInput> {
+        if self.judge_leaves && !self.reads.is_empty() {
+            return None;
+        }
         let shown = if self.judge_sees_reads {
             u8::try_from(self.reads.len()).ok()?
         } else {

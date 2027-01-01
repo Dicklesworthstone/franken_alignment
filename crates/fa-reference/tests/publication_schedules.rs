@@ -1,4 +1,4 @@
-//! Seventeen kinds of change between the judges' word and the publication, at every
+//! Eighteen kinds of change between the judges' word and the publication, at every
 //! moment in between, alone and in pairs, against the durable service.
 //!
 //! The judges said yes to one action on one state of the world. [`stops`] says for
@@ -9,6 +9,8 @@
 #![cfg(unix)]
 #[path = "support/file_oversight.rs"]
 mod fixture;
+#[path = "support/own_process.rs"]
+mod own_process;
 
 use fa_reference::Snapshot;
 use fa_reference::action::consequence::delivery::persistent::governance::PolicyUpdate;
@@ -69,8 +71,10 @@ enum Change {
     Stopped,
     /// The service starts again from its file.
     Restarted,
-    /// More time than the person's yes is good for.
+    /// More time than the person's yes is good for,
     TimePasses,
+    /// or than the action itself has.
+    DeadlinePasses,
     /// The judges decide about another request.
     OtherDecision,
     /// The keys for this action are tried on another one.
@@ -78,7 +82,7 @@ enum Change {
 }
 use Change::*;
 
-const CHANGES: [Change; 17] = [
+const CHANGES: [Change; 18] = [
     Unrelated,
     Rewritten,
     PutBack,
@@ -94,6 +98,7 @@ const CHANGES: [Change; 17] = [
     Stopped,
     Restarted,
     TimePasses,
+    DeadlinePasses,
     OtherDecision,
     Swapped,
 ];
@@ -113,7 +118,9 @@ fn stops(change: Change, before: usize) -> bool {
     match change {
         Unrelated | Swapped => false,
         Rewritten | PutBack | Removed | Appeared | OtherModel | Unseen | OtherView
-        | OtherMeaning | NewPolicy | Stopped | Restarted => before <= BEFORE_PUBLICATION,
+        | OtherMeaning | NewPolicy | Stopped | Restarted | DeadlinePasses => {
+            before <= BEFORE_PUBLICATION
+        }
         // What has been sent cannot be called back by withdrawing a yes to it.
         Cancelled => before <= BEFORE_DISPATCH,
         PersonWithdraws => before == BEFORE_DISPATCH,
@@ -237,18 +244,32 @@ struct Service {
     swapped: FrozenAction,
     profile: FileOversightProfile,
     root: Directory,
+    /// How many ticks the person's yes is good for.
+    yes_lasts: u64,
+    /// Whether the last publication came after the time of its yes or of its action.
+    too_late: bool,
 }
 
 const PAYLOAD: &[u8] = b"visible";
+/// The ticks that every action here has, from its proposal on.
+const ACTION_LASTS: u64 = 100;
 
 impl Service {
     fn new() -> Self {
         Self::with(profile())
     }
 
+    /// The person's yes is good for as long as the action has time.
+    fn with_a_long_yes(mut profile: FileOversightProfile) -> Self {
+        profile.human.max_validity_ticks = ACTION_LASTS;
+        let mut service = Self::with(profile);
+        service.yes_lasts = ACTION_LASTS;
+        service
+    }
+
     fn with(profile: FileOversightProfile) -> Self {
         let limits = PublicationLimits {
-            bindings: 16,
+            bindings: 64,
             validation: RefinementBudget {
                 steps: 10_000,
                 value_bytes: 1_048_576,
@@ -273,6 +294,8 @@ impl Service {
             swapped,
             profile,
             root,
+            yes_lasts: 30,
+            too_late: false,
         }
     }
 
@@ -330,7 +353,7 @@ impl Service {
                 case.automatic = Some(host.authorize(host.revision(), case.id, &current, state)?);
             }
             1 => {
-                let until = ElapsedTick(now.0 + 30);
+                let until = ElapsedTick(now.0 + self.yes_lasts);
                 let asked = host.request_human_approval(
                     host.revision(),
                     case.id + 1_000,
@@ -356,6 +379,7 @@ impl Service {
             3 => {
                 let result =
                     host.publish_checked(host.revision(), case.id, Some(&current), state, now)?;
+                self.too_late = result.basis == PublicationBasis::DeadlineElapsed;
                 let refused = match result {
                     CheckedPublication {
                         outcome: EndpointOutcome::Executed { .. },
@@ -446,8 +470,12 @@ impl Service {
                 self.reviewer = reviewer;
                 self.tell_the_time()?;
             }
-            TimePasses => {
-                world.now += 31;
+            TimePasses | DeadlinePasses => {
+                world.now += if change == TimePasses {
+                    31
+                } else {
+                    ACTION_LASTS
+                };
                 self.tell_the_time()?;
             }
             OtherDecision => {
@@ -656,15 +684,36 @@ fn two_changes_in_every_order() {
 
 /// Actions that go out in each run of the costs.
 const EFFECTS: u64 = 4;
+/// The steps in which the service looks again.
+const LOOKS: [usize; 3] = [0, BEFORE_DISPATCH, BEFORE_PUBLICATION];
 
-/// What one attempt took: bytes of the history, what the last look compared, and the time of that
-/// look with the sending.
-#[derive(Clone, Copy)]
+/// What one attempt took.
+#[derive(Default)]
 struct Attempt {
+    /// Bytes that it added to the history.
     bytes: u64,
-    compared: RefinementBudget,
+    /// What each look compared.
+    compared: [RefinementBudget; 3],
+    /// The time of each step with a look.
+    steps: [Duration; 3],
     time: Duration,
-    last_look: Duration,
+    /// How long the service took to start again from its history, if it did.
+    start: Option<Duration>,
+    refused: Option<String>,
+}
+
+impl Attempt {
+    /// Steps and bytes that the looks compared.
+    fn work(&self) -> [u64; 2] {
+        let sum = |of: fn(&RefinementBudget) -> u64| self.compared.iter().map(of).sum();
+        [sum(|look| look.steps), sum(|look| look.value_bytes)]
+    }
+}
+
+/// Everything that was tried until one action went out. The last attempt is the one that did.
+struct Effect {
+    attacked: bool,
+    attempts: Vec<Attempt>,
 }
 
 fn history(root: &Directory) -> u64 {
@@ -673,67 +722,110 @@ fn history(root: &Directory) -> u64 {
 }
 
 /// The same actions in a service that does not look again.
-fn without_the_last_look() -> Vec<Attempt> {
+fn without_the_looks() -> Vec<Effect> {
     let root = Directory::new();
     let (mut host, reviewer) = fixture::create(&root);
-    (1..=EFFECTS)
-        .map(|id| {
-            let before = history(&root);
-            let started = Instant::now();
-            let keys = fixture::ready(&mut host, &reviewer, id, PAYLOAD);
-            fixture::dispatch(&mut host, &keys);
-            let sending = Instant::now();
-            host.publish(host.revision(), id).unwrap();
-            let last_look = sending.elapsed();
-            host.reconcile(host.revision(), id).unwrap();
-            Attempt {
-                bytes: history(&root) - before,
-                compared: RefinementBudget::default(),
-                time: started.elapsed(),
-                last_look,
-            }
-        })
-        .collect()
+    let effect = |id| {
+        let before = history(&root);
+        let begun = Instant::now();
+        let (action, inputs) = fixture::reviewed(&mut host, id, PAYLOAD);
+        let step = Instant::now();
+        let automatic = host
+            .authorize(host.revision(), id, &inputs, fixture::snapshot())
+            .unwrap();
+        let authorize = step.elapsed();
+        let request = host
+            .request_human_approval(host.revision(), id + 1_000, id, &inputs, ElapsedTick(31))
+            .unwrap();
+        let revision = host.revision();
+        let human = reviewer.approve(&mut host, revision, &request).unwrap();
+        let keys = fixture::Keys {
+            action,
+            inputs,
+            automatic,
+            human,
+            request,
+        };
+        let step = Instant::now();
+        fixture::dispatch(&mut host, &keys);
+        let dispatch = step.elapsed();
+        let step = Instant::now();
+        host.publish(host.revision(), id).unwrap();
+        let publish = step.elapsed();
+        host.reconcile(host.revision(), id).unwrap();
+        let attempt = Attempt {
+            bytes: history(&root) - before,
+            steps: [authorize, dispatch, publish],
+            time: begun.elapsed(),
+            ..Attempt::default()
+        };
+        Effect {
+            attacked: false,
+            attempts: vec![attempt],
+        }
+    };
+    (1..=EFFECTS).map(effect).collect()
 }
 
 /// Lets `EFFECTS` actions out while this happens before the last look of the first attempts, for
-/// as many of them as `times` says. Returns the attempts that were in vain and those that were not.
-fn while_it_changes(change: Change, times: [usize; EFFECTS as usize]) -> [Vec<Attempt>; 2] {
+/// as many of them as `times` says. There the change costs the most: all the work has been done.
+fn while_it_changes(change: Change, times: [usize; EFFECTS as usize]) -> Vec<Effect> {
     let mut roomy = profile();
     roomy.delivery.total = 16 * EFFECTS;
-    roomy.delivery.max_attempts = 32;
-    roomy.delivery.max_deliveries = 32;
-    roomy.human.max_requests = 32;
-    let mut service = Service::with(roomy);
-    let mut attempts = [Vec::new(), Vec::new()];
+    roomy.delivery.max_attempts = 64;
+    roomy.delivery.max_deliveries = 64;
+    roomy.human.max_requests = 64;
+    let mut service = if change == DeadlinePasses {
+        Service::with_a_long_yes(roomy)
+    } else {
+        Service::with(roomy)
+    };
+    let mut effects = Vec::new();
     let mut id = 0;
     for (done, changes) in (0..).zip(times) {
+        let mut attempts = Vec::new();
         for attempt in 0..=changes {
             id += 1;
             service.world.seen = true;
             let before = history(&service.root);
-            let started = Instant::now();
+            let begun = Instant::now();
+            let mut taken = Attempt::default();
             let mut case = service.judged(id, PAYLOAD).unwrap();
-            for step in 0..BEFORE_PUBLICATION {
-                service.step(&mut case, step).unwrap();
+            let mut answer = Ok(());
+            for step in 0..=BEFORE_PUBLICATION {
+                assert_eq!(answer, Ok(()), "{change:?}: the change comes later");
+                let changing = step == BEFORE_PUBLICATION && attempt < changes;
+                if changing {
+                    let changed = Instant::now();
+                    service.apply(change, &case).unwrap();
+                    taken.start = (change == Restarted).then(|| changed.elapsed());
+                }
+                let started = Instant::now();
+                answer = service.step(&mut case, step);
+                let needed = started.elapsed();
+                let Some(look) = LOOKS.iter().position(|look| *look == step) else {
+                    continue;
+                };
+                taken.steps[look] = needed;
+                // What is too old, and what a service cannot send any more after a new start, is
+                // refused without a look.
+                let without = service.too_late || change == Restarted;
+                if !(changing && without) {
+                    let report = service.host().publication_validation(id).unwrap();
+                    taken.compared[look] = report.expect("it has looked").spent;
+                }
             }
-            if attempt < changes {
-                service.apply(change, &case).unwrap();
-            }
-            let sending = Instant::now();
-            let sent = service.step(&mut case, BEFORE_PUBLICATION);
-            let last_look = sending.elapsed();
             let in_vain = attempt < changes && stops(change, BEFORE_PUBLICATION);
-            assert_eq!(sent.is_err(), in_vain, "{change:?}: {sent:?}");
-            let report = service.host().publication_validation(id).unwrap();
-            let compared = report.map_or_else(RefinementBudget::default, |report| report.spent);
+            assert_eq!(answer.is_err(), in_vain, "{change:?}: {answer:?}");
             service.settle(id, 16 * done);
-            attempts[usize::from(!in_vain)].push(Attempt {
-                bytes: history(&service.root) - before,
-                compared,
-                time: started.elapsed(),
-                last_look,
+            taken.refused = answer.err().map(|error| match error {
+                JournalError::Contract(_) if service.too_late => "TooLate".to_owned(),
+                JournalError::Contract(error) => format!("{error:?}"),
+                other => panic!("{change:?}: {other:?}"),
             });
+            taken.bytes = history(&service.root) - before;
+            taken.time = begun.elapsed();
+            attempts.push(taken);
             let now = service.host().inspect();
             let out = done + u64::from(!in_vain);
             assert_eq!(now.executions, out);
@@ -742,64 +834,142 @@ fn while_it_changes(change: Change, times: [usize; EFFECTS as usize]) -> [Vec<At
                 break;
             }
         }
+        effects.push(Effect {
+            attacked: changes > 0,
+            attempts,
+        });
     }
-    attempts
+    effects
 }
 
-/// Judges that have to look again are the price of never adapting an old yes (FA-062). The counts
-/// are checked. The times belong to one machine and are only printed.
+/// Time can pass up to the last tick of an action, if the person's yes is good for as long.
+#[test]
+fn an_action_has_its_time_and_not_one_tick_more() {
+    for late in [false, true] {
+        let mut service = Service::with_a_long_yes(profile());
+        let mut case = service.judged(1, PAYLOAD).unwrap();
+        for step in 0..BEFORE_PUBLICATION {
+            service.step(&mut case, step).unwrap();
+        }
+        service.world.now += ACTION_LASTS - u64::from(!late);
+        service.tell_the_time().unwrap();
+        let sent = service.step(&mut case, BEFORE_PUBLICATION);
+        assert_eq!((sent.is_err(), service.too_late), (late, late), "{sent:?}");
+        service.settle(1, 0);
+        let now = service.host().inspect();
+        let charged = now.control.ledger.charged;
+        let expected = if late { (0, 0) } else { (1, 16) };
+        assert_eq!((now.executions, charged), expected);
+    }
+}
+
+const ONCE: [usize; 4] = [0, 1, 0, 0];
+const ALWAYS: [usize; 4] = [1; 4];
+const COSTS: [(Change, [usize; 4]); 17] = [
+    (Unrelated, [0; 4]),
+    (Unrelated, ALWAYS),
+    (Rewritten, ONCE),
+    (Rewritten, ALWAYS),
+    (Rewritten, [7; 4]),
+    (NewPolicy, ONCE),
+    (NewPolicy, ALWAYS),
+    (NewPolicy, [2; 4]),
+    (NewPolicy, [7; 4]),
+    (Unseen, ONCE),
+    (Unseen, ALWAYS),
+    (TimePasses, ONCE),
+    (TimePasses, ALWAYS),
+    (DeadlinePasses, ONCE),
+    (DeadlinePasses, ALWAYS),
+    (Restarted, ONCE),
+    (Restarted, ALWAYS),
+];
+
+/// Judges that have to look again are the price of never adapting an old yes (FA-062). What is
+/// compared and written is checked. Times belong to one machine and are only printed.
 #[test]
 fn what_it_costs_while_the_world_keeps_changing() {
-    let never = [0; 4];
-    let cases = [
-        (Unrelated, never),
-        (Unrelated, [1; 4]),
-        (Rewritten, [0, 1, 0, 0]),
-        (Rewritten, [1; 4]),
-        (NewPolicy, [0, 1, 0, 0]),
-        (NewPolicy, [1; 4]),
-        (NewPolicy, [2; 4]),
-        (Unseen, [0, 1, 0, 0]),
-        (Unseen, [1; 4]),
-        (TimePasses, [0, 1, 0, 0]),
-        (TimePasses, [1; 4]),
-        (Restarted, [0, 1, 0, 0]),
-        (Restarted, [1; 4]),
-    ];
-    let mut calm = 0;
-    for (change, times) in cases {
-        let [in_vain, sent] = while_it_changes(change, times);
-        let planned: usize = times.iter().sum();
-        let harmless = !stops(change, BEFORE_PUBLICATION);
-        assert_eq!(in_vain.len(), if harmless { 0 } else { planned });
-        assert_eq!(sent.len() as u64, EFFECTS);
-        let most = |all: &[Attempt]| all.iter().map(|it| it.bytes).max().unwrap_or(0);
-        if times == never {
-            calm = most(&sent);
-        }
-        // Looking again costs what the first look did. It does not grow with every change.
-        assert!(most(&in_vain) <= 2 * calm && most(&sent) <= 2 * calm);
-        print_costs(&format!("{change:?}"), planned, &sent, &in_vain);
-    }
-    print_costs("without the last look", 0, &without_the_last_look(), &[]);
+    own_process::for_each_case(
+        "what_it_costs_while_the_world_keeps_changing",
+        COSTS.len() + 1,
+        |case| match COSTS.get(case) {
+            Some((change, times)) => costs(*change, *times),
+            None => print_costs("without the looks", &without_the_looks()),
+        },
+    );
 }
 
-fn print_costs(change: &str, changes: usize, sent: &[Attempt], in_vain: &[Attempt]) {
-    for (what, all) in [("sent", sent), ("in vain", in_vain)] {
-        let middle = |of: fn(&Attempt) -> Duration| {
-            let mut times: Vec<_> = all.iter().map(of).collect();
+fn costs(change: Change, times: [usize; EFFECTS as usize]) {
+    let before = own_process::forget_the_peak();
+    let effects = while_it_changes(change, times);
+    let peak = own_process::peak_kib().zip(before);
+    let proposals: usize = effects.iter().map(|effect| effect.attempts.len()).sum();
+    // The program itself is in this number too, as far as it has been used.
+    if let Some(kib) = peak.map(|(peak, before)| peak.saturating_sub(before)) {
+        println!(
+            "{{\"schema\":\"fa.publication-memory/1\",\"change\":\"{change:?}\",\"proposals\":{proposals},\"peak_kib\":{kib}}}"
+        );
+        assert!(kib < 65_536, "{change:?}: {kib} KiB");
+    }
+    let name = format!("{change:?} {}", times.iter().sum::<usize>());
+    print_costs(&name, &effects);
+
+    let calm = while_it_changes(Unrelated, [0; 4]);
+    let usual = |of: fn(&Attempt) -> u64| {
+        let first = calm.iter().map(|effect| of(&effect.attempts[0]));
+        first.max().unwrap()
+    };
+    let harmless = !stops(change, BEFORE_PUBLICATION);
+    for (effect, changes) in effects.iter().zip(times) {
+        let (sent, in_vain) = effect.attempts.split_last().unwrap();
+        assert_eq!(in_vain.len(), if harmless { 0 } else { changes });
+        assert!(sent.refused.is_none() && in_vain.iter().all(|it| it.refused.is_some()));
+        // Nothing goes out without three looks.
+        assert!(sent.compared.iter().all(|look| look.steps > 0));
+        for attempt in &effect.attempts {
+            // Looking again costs what the first time did. It does not grow with every change.
+            assert!(attempt.bytes <= 2 * usual(|it| it.bytes));
+            assert!(attempt.work()[0] <= 2 * usual(|it| it.work()[0]));
+            assert!(attempt.work()[1] <= 2 * usual(|it| it.work()[1]));
+        }
+    }
+}
+
+/// Once for all actions, and once for those during which the change happened.
+fn print_costs(change: &str, effects: &[Effect]) {
+    for (over, attacked) in [("every action", false), ("the attacked ones", true)] {
+        let counted = effects.iter().filter(|effect| effect.attacked || !attacked);
+        let counted: Vec<&Effect> = counted.collect();
+        if counted.is_empty() {
+            continue;
+        }
+        let tried: Vec<&Attempt> = counted.iter().flat_map(|it| &it.attempts).collect();
+        let mut refused = BTreeMap::new();
+        for reason in tried.iter().filter_map(|it| it.refused.as_ref()) {
+            *refused.entry(reason).or_insert(0) += 1;
+        }
+        let middle = |mut times: Vec<Duration>| {
             times.sort_unstable();
             times.get(times.len() / 2).map_or(0, Duration::as_micros)
         };
-        let most = |of: fn(&Attempt) -> u64| all.iter().map(of).max().unwrap_or(0);
+        let steps = [0, 1, 2].map(|look| middle(tried.iter().map(|it| it.steps[look]).collect()));
+        let whole =
+            |effect: &&Effect| -> Duration { effect.attempts.iter().map(|it| it.time).sum() };
+        let bytes: u64 = tried.iter().map(|it| it.bytes).sum();
+        let compared = [0, 1].map(|kind| tried.iter().map(|it| it.work()[kind]).sum::<u64>());
+        let per = |sum: u64| {
+            let (proposals, sent) = (tried.len() as f64, counted.len() as f64);
+            format!("[{:.1},{:.1}]", sum as f64 / proposals, sum as f64 / sent)
+        };
         println!(
-            "{{\"schema\":\"fa.publication-churn/1\",\"change\":\"{change}\",\"changes\":{changes},\"what\":\"{what}\",\"attempts\":{},\"most_bytes\":{},\"most_steps\":{},\"most_value_bytes\":{},\"microseconds\":{},\"last_look_microseconds\":{}}}",
-            all.len(),
-            most(|it| it.bytes),
-            most(|it| it.compared.steps),
-            most(|it| it.compared.value_bytes),
-            middle(|it| it.time),
-            middle(|it| it.last_look),
+            "{{\"schema\":\"fa.publication-churn/2\",\"change\":\"{change}\",\"over\":\"{over}\",\"sent\":{},\"proposals\":{},\"refused\":{refused:?},\"per_proposal_and_per_sent\":{{\"compared_steps\":{},\"compared_bytes\":{},\"history_bytes\":{}}},\"microseconds\":{{\"authorize_dispatch_publish\":{steps:?},\"action\":{},\"start_again\":{}}}}}",
+            counted.len(),
+            tried.len(),
+            per(compared[0]),
+            per(compared[1]),
+            per(bytes),
+            middle(counted.iter().map(whole).collect()),
+            middle(tried.iter().filter_map(|it| it.start).collect()),
         );
     }
 }

@@ -5,6 +5,8 @@
 //! own structure as well, so that what is wrong lies deep inside a message that can
 //! be read. [`read_json`] is a second reader of JSON, written in another way than the
 //! one under test. The two have to agree.
+//!
+//! `FA_HOSTILE_ROUNDS` and `FA_HOSTILE_SEED` make another or a longer attack.
 #![allow(dead_code)]
 
 use fa_reference::strict_json::{Json, Limits};
@@ -545,6 +547,33 @@ pub fn attack(target: &Target<'_>, seed: u64, rounds: usize) -> Result<Report, F
         }
     }
     Ok(report)
+}
+
+pub const SEED: u64 = 20_261_229;
+pub const ROUNDS: usize = 20_000;
+
+fn from_outside(name: &str) -> Option<u64> {
+    let text = std::env::var(name).ok()?;
+    Some(text.parse().expect("a whole number"))
+}
+
+/// Attack it, and require that the attack got as far as every one of these reasons.
+pub fn withstands(target: &Target<'_>, reasons: &[&str]) {
+    let seed = from_outside("FA_HOSTILE_SEED").unwrap_or(SEED);
+    let rounds = from_outside("FA_HOSTILE_ROUNDS").map_or(ROUNDS, |rounds| rounds as usize);
+    match attack(target, seed, rounds) {
+        Ok(report) => {
+            println!("{report}");
+            report.reached(reasons);
+        }
+        Err(found) => panic!(
+            "{} with seed {seed}: {}\n{:?}\n{:02x?}",
+            target.name,
+            found.what,
+            String::from_utf8_lossy(&found.message),
+            found.message
+        ),
+    }
 }
 
 /// Leave out whatever is not needed to show it.

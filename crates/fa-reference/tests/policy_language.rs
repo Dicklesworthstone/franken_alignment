@@ -2,9 +2,9 @@
 //!
 //! Every policy is read a second time here, from the definition and not from the code.
 //! For each node the second reader asks two separate questions, whether it could hold
-//! and whether it could fail. A fact that nobody read could do both. All small policies
-//! are tried in all small worlds, large ones at random. The real gate has to agree about
-//! what a permission survives.
+//! and whether it could fail. A fact that nobody read could do both. All policies of up to
+//! four nodes that six facts allow are tried in all small worlds, larger ones and the other
+//! kinds of facts at random. The real gate has to agree about what a permission survives.
 
 use fa_reference::action::consequence::Consequence;
 use fa_reference::action::consequence::congress::{CongressPolicy, MemberPolicy};
@@ -13,15 +13,14 @@ use fa_reference::action::consequence::gate::containment::session::policy::contr
     ControllerConfig, PolicyAuthority, ReviewAnchor,
 };
 use fa_reference::action::consequence::gate::containment::session::policy::{
-    Evaluation, MAX_POLICY_EDGES, MAX_POLICY_LITERAL_BYTES, MAX_POLICY_NODES, Policy, Predicate,
-    Truth,
+    Evaluation, MAX_POLICY_NODES, Policy, Predicate, Truth,
 };
 use fa_reference::action::consequence::gate::containment::{
     ActorState, RestartGrade, RestartProfile,
 };
 use fa_reference::action::{
-    ActionSpec, ActionState, ElapsedTick, FrozenAction, MAX_REQUIRED_WITNESSES, MAX_WITNESS_BYTES,
-    Purpose, ResolvedTarget, Scope, VERSION,
+    ActionSpec, ActionState, ElapsedTick, FrozenAction, MAX_REQUIRED_WITNESSES, Purpose,
+    ResolvedTarget, Scope, VERSION,
 };
 use fa_reference::reducer::Caps;
 use fa_reference::round::Verdict;
@@ -585,8 +584,9 @@ fn review(gate: &mut PolicyAuthority, world: &Snapshot) {
     gate.apply_review(review, world).unwrap();
 }
 
-/// The real gate, with every small policy. Two yeses never replace a policy that fails,
-/// and the permission ends with the first change to anything that the policy looked at.
+/// The real gate, with every small policy. An action that the policy refuses is denied before
+/// anybody votes, and a permission ends with the first change to anything that the policy looked
+/// at.
 #[test]
 fn a_permission_lasts_exactly_as_long_as_everything_the_policy_looked_at() {
     let worlds = small_worlds();
@@ -847,69 +847,4 @@ fn large_policies_mean_the_same_in_any_order_and_after_a_journey() {
     }
     assert_eq!(largest, MAX_POLICY_NODES);
     assert_eq!(results.len(), 3, "{results:?}");
-}
-
-/// The most that a policy may hold, and what it costs to build and to ask it once.
-#[test]
-fn the_largest_policy_has_a_known_cost() {
-    let part = MAX_POLICY_LITERAL_BYTES / MAX_REQUIRED_WITNESSES;
-    let of = |key: usize| vec![key as u8; part];
-    assert_eq!(MAX_WITNESS_BYTES, part * MAX_REQUIRED_WITNESSES);
-    let mut nodes: Vec<Predicate> = (0..MAX_REQUIRED_WITNESSES)
-        .map(|key| Predicate::ExactValue {
-            key: key as u64,
-            value: of(key),
-        })
-        .collect();
-    let mut edges = 0;
-    while nodes.len() + 1 < MAX_POLICY_NODES {
-        let children: Vec<usize> = (nodes.len() - 7..nodes.len()).collect();
-        edges += children.len();
-        nodes.push(Predicate::All(children));
-    }
-    let rest = MAX_POLICY_EDGES - edges;
-    assert!(rest >= MAX_REQUIRED_WITNESSES);
-    let last = nodes.len() - 1;
-    let mut root: Vec<usize> = (0..MAX_REQUIRED_WITNESSES).collect();
-    root.resize(rest, last);
-    nodes.push(Predicate::All(root.clone()));
-    let mut one_more = nodes.clone();
-    root.push(last);
-    *one_more.last_mut().unwrap() = Predicate::All(root);
-    assert_eq!(Policy::new(1, one_more), Err(Error::Limit));
-
-    let world = world(
-        (0..MAX_REQUIRED_WITNESSES)
-            .map(|key| (key as u64, of(key)))
-            .collect(),
-    );
-    let action = FrozenAction::freeze(spec()).unwrap();
-    let started = Instant::now();
-    let policy = Policy::new(1, nodes).unwrap();
-    let built = started.elapsed();
-    let started = Instant::now();
-    let evaluation = policy.evaluate(&action, &world).unwrap();
-    let first = started.elapsed();
-    assert!(evaluation.certifiable());
-    assert_eq!(evaluation.witnesses().len(), MAX_REQUIRED_WITNESSES);
-    let mut later: Vec<_> = (0..200)
-        .map(|_| {
-            let started = Instant::now();
-            assert_eq!(policy.evaluate(&action, &world).unwrap(), evaluation);
-            started.elapsed()
-        })
-        .collect();
-    later.sort();
-    println!(
-        "{{\"schema\":\"fa.policy-cost/1\",\"optimized\":{},\"nodes\":{},\"edges\":{MAX_POLICY_EDGES},\
-         \"literal_bytes\":{MAX_POLICY_LITERAL_BYTES},\"witness_bytes\":{MAX_WITNESS_BYTES},\
-         \"build_us\":{},\"first_evaluation_us\":{},\"median_evaluation_us\":{},\
-         \"slowest_evaluation_us\":{}}}",
-        !cfg!(debug_assertions),
-        policy.nodes().len(),
-        built.as_micros(),
-        first.as_micros(),
-        later[later.len() / 2].as_micros(),
-        later[later.len() - 1].as_micros()
-    );
 }
