@@ -228,6 +228,30 @@ fn unsigned_decimal_integer_forms_overflow_and_schema_ranges_refuse_causally() {
         decode_canonical(&out_of_range),
         Err(CanonicalError::IntegerOutOfRange("payload_bytes"))
     );
+
+    const SAFE: u64 = 9_007_199_254_740_991;
+    for (field, now, least, most) in [
+        ("payload_bytes", 0, 0, 65_536),
+        ("policy_epoch", 1, 1, SAFE),
+        ("units", 1, 1, SAFE),
+    ] {
+        let with = |number: u64| {
+            let (from, to) = (
+                format!("\"{field}\":{now}"),
+                format!("\"{field}\":{number}"),
+            );
+            decode_canonical(&replace_once(ACTION, &from, &to))
+        };
+        for number in [least, most] {
+            assert!(with(number).is_ok(), "{field} {number}");
+        }
+        let outside = Err(CanonicalError::IntegerOutOfRange(field));
+        assert_eq!(with(most + 1), outside);
+        assert_eq!(with(u64::MAX), outside);
+        if least > 0 {
+            assert_eq!(with(least - 1), outside);
+        }
+    }
 }
 
 #[test]

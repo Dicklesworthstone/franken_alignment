@@ -11,12 +11,20 @@ mod hostile;
 
 use fa_reference::action::consequence::Consequence;
 use fa_reference::action::consequence::delivery::PublicationEndpoint;
+use fa_reference::action::consequence::delivery::persistent::observed::stream::FileStreamProposal;
+use fa_reference::action::consequence::delivery::persistent::observed::stream::actor_wire::{
+    STREAM_INTENT_HEADER_BYTES, encode_stream_proposal, validate_stream_proposal,
+};
+use fa_reference::action::consequence::delivery::persistent::requests::actor::precheck_wire::discovery::{
+    MAX_CAPABILITIES_REQUEST_BYTES, PrecheckCapabilitiesRequest, decode_capabilities_request,
+};
 use fa_reference::action::consequence::delivery::persistent::requests::actor::precheck_wire::policy::{
     MAX_POLICY_REQUEST_BYTES, PolicyRequest, decode_policy_request,
 };
 use fa_reference::action::consequence::delivery::persistent::requests::actor::precheck_wire::{
     MAX_PRECHECK_FRAME_BYTES, PrecheckRequest, decode_precheck_request, encode_precheck_request,
 };
+use fa_reference::action::consequence::delivery::stream::StreamProfile;
 use fa_reference::action::consequence::oversight::actor::{
     ActorOutcome, ActorProposal, ActorSupervisor, IntakeLimits, Knowledge,
 };
@@ -303,6 +311,130 @@ fn questions_of_the_ai_about_the_policy() {
         "Capacity",
     ];
     withstands(&target, &reasons);
+}
+
+#[test]
+fn questions_of_the_ai_about_what_it_may_ask() {
+    const QUESTION: Shape = Shape::Fields(&[
+        ("schema", Shape::Word("fa.actor-precheck-capabilities/1")),
+        ("operation", Shape::Word("capabilities")),
+        ("query", ID),
+        ("expected_policy_epoch", COUNT),
+    ]);
+    let limits = Limits {
+        max_bytes: MAX_CAPABILITIES_REQUEST_BYTES,
+        max_depth: 2,
+        max_items: 16,
+        max_string_bytes: 64,
+    };
+    let target = Target {
+        name: "capabilities_question",
+        valid: &|dice| {
+            let request = PrecheckCapabilitiesRequest {
+                query: dice.number(),
+                expected_policy_epoch: dice.number() - 1,
+            };
+            request.encode().unwrap()
+        },
+        json: true,
+        mend: no_header,
+        judge: &|message| {
+            let decoded = decode_capabilities_request(message);
+            let allowed = |value: &Plain| QUESTION.fits(value);
+            agrees(message, limits, allowed, decoded, |request| {
+                request.encode().unwrap()
+            })
+        },
+    };
+    let reasons = [
+        "MalformedRequest",
+        "MalformedRequest, no JSON",
+        "UnsupportedVersion",
+        "Capacity",
+    ];
+    withstands(&target, &reasons);
+}
+
+/// A message of a stream inside a proposal: who may receive it, in 36 bytes that the operator has
+/// set, whether it is the end, how long it is, and its text.
+#[test]
+fn messages_of_a_stream() {
+    const LONGEST: usize = 200;
+    let profile = StreamProfile::new(9, 2, 8, LONGEST, 512).unwrap();
+    let receiver = [
+        b"FASINT\0\x01".to_vec(),
+        9_u64.to_be_bytes().to_vec(),
+        2_u64.to_be_bytes().to_vec(),
+        8_u32.to_be_bytes().to_vec(),
+        200_u32.to_be_bytes().to_vec(),
+        512_u32.to_be_bytes().to_vec(),
+    ]
+    .concat();
+    let proposal = |message: Option<String>| {
+        let intent = FileStreamProposal {
+            target: ResolvedTarget {
+                adapter: 1,
+                object: 2,
+                contract_version: 3,
+                expected_version: 4,
+                generation: 5,
+            },
+            expected_policy_epoch: 0,
+            deadline: ElapsedTick(50),
+            message,
+        };
+        encode_stream_proposal(profile, &intent)
+    };
+    let target = Target {
+        name: "stream_message",
+        valid: &|dice| {
+            let text = dice.text(45);
+            proposal((!text.is_empty()).then_some(text))
+                .unwrap()
+                .payload
+        },
+        json: false,
+        mend: |message| {
+            if message.len() >= STREAM_INTENT_HEADER_BYTES {
+                let length = message.len() - STREAM_INTENT_HEADER_BYTES;
+                message[36] = u8::from(length == 0);
+                message[37..41].copy_from_slice(&(length as u32).to_be_bytes());
+            }
+        },
+        judge: &|message| {
+            let text = message.get(STREAM_INTENT_HEADER_BYTES..);
+            let text = text.and_then(|text| std::str::from_utf8(text).ok());
+            let allowed = text.filter(|text| {
+                let end = [u8::from(text.is_empty())];
+                let length = (text.len() as u32).to_be_bytes();
+                let only = [&receiver[..], &end, &length, text.as_bytes()].concat();
+                text.len() <= LONGEST && only == message
+            });
+            let mut sent = proposal(None).unwrap();
+            sent.payload = message.to_vec();
+            sent.units = message.len() as u64;
+            let result = validate_stream_proposal(profile, &sent);
+            // The number of units is the number of bytes, whatever else is right.
+            sent.units += 1;
+            if validate_stream_proposal(profile, &sent).is_ok() {
+                return Err("it took a message that is not paid for".to_owned());
+            }
+            match (result, allowed) {
+                (Ok(()), None) => Err("it took a message that is not allowed".to_owned()),
+                (Err(error), Some(_)) => Err(format!("it refused an allowed message: {error:?}")),
+                (Err(error), None) => Ok(Answer::Refused(reason(&error))),
+                (Ok(()), Some(text)) => {
+                    let text = (!text.is_empty()).then(|| text.to_owned());
+                    if proposal(text).unwrap().payload == message {
+                        Ok(Answer::Taken)
+                    } else {
+                        Err("one message has two spellings".to_owned())
+                    }
+                }
+            }
+        },
+    };
+    withstands(&target, &["MalformedProposal", "Capacity"]);
 }
 
 /// A running gate and the AI's connection to it.
@@ -835,22 +967,326 @@ fn json_as_a_second_reader_has_it() {
     withstands(&target, &reasons);
 }
 
-fn document(dice: &mut Dice) -> Vec<u8> {
-    const MANIFEST: &str = r#"{"activation_capture":false,"adapter_id":"adapter-1","effect_families":["publish"],"limitations":["bounded profile"],"mediation_mode":"observe_only","restart_grades":["unavailable"],"schema_version":"fa.capabilities/0.1","status":"example_only"}"#;
-    const CLAIM: &str = r#"{"assertion":"line\n","assumptions":["bounded"],"claim_class":"bounded_model","claim_id":"claim-1","evidence_refs":["0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"],"limitations":["no authority"],"schema_version":"fa.claim/0.1","scope":"tenant-1","source_refs":["source-1"],"status":"proposed"}"#;
-    match dice.below(4) {
-        0 => MANIFEST.as_bytes().to_vec(),
-        1 => CLAIM.as_bytes().to_vec(),
-        _ => format!(
-            r#"{{"action_id":"act-{}","adapter_id":"adapter-1","branch":"production","effect_kind":"publish","payload_bytes":{},"payload_sha256":"{:064x}","policy_epoch":{},"required_observations":["obs-1"],"run_id":"run-1","schema_version":"fa.action/0.1","target_binding":"target-1","tenant_id":"tenant-1","units":{}}}"#,
-            dice.number(),
-            dice.below(65_537),
-            dice.roll(),
-            1 + dice.below(99),
-            1 + dice.below(99),
-        )
-        .into_bytes(),
+/// The one spelling of a value: names in order, nothing between the parts, and escapes only
+/// where JSON asks for one.
+fn spelled(value: &Plain, out: &mut String) {
+    let text = |text: &str, out: &mut String| {
+        out.push('"');
+        for letter in text.chars() {
+            match letter {
+                '"' | '\\' => out.extend(['\\', letter]),
+                ' '.. => out.push(letter),
+                _ => match "btnfr"
+                    .chars()
+                    .zip("\u{8}\t\n\u{c}\r".chars())
+                    .find(|it| it.1 == letter)
+                {
+                    Some((short, _)) => out.extend(['\\', short]),
+                    None => out.push_str(&format!("\\u{:04x}", letter as u32)),
+                },
+            }
+        }
+        out.push('"');
+    };
+    match value {
+        Plain::Null => out.push_str("null"),
+        Plain::Flag(flag) => out.push_str(&flag.to_string()),
+        Plain::Number(number) => out.push_str(number),
+        Plain::Text(it) => text(it, out),
+        Plain::List(all) => {
+            out.push('[');
+            for (place, each) in all.iter().enumerate() {
+                out.push_str(if place > 0 { "," } else { "" });
+                spelled(each, out);
+            }
+            out.push(']');
+        }
+        Plain::Map(all) => {
+            out.push('{');
+            for (place, (name, each)) in all.iter().enumerate() {
+                out.push_str(if place > 0 { "," } else { "" });
+                text(name, out);
+                out.push(':');
+                spelled(each, out);
+            }
+            out.push('}');
+        }
     }
+}
+
+const SAFE_WHOLE: u64 = (1 << 53) - 1;
+const GRADES: [&str; 5] = [
+    "unavailable",
+    "decision_replay",
+    "trace_replay",
+    "functional_restart",
+    "exact_restart_profile",
+];
+const MODES: [&str; 4] = [
+    "observe_only",
+    "cooperative_gate",
+    "brokered_effects",
+    "attested_profile",
+];
+const CLASSES: [&str; 7] = [
+    "invariant",
+    "proof",
+    "bounded_model",
+    "statistical",
+    "benchmark",
+    "slo",
+    "hypothesis",
+];
+
+/// The three formats of schemas/README.md a second time, as rules for each field.
+fn is_a_document(value: &Plain) -> bool {
+    type Rule<'a> = &'a dyn Fn(&Plain) -> bool;
+    fn text(rule: impl Fn(&str) -> bool) -> impl Fn(&Plain) -> bool {
+        move |value| value.text().is_some_and(&rule)
+    }
+    fn number(least: u64, most: u64) -> impl Fn(&Plain) -> bool {
+        move |value| {
+            matches!(value, Plain::Number(number) if is_whole(number, true)
+                && (least..=most).contains(&number.parse::<u64>().unwrap()))
+        }
+    }
+    fn list(least: usize, most: usize, each: impl Fn(&Plain) -> bool) -> impl Fn(&Plain) -> bool {
+        move |value| {
+            matches!(value, Plain::List(all)
+                if (least..=most).contains(&all.len()) && all.iter().all(&each))
+        }
+    }
+    fn different(value: &Plain) -> bool {
+        matches!(value, Plain::List(all)
+            if all.iter().enumerate().all(|(place, each)| !all[..place].contains(each)))
+    }
+    fn holds(value: &Plain, rules: &[(&str, Rule<'_>)]) -> bool {
+        matches!(value, Plain::Map(fields) if fields.len() == rules.len())
+            && rules
+                .iter()
+                .all(|(name, rule)| value.field(name).is_some_and(rule))
+    }
+    let name = text(|it| {
+        it.len() <= 128
+            && it.starts_with(|first: char| first.is_ascii_alphanumeric())
+            && it
+                .chars()
+                .all(|next| next.is_ascii_alphanumeric() || "_.:/-".contains(next))
+    });
+    let digest = text(|it| it.len() == 64 && it.chars().all(|it| "0123456789abcdef".contains(it)));
+    let short = text(|it| (1..=1_024).contains(&it.chars().count()));
+    let long = text(|it| (1..=2_048).contains(&it.chars().count()));
+    let notes = list(1, 32, &short);
+    let names = |most| {
+        let name = &name;
+        move |it: &Plain| different(it) && list(0, most, name)(it)
+    };
+    let any = |_: &Plain| true;
+    match value.field("schema_version").and_then(Plain::text) {
+        Some("fa.action/0.1") => holds(
+            value,
+            &[
+                ("schema_version", &any),
+                ("action_id", &name),
+                ("tenant_id", &name),
+                ("run_id", &name),
+                (
+                    "branch",
+                    &text(|it| ["production", "sandbox"].contains(&it)),
+                ),
+                ("effect_kind", &name),
+                ("adapter_id", &name),
+                ("target_binding", &name),
+                ("payload_sha256", &digest),
+                ("payload_bytes", &number(0, 65_536)),
+                ("units", &number(1, SAFE_WHOLE)),
+                ("policy_epoch", &number(1, SAFE_WHOLE)),
+                ("required_observations", &names(16)),
+            ],
+        ),
+        Some("fa.capabilities/0.1") => {
+            let channel = |row: &Plain| {
+                holds(
+                    row,
+                    &[
+                        ("channel", &text(|it| it == "answer_time")),
+                        ("word", &name),
+                        ("causes", &|it| different(it) && list(2, 2, &name)(it)),
+                        ("requests", &list(2, 2, number(1, SAFE_WHOLE))),
+                        ("right_per_mille", &number(500, 1_000)),
+                        ("chance_per_mille", &number(500, 1_000)),
+                        ("turns_every_ms", &number(0, SAFE_WHOLE)),
+                        ("mean_added_ms", &number(0, SAFE_WHOLE)),
+                    ],
+                )
+            };
+            // One measurement for each word, pair of causes and pace.
+            let channels = |it: &Plain| {
+                let Plain::List(rows) = it else { return false };
+                let about = |row: &Plain| {
+                    ["word", "causes", "turns_every_ms"].map(|name| row.field(name).cloned())
+                };
+                let about = Plain::List(
+                    rows.iter()
+                        .map(|row| Plain::List(about(row).into_iter().flatten().collect()))
+                        .collect(),
+                );
+                list(0, 32, &channel)(it) && different(&about)
+            };
+            let grade = text(|it| GRADES.contains(&it));
+            let grades = |it: &Plain| different(it) && list(1, 5, &grade)(it);
+            let status = text(|it| ["example_only", "tested_profile"].contains(&it));
+            let mode = text(|it| MODES.contains(&it));
+            let flag = |it: &Plain| matches!(it, Plain::Flag(_));
+            let families = names(128);
+            let mut rules: Vec<(&str, Rule<'_>)> = vec![
+                ("schema_version", &any),
+                ("adapter_id", &name),
+                ("status", &status),
+                ("mediation_mode", &mode),
+                ("activation_capture", &flag),
+                ("restart_grades", &grades),
+                ("effect_families", &families),
+                ("limitations", &notes),
+            ];
+            if value.field("residual_channels").is_some() {
+                rules.push(("residual_channels", &channels));
+            }
+            holds(value, &rules)
+        }
+        Some("fa.claim/0.1") => holds(
+            value,
+            &[
+                ("schema_version", &any),
+                ("claim_id", &name),
+                ("claim_class", &text(|it| CLASSES.contains(&it))),
+                (
+                    "status",
+                    &text(|it| ["proposed", "observed_in_declared_scope"].contains(&it)),
+                ),
+                ("assertion", &long),
+                ("scope", &long),
+                ("assumptions", &notes),
+                ("limitations", &notes),
+                ("source_refs", &names(64)),
+                ("evidence_refs", &|it| {
+                    different(it) && list(0, 64, &digest)(it)
+                }),
+            ],
+        ),
+        _ => false,
+    }
+}
+
+fn document(dice: &mut Dice) -> Vec<u8> {
+    fn text(it: impl Into<String>) -> Plain {
+        Plain::Text(it.into())
+    }
+    fn count(dice: &mut Dice, least: u64, most: u64) -> Plain {
+        let number = match dice.below(4) {
+            0 => least,
+            1 => most,
+            _ => least + dice.roll() % (most - least + 1),
+        };
+        Plain::Number(number.to_string())
+    }
+    // From few words, so that an exchanged one is often there already.
+    fn some(dice: &mut Dice, least: usize, words: &[&str]) -> Plain {
+        let mut left = words.to_vec();
+        let most = least + dice.below(words.len() - least + 1);
+        Plain::List(
+            (0..most)
+                .map(|_| text(left.swap_remove(dice.below(left.len()))))
+                .collect(),
+        )
+    }
+    fn notes(dice: &mut Dice) -> Plain {
+        Plain::List(
+            (0..1 + dice.below(3))
+                .map(|_| text(format!("{}.", dice.text(12))))
+                .collect(),
+        )
+    }
+    const NAMES: [&str; 5] = ["obs-1", "a", "7:b/c", "x_y.z", "publish"];
+    let digest = |dice: &mut Dice| text(format!("{:064x}", dice.roll()));
+    let fields = match dice.below(4) {
+        0 => {
+            let mut rows = BTreeMap::new();
+            for _ in 0..dice.below(4) {
+                let pace = count(dice, 0, 3);
+                let row = [
+                    ("channel", text("answer_time")),
+                    ("word", text("held")),
+                    ("causes", Plain::List(vec![text("judges"), text("person")])),
+                    (
+                        "requests",
+                        Plain::List(vec![count(dice, 1, 40), count(dice, 1, SAFE_WHOLE)]),
+                    ),
+                    ("right_per_mille", count(dice, 500, 1_000)),
+                    ("chance_per_mille", count(dice, 500, 1_000)),
+                    ("turns_every_ms", pace.clone()),
+                    ("mean_added_ms", count(dice, 0, SAFE_WHOLE)),
+                ];
+                let row = row.map(|(name, value)| (name.to_owned(), value));
+                rows.insert(format!("{pace:?}"), Plain::Map(row.into()));
+            }
+            let mut fields = vec![
+                ("schema_version", text("fa.capabilities/0.1")),
+                ("adapter_id", text(*dice.pick(&NAMES))),
+                (
+                    "status",
+                    text(*dice.pick(&["example_only", "tested_profile"])),
+                ),
+                ("mediation_mode", text(*dice.pick(&MODES))),
+                ("activation_capture", Plain::Flag(dice.one_in(2))),
+                ("restart_grades", some(dice, 1, &GRADES)),
+                ("effect_families", some(dice, 0, &NAMES)),
+                ("limitations", notes(dice)),
+            ];
+            if dice.one_in(2) {
+                let rows = Plain::List(rows.into_values().collect());
+                fields.push(("residual_channels", rows));
+            }
+            fields
+        }
+        1 => vec![
+            ("schema_version", text("fa.claim/0.1")),
+            ("claim_id", text(*dice.pick(&NAMES))),
+            ("claim_class", text(*dice.pick(&CLASSES))),
+            (
+                "status",
+                text(*dice.pick(&["proposed", "observed_in_declared_scope"])),
+            ),
+            ("assertion", text(format!("{}.", dice.text(40)))),
+            ("scope", text(format!("{}.", dice.text(12)))),
+            ("assumptions", notes(dice)),
+            ("limitations", notes(dice)),
+            ("source_refs", some(dice, 0, &NAMES)),
+            (
+                "evidence_refs",
+                Plain::List((0..dice.below(3)).map(|_| digest(dice)).collect()),
+            ),
+        ],
+        _ => vec![
+            ("schema_version", text("fa.action/0.1")),
+            ("action_id", text(format!("act-{}", dice.number()))),
+            ("tenant_id", text(*dice.pick(&NAMES))),
+            ("run_id", text("run-1")),
+            ("branch", text(*dice.pick(&["production", "sandbox"]))),
+            ("effect_kind", text("publish")),
+            ("adapter_id", text("adapter-1")),
+            ("target_binding", text("target-1")),
+            ("payload_sha256", digest(dice)),
+            ("payload_bytes", count(dice, 0, 65_536)),
+            ("units", count(dice, 1, SAFE_WHOLE)),
+            ("policy_epoch", count(dice, 1, SAFE_WHOLE)),
+            ("required_observations", some(dice, 0, &NAMES)),
+        ],
+    };
+    let fields = fields.into_iter().map(|(name, it)| (name.to_owned(), it));
+    let mut message = String::new();
+    spelled(&Plain::Map(fields.collect()), &mut message);
+    message.into_bytes()
 }
 
 #[test]
@@ -866,16 +1302,22 @@ fn documents_with_one_spelling() {
         valid: &document,
         json: true,
         mend: no_header,
-        judge: &|message| match decode_canonical(message) {
-            Ok(document) => {
-                let readable = read_json(message).is_some_and(|read| read.within(limits));
-                if readable && canonical_json::encode(&document) == message {
-                    Ok(Answer::Taken)
-                } else {
+        judge: &|message| {
+            let read = read_json(message).filter(|read| read.within(limits));
+            let allowed = read.is_some_and(|read| {
+                let mut again = String::new();
+                spelled(&read.value, &mut again);
+                is_a_document(&read.value) && again.as_bytes() == message
+            });
+            match decode_canonical(message) {
+                Ok(_) if !allowed => Err("it took a document that is not allowed".to_owned()),
+                Err(error) if allowed => Err(format!("it refused an allowed one: {error:?}")),
+                Ok(document) if canonical_json::encode(&document) != message => {
                     Err("one document has two spellings".to_owned())
                 }
+                Ok(_) => Ok(Answer::Taken),
+                Err(error) => Ok(Answer::Refused(reason(&error))),
             }
-            Err(error) => Ok(Answer::Refused(reason(&error))),
         },
     };
     let reasons = [
@@ -888,7 +1330,9 @@ fn documents_with_one_spelling() {
         "WrongType",
         "WrongSchemaVersion",
         "InvalidValue",
+        "IntegerOverflow",
         "IntegerOutOfRange",
+        "DuplicateArrayValue",
         "NonCanonical",
     ];
     withstands(&target, &reasons);

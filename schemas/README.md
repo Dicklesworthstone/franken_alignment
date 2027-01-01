@@ -20,4 +20,6 @@ The parser limits a document to 512 KiB, nesting depth 8, 1,024 syntax values an
 
 `strict_json` supplies only lexical parsing. `xtask` compiles that same reviewed syntax source through an explicit module path while retaining its independent admission decisions; no Cargo dependency edge, package, executor or runtime effect is added. Both paths belong to the reviewed source manifest. A decoded `tested_profile`, `attested_profile` or `observed_in_declared_scope` value is a declaration, not proof of its truth. Canonical bytes establish neither authentication nor authority.
 
+These formats stay in `fa-reference`. It is an admitted package, and `FA-007` asks for a place inside one; a package of their own would add a boundary and nothing else. If the production gate gets its own package later, this module moves there as a whole, so that there is never a second parser for the same bytes.
+
 Manually authored fixtures under `crates/fa-reference/tests/fixtures/canonical-json-v01/` are independent of the encoder. Their exact bytes are required; tests never strip trailing whitespace or regenerate them to pass. Runtime qualification is recorded in `IMPLEMENTATION_STATUS.md` and the retained execution receipts.
