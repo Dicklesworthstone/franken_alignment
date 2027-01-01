@@ -209,15 +209,14 @@ fn original_request_relationships_require_sealed_identity_and_exact_explain_link
     }
     // The JSON shape itself cannot smuggle another link for the same round.
     let mut duplicate = value.clone();
-    if let Json::Object(wrapper) = &mut duplicate {
-        if let Some(Json::Object(knowledge)) = wrapper.get_mut("knowledge") {
-            if let Some(Json::Object(report)) = knowledge.get_mut("value") {
-                report.insert(
-                    "reviews".into(),
-                    Json::Array(vec![rows[0].clone(), rows[0].clone()]),
-                );
-            }
-        }
+    if let Json::Object(wrapper) = &mut duplicate
+        && let Some(Json::Object(knowledge)) = wrapper.get_mut("knowledge")
+        && let Some(Json::Object(report)) = knowledge.get_mut("value")
+    {
+        report.insert(
+            "reviews".into(),
+            Json::Array(vec![rows[0].clone(), rows[0].clone()]),
+        );
     }
     assert!(!validation::matches(&duplicate, &query));
     let mut unqualified = query;

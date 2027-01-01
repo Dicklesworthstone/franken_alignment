@@ -90,7 +90,7 @@ pub(super) fn header_matches(value: &Json, round: u64, schema: &str, scope: &str
     let Some(object) = value.as_object() else {
         return false;
     };
-    if object.len() != fields.len() + 1
+    !(object.len() != fields.len() + 1
         || fields.iter().any(|name| !object.contains_key(*name))
         || value.get("schema").and_then(Json::as_str) != Some(schema)
         || value.get("operation").and_then(Json::as_str) != Some("explain")
@@ -113,11 +113,7 @@ pub(super) fn header_matches(value: &Json, round: u64, schema: &str, scope: &str
             exact(hold, &["state", "reason"])
                 && hold.get("state").and_then(Json::as_str) == Some("unknown")
                 && hold.get("reason").and_then(Json::as_str) == Some("not_observed")
-        })
-    {
-        return false;
-    }
-    true
+        }))
 }
 
 pub(super) fn bound_basis(basis: &Json, request: &TowerRequest, round: u64) -> bool {

@@ -440,8 +440,8 @@ fn receipt(
     if after.unwrap_or(expected) != observed {
         return None;
     }
-    if let Some(after) = after {
-        if after.scope != expected.scope
+    if let Some(after) = after
+        && (after.scope != expected.scope
             || after.journal_revision < expected.journal_revision
             || (native && after.journal_revision != expected.journal_revision.checked_add(1)?)
             || after.control_sequence < expected.control_sequence
@@ -449,10 +449,9 @@ fn receipt(
             || after.authority_epoch < expected.authority_epoch
             || expected
                 .recorded_at
-                .is_some_and(|before| after.recorded_at.is_none_or(|at| at < before))
-        {
-            return None;
-        }
+                .is_some_and(|before| after.recorded_at.is_none_or(|at| at < before)))
+    {
+        return None;
     }
     let completion = value.get("completion")?;
     let failure = value.get("failure")?;

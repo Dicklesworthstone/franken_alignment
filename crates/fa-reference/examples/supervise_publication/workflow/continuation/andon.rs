@@ -52,7 +52,7 @@ fn arguments(args: &[String]) -> Result<Arguments<'_>, String> {
     let mut andon = None;
     let mut custody = None;
     let mut peers = None;
-    for pair in args[base..].chunks_exact(2) {
+    for pair in args[base..].as_chunks::<2>().0 {
         let slot = match pair[0].as_str() {
             "--andon" => &mut andon,
             "--retain-history-anchor" if create => &mut custody,

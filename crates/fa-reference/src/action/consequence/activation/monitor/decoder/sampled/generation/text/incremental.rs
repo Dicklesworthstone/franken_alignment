@@ -426,7 +426,7 @@ mod admission_tests {
         assert_eq!(session.decoder_work().tokens, 0);
         assert_eq!(session.prompt().work(), tokenization);
         assert_eq!(session.prompt().tokens(), &[258]);
-        assert_eq!(session.prompt().spans(), &[0..2]);
+        assert_eq!(session.prompt().spans(), std::slice::from_ref(&(0..2)));
         let mut bytes = Vec::new();
         for position in 0..5 {
             let before = session.sampled_draws();

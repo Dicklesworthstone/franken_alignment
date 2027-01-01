@@ -203,7 +203,9 @@ fn decode(bytes: &[u8]) -> Tensors {
             let start = range[0].as_u64().unwrap() as usize;
             let end = range[1].as_u64().unwrap() as usize;
             let values = body[start..end]
-                .chunks_exact(4)
+                .as_chunks::<4>()
+                .0
+                .iter()
                 .map(|word| f32::from_le_bytes(word.try_into().unwrap()))
                 .collect();
             (name.clone(), (shape, values))

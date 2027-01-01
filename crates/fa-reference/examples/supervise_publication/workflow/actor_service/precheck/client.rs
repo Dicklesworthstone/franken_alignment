@@ -255,12 +255,10 @@ fn emit_response(
 ) -> Result<bool, String> {
     // The generic native codec binds query/epoch. This selected CLI profile also
     // names a disclosure, so a different grant at the same epoch is not accepted.
-    if let Ok(Knowledge::Known { basis, .. }) = &response.result {
-        if basis.disclosure != settings.disclosure_id {
-            return Err(
-                "precheck response belongs to another disclosure; no retry was sent".into(),
-            );
-        }
+    if let Ok(Knowledge::Known { basis, .. }) = &response.result
+        && basis.disclosure != settings.disclosure_id
+    {
+        return Err("precheck response belongs to another disclosure; no retry was sent".into());
     }
     let bytes = response.encode().map_err(debug)?;
     out.write_all(&bytes)

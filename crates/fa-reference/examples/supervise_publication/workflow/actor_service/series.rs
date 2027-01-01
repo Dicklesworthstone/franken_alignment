@@ -1331,10 +1331,10 @@ where
                     .is_none()
             {
                 deadline.check(time())?;
-                if let Some(control) = &mut early_control {
-                    if control.checkpoint(&mut driver, &reviewer, &deadline, &mut time)? {
-                        return Ok(());
-                    }
+                if let Some(control) = &mut early_control
+                    && control.checkpoint(&mut driver, &reviewer, &deadline, &mut time)?
+                {
+                    return Ok(());
                 }
                 if let Some(service) = &mut operator {
                     service.checkpoint_driver(&mut driver);
@@ -1342,10 +1342,10 @@ where
                 if let Some(service) = &mut evaluator {
                     service.checkpoint_driver(&mut driver);
                 }
-                if let Some(control) = &mut early_control {
-                    if control.native_stop(&mut driver, &mut time)? {
-                        return Ok(());
-                    }
+                if let Some(control) = &mut early_control
+                    && control.native_stop(&mut driver, &mut time)?
+                {
+                    return Ok(());
                 }
                 frames_seen = ingress.observe_sequence(&mut driver, &completed)?;
                 if frames_seen == 0 {
@@ -1391,16 +1391,16 @@ where
             drop(early_control.take());
         }
         let mut actor_transport_failed = false;
-        if failure.is_none() && evaluator.is_some() {
+        if failure.is_none()
+            && let Some(evaluator) = &mut evaluator
+        {
             // The last applied review, including a final Hold, needs the same
             // opportunity for independent evaluation as an intermediate one.
             // Keep the ORIGINAL service and remaining allowances: this phase
             // cannot select another request, refresh evidence, launch helpers,
             // approve an effect or replenish a transport/authority budget.
             loop {
-                if evaluator
-                    .as_ref()
-                    .is_none_or(evaluator::Service::is_retired)
+                if evaluator.is_retired()
                     || deadline.check(time()).is_err()
                     || driver.supervisor().host().map_or(true, |host| {
                         host.storage_failure().is_some() || host.inspect().stop.is_some()
@@ -1440,18 +1440,15 @@ where
                         break;
                     }
                 }
-                evaluator
-                    .as_mut()
-                    .expect("selected original evaluator")
-                    .checkpoint_driver(&mut driver);
-                if !actor_transport_failed {
-                    if let Err(error) = ingress.observe_sequence(&mut driver, &completed) {
-                        failure.get_or_insert(error);
-                        actor_transport_failed = true;
-                        // Losing a response cannot spend the independently
-                        // selected evaluator's remaining original opportunity.
-                        ingress.revoke();
-                    }
+                evaluator.checkpoint_driver(&mut driver);
+                if !actor_transport_failed
+                    && let Err(error) = ingress.observe_sequence(&mut driver, &completed)
+                {
+                    failure.get_or_insert(error);
+                    actor_transport_failed = true;
+                    // Losing a response cannot spend the independently
+                    // selected evaluator's remaining original opportunity.
+                    ingress.revoke();
                 }
                 pause(actor.poll_ms);
             }
@@ -1463,34 +1460,31 @@ where
         }
         let started = Instant::now();
         while started.elapsed() < Duration::from_millis(actor.reply_ms) {
-            if owner_start == OwnerStart::Reconciled || evaluator.is_some() {
-                if let Some(control) = &mut early_control {
-                    if let Err(error) =
-                        control.checkpoint(&mut driver, &reviewer, &deadline, &mut time)
-                    {
-                        failure.get_or_insert(error);
-                    }
-                }
+            if (owner_start == OwnerStart::Reconciled || evaluator.is_some())
+                && let Some(control) = &mut early_control
+                && let Err(error) = control.checkpoint(&mut driver, &reviewer, &deadline, &mut time)
+            {
+                failure.get_or_insert(error);
             }
             if let Some(service) = &mut operator {
                 service.checkpoint();
             }
-            if let Some(control) = &mut early_control {
-                if let Err(error) = control.native_stop(&mut driver, &mut time) {
-                    failure.get_or_insert(error);
-                }
+            if let Some(control) = &mut early_control
+                && let Err(error) = control.native_stop(&mut driver, &mut time)
+            {
+                failure.get_or_insert(error);
             }
             if let Some(service) = &mut evaluator {
                 service.checkpoint_driver(&mut driver);
             }
-            if !actor_transport_failed {
-                if let Err(error) = ingress.observe_sequence(&mut driver, &completed) {
-                    failure.get_or_insert(error);
-                    actor_transport_failed = true;
-                    // The actor transport does not own the independent
-                    // operator's remaining original terminal reply grace.
-                    ingress.revoke();
-                }
+            if !actor_transport_failed
+                && let Err(error) = ingress.observe_sequence(&mut driver, &completed)
+            {
+                failure.get_or_insert(error);
+                actor_transport_failed = true;
+                // The actor transport does not own the independent
+                // operator's remaining original terminal reply grace.
+                ingress.revoke();
             }
             pause(actor.poll_ms);
         }

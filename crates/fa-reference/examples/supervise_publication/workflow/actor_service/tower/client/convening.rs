@@ -39,10 +39,10 @@ pub(super) fn check_profile(
     {
         return Err(invalid());
     }
-    if let ReadArguments::Convene { expected, .. } = &request.arguments {
-        if expected.scope != scope {
-            return Err(invalid());
-        }
+    if let ReadArguments::Convene { expected, .. } = &request.arguments
+        && expected.scope != scope
+    {
+        return Err(invalid());
     }
     let knowledge = parsed
         .get("result")

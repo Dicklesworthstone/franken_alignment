@@ -104,76 +104,76 @@ impl Continuation {
                 return Ok(false);
             }
             driver.reap_helpers();
-            if driver.helpers_reaped() {
-                if let Some(ticket) = driver.take_pending_convene(self.request).map_err(debug)? {
-                    if ticket.request() != self.request {
-                        return Err("held-review handoff belongs to a different request".into());
-                    }
-                    let mut told = false;
-                    while super::still_silent(config) {
-                        if !told {
-                            eprintln!(
-                                "Request {}: the program that writes the evidence is silent. The review that the operator asked for waits until it writes again",
-                                self.request
-                            );
-                            told = true;
-                        }
-                        deadline.check(time())?;
-                        if control.checkpoint(driver, reviewer, deadline, time)? {
-                            return Ok(false);
-                        }
-                        pause(config.timing.poll_ms);
-                    }
-                    let now = time();
-                    deadline.check(now)?;
-                    let window = ReviewWindow {
-                        commit_by: plus(now, config.timing.commit_ms)?,
-                        reveal_by: plus(now, config.timing.reveal_ms)?,
-                    };
-                    if window.reveal_by >= deadline.logical {
+            if driver.helpers_reaped()
+                && let Some(ticket) = driver.take_pending_convene(self.request).map_err(debug)?
+            {
+                if ticket.request() != self.request {
+                    return Err("held-review handoff belongs to a different request".into());
+                }
+                let mut told = false;
+                while super::still_silent(config) {
+                    if !told {
                         eprintln!(
-                            "Request {}: the time left is too short for the review the operator asked for",
+                            "Request {}: the program that writes the evidence is silent. The review that the operator asked for waits until it writes again",
                             self.request
                         );
+                        told = true;
+                    }
+                    deadline.check(time())?;
+                    if control.checkpoint(driver, reviewer, deadline, time)? {
                         return Ok(false);
                     }
-                    let launch = FileReviewLaunch {
-                        request: self.request,
-                        round: ticket.round(),
-                        window,
-                        expected_input_revision: ticket.expected().input_revision,
-                        workers: self.programs.clone(),
-                        limits: HelperLimits::default(),
-                    };
-                    // This native method validates the exact original held
-                    // predecessor before any read, then captures the source
-                    // afresh and opens an entirely new frozen round. Identical
-                    // complete evidence is valid for an explicit bounded retry
-                    // after helper recovery. A failure never retries itself.
-                    let why = match driver.start_file_convened_process_review(
-                        &mut config.source,
-                        ticket,
-                        launch,
-                        &mut *time,
-                    ) {
-                        Ok(_) => return Ok(true),
-                        // The limit passed between the check above and this reading.
-                        Err(_) if super::fell_silent(config) => {
-                            "the program that writes the evidence fell silent just then"
-                        }
-                        // For example an evaluator's label that came in the same turn.
-                        Err(FileSourceReviewError::Control(JournalError::Contract(
-                            Error::Stale,
-                        ))) => "the history has changed since the operator asked",
-                        Err(error) => return Err(debug(error)),
-                    };
-                    // No review has begun, and the request is held as before. The
-                    // operator's order is used up, but they may give another one.
+                    pause(config.timing.poll_ms);
+                }
+                let now = time();
+                deadline.check(now)?;
+                let window = ReviewWindow {
+                    commit_by: plus(now, config.timing.commit_ms)?,
+                    reveal_by: plus(now, config.timing.reveal_ms)?,
+                };
+                if window.reveal_by >= deadline.logical {
                     eprintln!(
-                        "Request {}: the review that the operator asked for did not begin, because {why}",
+                        "Request {}: the time left is too short for the review the operator asked for",
                         self.request
                     );
+                    return Ok(false);
                 }
+                let launch = FileReviewLaunch {
+                    request: self.request,
+                    round: ticket.round(),
+                    window,
+                    expected_input_revision: ticket.expected().input_revision,
+                    workers: self.programs.clone(),
+                    limits: HelperLimits::default(),
+                };
+                // This native method validates the exact original held
+                // predecessor before any read, then captures the source
+                // afresh and opens an entirely new frozen round. Identical
+                // complete evidence is valid for an explicit bounded retry
+                // after helper recovery. A failure never retries itself.
+                let why = match driver.start_file_convened_process_review(
+                    &mut config.source,
+                    ticket,
+                    launch,
+                    &mut *time,
+                ) {
+                    Ok(_) => return Ok(true),
+                    // The limit passed between the check above and this reading.
+                    Err(_) if super::fell_silent(config) => {
+                        "the program that writes the evidence fell silent just then"
+                    }
+                    // For example an evaluator's label that came in the same turn.
+                    Err(FileSourceReviewError::Control(JournalError::Contract(Error::Stale))) => {
+                        "the history has changed since the operator asked"
+                    }
+                    Err(error) => return Err(debug(error)),
+                };
+                // No review has begun, and the request is held as before. The
+                // operator's order is used up, but they may give another one.
+                eprintln!(
+                    "Request {}: the review that the operator asked for did not begin, because {why}",
+                    self.request
+                );
             }
             pause(config.timing.poll_ms);
         }

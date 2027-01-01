@@ -163,7 +163,6 @@ fn main() -> ExitCode {
 
 #[cfg(test)]
 #[path = "../tests/support/decoder_probe_campaign.rs"]
-#[allow(dead_code)]
 mod fixture;
 #[cfg(test)]
 mod tests {

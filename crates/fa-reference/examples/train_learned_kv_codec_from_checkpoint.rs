@@ -107,15 +107,14 @@ fn execute(
         output.flush()?;
         Ok(())
     })();
-    if let Err(error) = &result {
-        if let Err(report_error) =
+    if let Err(error) = &result
+        && let Err(report_error) =
             report::failure(&mut saved, stage, error.as_ref()).and_then(|()| saved.sync())
-        {
-            return Err(invalid(format!(
-                "{error}; diagnostic persistence failed: {report_error}"
-            ))
-            .into());
-        }
+    {
+        return Err(invalid(format!(
+            "{error}; diagnostic persistence failed: {report_error}"
+        ))
+        .into());
     }
     result
 }
@@ -162,7 +161,7 @@ fn drive(
             }
         }
     })();
-    if result.is_err() {
+    if let Err(primary) = &result {
         if matches!(run.status(), Status::Capturing | Status::ReadyToFit) {
             run.cancel(run.revision()).map_err(contract)?;
         }
@@ -170,7 +169,6 @@ fn drive(
         // that original flag and all unstarted documents instead of claiming 0.
         if let Err(report_error) = report::outcome(saved, run.report()).and_then(|()| saved.flush())
         {
-            let primary = result.unwrap_err();
             return Err(invalid(format!(
                 "{primary}; partial outcome persistence failed: {report_error}"
             ))

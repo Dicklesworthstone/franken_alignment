@@ -32,7 +32,6 @@ mod fixture;
 #[allow(dead_code)]
 mod operator_monitor;
 #[path = "../../tests/support/bound_kv_monitor.rs"]
-#[allow(dead_code)]
 mod original;
 #[path = "../train_learned_kv_probes_from_checkpoint/fixture.rs"]
 #[allow(dead_code)]

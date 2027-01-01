@@ -680,7 +680,7 @@ mod admission_tests {
         assert_eq!(pending.tokenization_work().pair_lookups, 0);
         let (owner, actual) = drain(pending).finish().unwrap();
         assert_eq!(actual.prompt().tokens(), &[258]);
-        assert_eq!(actual.prompt().spans(), &[0..2]);
+        assert_eq!(actual.prompt().spans(), std::slice::from_ref(&(0..2)));
         assert_eq!(actual.prompt().work(), expected.prompt().work());
         assert_eq!(actual.bytes().unwrap(), b"AAA");
         assert_eq!(actual.generation().tokens(), expected.generation().tokens());

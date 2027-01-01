@@ -198,7 +198,7 @@ fn arguments(args: &[String]) -> Result<Arguments<'_>, String> {
     let mut output = None;
     let mut peers = None;
     let mut topology = None;
-    for pair in args[offset..].chunks_exact(2) {
+    for pair in args[offset..].as_chunks::<2>().0 {
         let slot = match pair[0].as_str() {
             "--retain-history-anchor" => &mut output,
             "--reviewer-profile" => &mut peers,

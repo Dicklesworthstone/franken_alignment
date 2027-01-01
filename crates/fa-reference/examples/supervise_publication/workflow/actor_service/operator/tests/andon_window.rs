@@ -227,7 +227,7 @@ fn live_registration_recovers_late_original_labels_without_reopening_or_new_auth
         let revision = host.revision();
         assert!(
             evaluator
-                .assess(&mut host, revision, &ticket, assessment.clone())
+                .assess(&mut host, revision, &ticket, assessment)
                 .is_err()
         );
         assert_eq!(host.inspect(), before);
@@ -310,7 +310,7 @@ fn live_registration_recovers_late_original_labels_without_reopening_or_new_auth
         let revision = host.revision();
         assert!(
             evaluator
-                .assess(&mut host, revision, &ticket, assessment.clone())
+                .assess(&mut host, revision, &ticket, assessment)
                 .unwrap()
         );
         let window = &host.andon_ledger().unwrap().windows()[&2];

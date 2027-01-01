@@ -16,12 +16,12 @@ pub(super) fn admit(
         .acknowledged_output()
         .map(|path| AcknowledgedOutput::admit(config, path))
         .transpose()?;
-    if let Some(source) = &source {
-        if custody.output_path() == Some(source.path()) {
-            return Err(
-                "history anchor and topology checkpoint outputs must be distinct new files".into(),
-            );
-        }
+    if let Some(source) = &source
+        && custody.output_path() == Some(source.path())
+    {
+        return Err(
+            "history anchor and topology checkpoint outputs must be distinct new files".into(),
+        );
     }
     let outputs: Vec<_> = [
         custody.output_path(),

@@ -434,8 +434,8 @@ impl Sequence {
             ReadArguments::JournalTail { .. } | ReadArguments::JournalTailRecent { .. } => None,
             _ => return None,
         };
-        if let Some(key) = &input {
-            if self.consumed.contains(key)
+        if let Some(key) = &input
+            && (self.consumed.contains(key)
                 || self.continuations.get(key).is_some_and(|original| {
                     original.registration != registration
                         || original.basis != *basis
@@ -443,10 +443,9 @@ impl Sequence {
                         || original.offset != offset
                         || count as u64 != remaining.min(original.page_size as u64)
                 })
-                || self.consumed.len() >= super::MAX_DOCUMENTS
-            {
-                return None;
-            }
+                || self.consumed.len() >= super::MAX_DOCUMENTS)
+        {
+            return None;
         }
         let next = optional(page.get("continuation")?)?;
         if next.as_ref().is_some_and(|key| {

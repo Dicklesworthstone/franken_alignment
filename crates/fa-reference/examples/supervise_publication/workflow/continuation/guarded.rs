@@ -227,7 +227,7 @@ fn arguments(args: &[String]) -> Result<(&Path, Option<&Path>), String> {
     }
     let mut guarded = None;
     let mut peers = None;
-    for pair in args[3..].chunks_exact(2) {
+    for pair in args[3..].as_chunks::<2>().0 {
         let selected = match pair[0].as_str() {
             "--guarded" => &mut guarded,
             "--reviewer-profile" => &mut peers,

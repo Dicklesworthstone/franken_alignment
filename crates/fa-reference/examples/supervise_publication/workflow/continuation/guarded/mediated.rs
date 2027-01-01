@@ -418,7 +418,7 @@ fn publication_option(args: &[String]) -> Result<(Vec<String>, Option<&Path>), S
     }
     let mut stripped = args[..3].to_vec();
     let mut publication = None;
-    for pair in args[3..].chunks_exact(2) {
+    for pair in args[3..].as_chunks::<2>().0 {
         if pair[1].is_empty() || pair[1].starts_with("--") {
             return Err(USAGE.into());
         }
@@ -441,7 +441,7 @@ fn arguments(args: &[String]) -> Result<(&Path, &Path, Option<&Path>), String> {
         return Err(USAGE.into());
     }
     let (mut recovery, mut topology, mut peers) = (None, None, None);
-    for pair in args[3..].chunks_exact(2) {
+    for pair in args[3..].as_chunks::<2>().0 {
         let selected = match pair[0].as_str() {
             "--guarded" => &mut recovery,
             "--topology-profile" => &mut topology,

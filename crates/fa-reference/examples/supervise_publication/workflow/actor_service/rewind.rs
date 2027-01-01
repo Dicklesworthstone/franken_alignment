@@ -141,7 +141,7 @@ fn plan(
         .ok_or("too many versions of the target")?;
     // Which entries of the record this rests on, not a digest of them.
     let mut evidence_root = [0; 32];
-    for (place, number) in evidence_root.chunks_exact_mut(8).zip([
+    for (place, number) in evidence_root.as_chunks_mut::<8>().0.iter_mut().zip([
         request,
         attempt,
         state.control.sequence,

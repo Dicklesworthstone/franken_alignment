@@ -93,12 +93,12 @@ fn write_response(
     settings: &Settings,
     out: &mut impl Write,
 ) -> Result<(), String> {
-    if let Ok(Knowledge::Known { basis, .. }) = &response.result {
-        if basis.disclosure != settings.disclosure_id {
-            return Err(
-                "capabilities response belongs to another disclosure; no retry was sent".into(),
-            );
-        }
+    if let Ok(Knowledge::Known { basis, .. }) = &response.result
+        && basis.disclosure != settings.disclosure_id
+    {
+        return Err(
+            "capabilities response belongs to another disclosure; no retry was sent".into(),
+        );
     }
     let bytes = response.encode().map_err(debug)?;
     out.write_all(&bytes)

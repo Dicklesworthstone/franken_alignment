@@ -1,6 +1,5 @@
 use super::*;
 #[path = "../../support/checkpoint_source_fixture.rs"]
-#[allow(dead_code)]
 mod source_fixture;
 
 #[test]

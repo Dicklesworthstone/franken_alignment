@@ -82,10 +82,10 @@ fn work() -> Work {
     }
 }
 fn emit(response: &PolicyResponse, disclosure: u64, out: &mut impl Write) -> Result<(), String> {
-    if let Ok(Knowledge::Known { basis, .. }) = &response.result {
-        if basis.disclosure != disclosure {
-            return Err("policy response belongs to another disclosure; no retry was sent".into());
-        }
+    if let Ok(Knowledge::Known { basis, .. }) = &response.result
+        && basis.disclosure != disclosure
+    {
+        return Err("policy response belongs to another disclosure; no retry was sent".into());
     }
     let bytes = response.encode().map_err(debug)?;
     out.write_all(&bytes)

@@ -173,7 +173,7 @@ fn text_ingestion_matches_native_original_ids_work_and_reviewed_generation() {
     let report = text.generate(0, input).unwrap();
     assert_eq!(report.prompt().source(), b"ab");
     assert_eq!(report.prompt().tokens(), &[258]);
-    assert_eq!(report.prompt().spans(), &[0..2]);
+    assert_eq!(report.prompt().spans(), std::slice::from_ref(&(0..2)));
     assert_eq!(report.prefix_controls(), &[256]);
     assert_eq!(report.generation().requested_prompt_tokens(), 2);
     assert_eq!(report.generation().reviewed_prompt_tokens(), 2);

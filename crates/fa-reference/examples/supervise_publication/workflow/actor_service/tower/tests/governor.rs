@@ -30,7 +30,7 @@ fn explicit_independent_governor_selects_only_a_new_plain_scheduled_tower_owner(
     assert_eq!(parsed.generation, 41);
     assert!(!parsed.open);
     let mut reordered = args[..4].to_vec();
-    for pair in args[4..].chunks_exact(2).rev() {
+    for pair in args[4..].as_chunks::<2>().0.iter().rev() {
         reordered.extend_from_slice(pair);
     }
     assert!(Arguments::parse(&reordered).is_ok());
@@ -51,7 +51,7 @@ fn governed_creation_keeps_the_complete_explicit_precheck_schedule() {
             }
             let positional = if checked { 5 } else { 4 };
             let mut reversed = args[..positional].to_vec();
-            for pair in args[positional..].chunks_exact(2).rev() {
+            for pair in args[positional..].as_chunks::<2>().0.iter().rev() {
                 reversed.extend_from_slice(pair);
             }
             for args in [&args, &reversed] {
@@ -149,7 +149,7 @@ fn checked_governor_requires_its_explicit_witness_profile_and_retains_closed_opt
     assert_eq!(selected.operator, Some(Path::new("operator")));
     assert!(!selected.open);
     let mut reordered = args[..5].to_vec();
-    for pair in args[5..].chunks_exact(2).rev() {
+    for pair in args[5..].as_chunks::<2>().0.iter().rev() {
         reordered.extend_from_slice(pair);
     }
     assert_eq!(
@@ -197,7 +197,7 @@ fn governed_recovery_requires_guarded_operator_and_schedule_in_both_open_modes()
         args.extend(["--guarded".into(), "recovery".into()]);
         let positional = if checked { 5 } else { 4 };
         let mut reversed = args[..positional].to_vec();
-        for pair in args[positional..].chunks_exact(2).rev() {
+        for pair in args[positional..].as_chunks::<2>().0.iter().rev() {
             reversed.extend_from_slice(pair);
         }
         for ordered in [&args, &reversed] {
@@ -294,7 +294,7 @@ fn governed_topology_selects_the_complete_creation_or_anchored_recovery_in_both_
             args.extend(["--topology-profile".into(), "topology".into()]);
             let positional = if checked { 5 } else { 4 };
             let mut reversed = args[..positional].to_vec();
-            for pair in args[positional..].chunks_exact(2).rev() {
+            for pair in args[positional..].as_chunks::<2>().0.iter().rev() {
                 reversed.extend_from_slice(pair);
             }
             for ordered in [&args, &reversed] {

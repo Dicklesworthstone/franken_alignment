@@ -20,7 +20,6 @@ mod checkpoint_source_tests;
 #[path = "fixture.rs"]
 mod fixture;
 #[path = "../../tests/support/bound_kv_monitor.rs"]
-#[allow(dead_code)]
 mod original;
 #[path = "../../tests/support/unicode_tokenizer_json.rs"]
 mod unicode_json;

@@ -346,10 +346,10 @@ impl Capture {
             if self.attempts.contains(&attempt) || !new_attempts.insert(attempt) {
                 return Err(INVALID.into());
             }
-            if let Some(request) = request {
-                if self.requests.contains(&request) || !new_requests.insert(request) {
-                    return Err(INVALID.into());
-                }
+            if let Some(request) = request
+                && (self.requests.contains(&request) || !new_requests.insert(request))
+            {
+                return Err(INVALID.into());
             }
         }
         // Remaining unresolved rows must still be able to account for every
