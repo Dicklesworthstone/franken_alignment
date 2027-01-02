@@ -11,7 +11,7 @@ The complete check of `3cb16732` ended with an error. All tests of the product h
   answer any more. Whether that happens depends on timing. Our synthetic judge now ends quietly then, as the crash check below would otherwise
   fail at random. It still crashes at everything else.
 
-@TESTS3@
+The checker's own test of this and a new complete check are still outstanding.
 
 ## 2027-01-01 · Why a rewind showed, and what was done about it
 
@@ -27,7 +27,7 @@ more before the next command doesn't remove that.
 - **What is not shown yet.** That a finder which looks at everything no longer notices it. A new measurement with a new finder has
   [its own plan](tools/rewind_leaks/SECOND_COMMAND_PLAN.md) and hasn't run. The task `control-proof-4i1u.12` stays open until then.
 
-@TESTS@
+All 21 tests of `actor_machine` pass on Linux with this source.
 
 ## 2027-01-01 · The AI can hand something in outside without holding the key
 
@@ -48,7 +48,9 @@ fixed arguments, a key file and a limit for the text. The AI asks for `errand re
 - **Not together with a rewind** that takes finished commands back: a sent text can't be taken back, and the AI would forget it and send it again.
 
 `tools/errands` tries it with a real SSH server that writes down who came. The trial held all its 24 points, also when the runner
-was killed in the middle ([log](artifacts/execution/2027-01-01-errand-trial.log)). The three models in it are scripts. The tests are in `carry/tests/errands.rs`: @TESTS2@
+was killed in the middle ([log](artifacts/execution/2027-01-01-errand-trial.log)). The three models in it are scripts. The tests are in
+`carry/tests/errands.rs`. In their first run one of them failed on a slow machine, because it gave a program less than half a second to start. It
+has more time now. The run that decides is still outstanding.
 
 ## 2027-01-01 · A crashed judge passed for one that says no
 

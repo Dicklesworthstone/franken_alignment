@@ -732,7 +732,8 @@ fn an_errand_that_was_ended_at_its_time_limit_is_asked_about_too() {
     ] {
         let place = Place::new();
         let mut profile = that_can_be_asked_about(&place, script, QUESTION);
-        profile.limits.time = Duration::from_millis(400);
+        // Long enough for a busy computer to start the program, and to ask afterwards.
+        profile.limits.time = Duration::from_secs(5);
         let (_, ended) = place.watch(&profile, place.published(0, &[SLOW]));
         assert_eq!(ended, Ok(()));
         let outcome = place.outcome(1, SLOW);

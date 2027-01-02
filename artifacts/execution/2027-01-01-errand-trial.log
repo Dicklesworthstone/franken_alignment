@@ -1,0 +1,47 @@
+Trial of the errands with a real SSH server, 2027-01-01, 22:58 to 22:59 UTC
+what ran: docker run --rm --network none -v /usr:/usr:ro -v REPOSITORY:/repo:ro -v SUPERVISE_PUBLICATION:/supervise_publication:ro debian:12 python3 -B /repo/tools/errands/try_errands.py /supervise_publication
+try_errands.py: SHA-256 77462ade94d3e6d284fc1d8d73faf6dea75e2fe1340a34393393478efb0578da
+the program: example supervise_publication for x86_64-unknown-linux-gnu, debug, SHA-256 58f90697e4b8bf7b1becde1cabd0592d2d0f64ae6a0831424e2e4d3495f68acd
+built from: the files of the example as they are in the commit that adds this log, together with other changes of the library that were not committed yet
+real: the gate, its runner, OpenSSH 10.2 with an account of its own, the accounts of the AI and of its commands
+scripted: the three models that ask, judge and answer for the person
+before it: a trial of the same day without the question whether a lost errand arrived also held all its 24 points
+ok    the AI's user is turned away without a key
+ok    the AI's user is turned away with a key of its own
+ok    the AI's user is turned away with the gate's key file
+ok    the AI's user cannot open the key
+ok    and nothing arrived
+ok    the perimeter check finds no way round the gate, for the AI and for approved commands
+ok    it looked at the key for both
+ok    it objects if others could read the key
+ok    a new runner waits only for the errand of the lost one
+ok    the AI asked for all of it, in order
+ok    a request for the key was held, and nobody was asked to approve it
+ok    an approved command that tried both ways got neither the key nor in
+ok    an errand that the operator never named went nowhere
+ok    the errand arrived and was answered
+ok    the runner died after the server had the text: the next one asked there, and the AI is told that it arrived
+ok    with the key put away none was started
+ok    the next one went out with the new key
+ok    with the server gone the AI learned that it failed
+ok    the server has exactly the three approved texts, each once
+ok    its log has exactly four logins, one of them for the question, each with the gate's key of that moment
+ok    and it turned the others away
+ok    the person saw the words of each errand before it was sent
+ok    no log, record, answer or message has a line of the key
+ok    the second runner ended well
+the runners said:
+ready
+command 1: exited 0
+command 2: exited 1
+command 3: refused (there is no such errand, or its text is too long; nothing was started)
+command 4: exited 0
+command 5: arrived (nobody saw how it ended, but its text has arrived; it need not be sent again)
+ready
+command 6: not_started (the program that carries out commands could not be started)
+command 7: exited 0
+command 8: exited 255
+finished
+command 6: the key file /srv/host/outside/report cannot be used: No such file or directory (os error 2)
+
+exit 0
