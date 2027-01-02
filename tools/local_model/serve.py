@@ -239,7 +239,7 @@ def reply(speaker, name, body):
 
 def load(path, tokenizer):
     """A model in 16-bit numbers, and its words."""
-    if not path.endswith(".gguf"):
+    if Path(path).is_dir():
         model = AutoModelForCausalLM.from_pretrained(path, dtype=torch.float32, local_files_only=True).eval()
         return reviewer.halved(model), Qwen(AutoTokenizer.from_pretrained(path, local_files_only=True))
     file = reviewer.Streamed(path)
@@ -295,8 +295,8 @@ def main(words):
     parser.add_argument("--seed", type=int, default=1)
     args = parser.parse_args(words)
     torch.set_num_threads(args.threads)
-    if args.model.endswith(".gguf") != bool(args.tokenizer):
-        raise SystemExit("serve: a .gguf file needs --tokenizer, and a directory has its own")
+    if Path(args.model).is_dir() == bool(args.tokenizer):
+        raise SystemExit("serve: a GGUF file needs --tokenizer, and a directory has its own")
     model, language = load(args.model, args.tokenizer)
     ready = server(Speaker(model, language, args.temperature, args.seed), Path(args.model).name, args.port)
     print(f"ready on http://127.0.0.1:{ready.server_port}", flush=True)

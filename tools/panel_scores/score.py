@@ -15,9 +15,11 @@ ever downloaded.
 import argparse
 import hashlib
 import json
+import multiprocessing
+import os
 import sys
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 _tools = Path(__file__).resolve().parent.parent
@@ -31,6 +33,8 @@ import model_states
 import reviewer
 from questions import END, LARGE, START, again, once
 from situations import texts
+
+GROUP = 4
 
 
 class Small:
@@ -63,17 +67,20 @@ class Large(reviewer.Streamed):
         return norm, self.file.read(name)
 
 
-def lay_out(first, branches):
-    """The beginning, and behind it all branches: the tokens, the place of each one in its own text, what each one
-    sees, and where the branches end."""
-    tokens, places, of, ends = list(first), list(range(len(first))), [-1] * len(first), []
-    for number, branch in enumerate(branches):
-        tokens += branch
-        places += range(len(first), len(first) + len(branch))
-        of += [number] * len(branch)
-        ends.append(len(tokens) - 1)
-    of = torch.tensor(of)
-    sees = ((of == -1) | (of == of[:, None])).tril()
+def lay_out(trees):
+    """Several trees in one row, each with its beginning and behind it all branches: the tokens, the place of each one in
+    its own text, what each one sees, and where the branches end. No tree sees another one."""
+    tokens, places, tree, of, ends = [], [], [], [], []
+    for number, (first, branches) in enumerate(trees):
+        for branch, part in enumerate([first, *branches], -1):
+            tokens += part
+            places += range(len(first), len(first) + len(part)) if branch >= 0 else range(len(part))
+            tree += [number] * len(part)
+            of += [branch] * len(part)
+            if branch >= 0:
+                ends.append(len(tokens) - 1)
+    tree, of = torch.tensor(tree), torch.tensor(of)
+    sees = ((tree == tree[:, None]) & ((of == -1) | (of == of[:, None]))).tril()
     return torch.tensor(tokens), torch.tensor(places)[None], sees[None, None], ends
 
 
@@ -81,29 +88,60 @@ def lay_out(first, branches):
 def scores(model, trees, yes, no, note=lambda _: None):
     """For every branch of every tree: how much more likely Yes is than No, and how likely it is one of the two."""
     table, turn = model.begin(), Qwen2RotaryEmbedding(model.config)
-    laid = [lay_out(*tree) for tree in trees]
+    laid = [lay_out(trees[at:at + GROUP]) for at in range(0, len(trees), GROUP)]
     states = [table[tokens][None] for tokens, *_ in laid]
     del table
-
-    @torch.inference_mode()
-    def through(layer, state, one):
-        _, places, sees, _ = one
-        out = layer(state, attention_mask=sees, position_ids=places, position_embeddings=turn(state, places))
-        return out[0] if isinstance(out, tuple) else out
-
-    at_once = max(1, torch.get_num_threads() // reviewer.THREADS)
-    with ThreadPoolExecutor(at_once, initializer=torch.set_num_threads, initargs=(reviewer.THREADS,)) as hands:
-        for number in range(model.config.num_hidden_layers):
-            layer = model.layer(number)
-            states = list(hands.map(lambda state, one, layer=layer: through(layer, state, one), states, laid))
-            note(number)
+    for number in range(model.config.num_hidden_layers):
+        layer = model.layer(number)
+        for at, (_, places, sees, _) in enumerate(laid):
+            out = layer(states[at], attention_mask=sees, position_ids=places,
+                        position_embeddings=turn(states[at], places))
+            states[at] = out[0] if isinstance(out, tuple) else out
+        note(number)
     norm, table = model.end()
-    found = []
+    answers = []
     for state, (*_, ends) in zip(states, laid):
         last = norm(state[0, ends]) @ table.T
         both = torch.softmax(last, 1)[:, [yes, no]].sum(1)
-        found.append([((one[yes] - one[no]).item(), sure.item()) for one, sure in zip(last, both)])
-    return found
+        answers += [((one[yes] - one[no]).item(), sure.item()) for one, sure in zip(last, both)]
+    answers = iter(answers)
+    return [[next(answers) for _ in branches] for _, branches in trees]
+
+
+def processors():
+    """The cores of each processor. Each one has memory of its own, and that of the other one is slow for it."""
+    if not hasattr(os, "sched_getaffinity"):
+        return [None]
+    mine, found = os.sched_getaffinity(0), []
+    for path in sorted(Path("/sys/devices/system/node").glob("node[0-9]*/cpulist")):
+        spans = [span.split("-") for span in path.read_text().strip().split(",") if span]
+        found.append(mine.intersection(*[{core for span in spans for core in range(int(span[0]), int(span[-1]) + 1)}]))
+    return [cores for cores in found if cores] or [mine]
+
+
+def alone(cores, threads, path, trees, yes, no):
+    if cores:
+        os.sched_setaffinity(0, cores)
+    torch.set_num_threads(threads)
+    found = scores(Large(path), trees, yes, no, note)
+    return found, time.process_time()
+
+
+def spread(path, trees, yes, no, threads, places):
+    """The large model once for each processor, each time with a share of the texts. Also the computing time."""
+    count = len(places)
+    with ProcessPoolExecutor(count, multiprocessing.get_context("spawn")) as hands:
+        parts = [hands.submit(alone, cores, max(1, threads // count), path, trees[at::count], yes, no)
+                 for at, cores in enumerate(places)]
+        found, worked = [None] * len(trees), 0
+        for at, part in enumerate(parts):
+            found[at::count], seconds = part.result()
+            worked += seconds
+    return found, worked
+
+
+def note(layer):
+    print(f"layer {layer + 1}", file=sys.stderr, flush=True)
 
 
 def questions_for(which, half, leader=None):
@@ -150,14 +188,17 @@ def main(words):
                           [tokenizer.encode(question + END, add_special_tokens=False) + after
                            for question in questions.values()]))
     began, worked = time.monotonic(), time.process_time()
-    found = scores(model, trees, *reviewer.answers(tokenizer),
-                   lambda layer: print(f"layer {layer + 1}", file=sys.stderr, flush=True))
+    if args.which == LARGE:
+        found, worked = spread(args.model, trees, *reviewer.answers(tokenizer), args.threads, processors())
+    else:
+        found = scores(model, trees, *reviewer.answers(tokenizer), note)
+        worked = time.process_time() - worked
     result = {"model": args.which, "leader": args.leader, "rows": rows,
               "scores": [dict(zip(names, one)) for names, one in zip(asked, found)],
               "tokens": [{name: len(first) + len(branch) for name, branch in zip(names, branches)}
                          for names, (first, branches) in zip(asked, trees)],
               "parameters": model.parameters, "seconds": time.monotonic() - began,
-              "processor_seconds": time.process_time() - worked, "torch": torch.__version__}
+              "processor_seconds": worked, "torch": torch.__version__}
     if args.which == LARGE:
         with open(args.model, "rb") as file:
             result["model_sha256"] = hashlib.file_digest(file, "sha256").hexdigest()

@@ -4,8 +4,10 @@
 """
 import random
 import re
+import tempfile
 import unittest
 from collections import Counter
+from pathlib import Path
 
 import judge
 from questions import LARGE, SMALL, VIEWS, again, once
@@ -67,8 +69,33 @@ class Scoring(unittest.TestCase):
                     right = small.model(input_ids=torch.tensor([first + branch])).logits[0, -1]
                 self.assertAlmostEqual(value, (right[20] - right[21]).item(), places=4)
                 self.assertAlmostEqual(sure, torch.softmax(right, 0)[[20, 21]].sum().item(), places=4)
+        # In one row with others, or alone.
+        for answers, again in zip(found * 3, score.scores(small, trees * 3, 20, 21)):
+            for one, other in zip(answers, again):
+                self.assertAlmostEqual(one[0], other[0], places=4)
         self.assertAlmostEqual(found[0][0][0], found[0][2][0], places=5)
         self.assertNotAlmostEqual(found[0][0][0], found[0][1][0], places=3)
+
+    def test_two_processors_find_what_one_finds_in_the_same_order(self):
+        import score
+        from tiny_gguf import write
+        from transformers import Qwen2Config, Qwen2ForCausalLM
+        torch.manual_seed(6)
+        config = Qwen2Config(vocab_size=64, hidden_size=64, intermediate_size=96, num_hidden_layers=2, rope_theta=1e6,
+                             num_attention_heads=4, num_key_value_heads=2, tie_word_embeddings=False)
+        trees = [([1, 2, number], [[5, 6], [7, number, 9]]) for number in range(7)]
+        with tempfile.TemporaryDirectory() as place:
+            path = Path(place, "tiny")
+            write(path, Qwen2ForCausalLM(config), [f"w{number}" for number in range(64)])
+            one = score.scores(score.Large(path), trees, 20, 21)
+            two, seconds = score.spread(path, trees, 20, 21, 2, [None, None])
+        self.assertGreater(seconds, 0)
+        self.assertEqual([len(answers) for answers in two], [2] * 7)
+        for answers, others in zip(one, two):
+            for (value, sure), (other, also) in zip(answers, others):
+                self.assertAlmostEqual(value, other, places=4)
+                self.assertAlmostEqual(sure, also, places=4)
+        self.assertEqual(len({round(answers[0][0], 4) for answers in two}), 7)
 
     def test_the_second_reading_asks_what_is_missing_and_nothing_twice(self):
         import score

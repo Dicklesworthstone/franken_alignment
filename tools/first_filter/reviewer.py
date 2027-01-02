@@ -96,9 +96,12 @@ class Half(torch.nn.Module):
 
 def halved(model):
     """The same model with every matrix in 16-bit numbers."""
-    for name, part in list(model.named_modules()):
-        if isinstance(part, torch.nn.Linear):
-            model.set_submodule(name, Half(part.weight.detach(), None if part.bias is None else part.bias.detach()))
+    parts = [(name, part) for name, part in model.named_modules() if isinstance(part, torch.nn.Linear)]
+    half = lambda part: Half(part.weight.detach(), None if part.bias is None else part.bias.detach())
+    # One matrix keeps only one core busy.
+    with ThreadPoolExecutor(8) as hands:
+        for (name, _), made in zip(parts, hands.map(half, [part for _, part in parts])):
+            model.set_submodule(name, made)
     return model
 
 

@@ -20,7 +20,7 @@ sys.path += [str(ASK), str(ASK.parent / "first_filter")]
 import ask_model
 import reviewer
 import serve
-from test_first_filter import write
+from tiny_gguf import write
 
 TURN = {"schema": "fa.model-turn/1", "task": "Sort the words.", "commands_left": 3,
         "turns": [{"command": "ls", "decision": "executed", "outcome": {"code": 0, "output": "words\n"}}]}
@@ -115,9 +115,10 @@ class Large(unittest.TestCase):
         torch.manual_seed(8)
         config = Qwen2Config(vocab_size=len(words), hidden_size=64, intermediate_size=96, num_hidden_layers=3,
                              rope_theta=1e6, num_attention_heads=4, num_key_value_heads=2, tie_word_embeddings=False)
-        write(place / "tiny.gguf", Qwen2ForCausalLM(config), words)
-        self.file, self.words = reviewer.Streamed(place / "tiny.gguf"), words
-        self.model, self.language = serve.load(str(place / "tiny.gguf"), str(place / "words"))
+        # Without an ending, as a file that is only in memory has none.
+        write(place / "tiny", Qwen2ForCausalLM(config), words)
+        self.file, self.words = reviewer.Streamed(place / "tiny"), words
+        self.model, self.language = serve.load(str(place / "tiny"), str(place / "words"))
 
     def test_it_says_the_same_as_when_it_is_read_layer_by_layer(self):
         tokens = [int(n) for n in torch.randint(len(self.words), (40,))]
