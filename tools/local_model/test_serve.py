@@ -3,11 +3,13 @@
     python3 -B -m unittest test_serve
 """
 import json
+import random
 import subprocess
 import sys
 import tempfile
 import threading
 import unittest
+from collections import Counter
 from pathlib import Path
 
 import torch
@@ -82,6 +84,54 @@ class Answers(unittest.TestCase):
                     totals.append(sum(sure[len(start) - 1 + n, token].item() for n, token in enumerate(tokens)))
             self.assertEqual(chosen, words[totals.index(max(totals))])
 
+    def test_a_look_ahead_gives_the_scores_of_a_whole_reading_and_leaves_nothing_behind(self):
+        model, dice = tiny(3).model, random.Random(1)
+        reading, text = serve.Reading(model), [dice.randrange(200) for _ in range(30)]
+        with torch.inference_mode():
+            for _ in range(40):
+                text = text[:dice.randrange(2, len(text) + 1)] + [dice.randrange(200) for _ in range(dice.randrange(6))]
+                ahead = [dice.randrange(200) for _ in range(dice.randrange(5))]
+                reading.follow(text)
+                for more in (ahead, ahead[:1], [], ahead[1:]):
+                    right = model(input_ids=torch.tensor([text + more])).logits[0, len(text) - 1:]
+                    self.assertLess((reading.look(more) - right).abs().max(), 1e-3)
+
+    def test_a_helper_changes_no_answer_when_the_likeliest_word_is_taken(self):
+        for seed in range(4):
+            alone, helped = tiny(seed), tiny(seed)
+            helped.helper = tiny(seed + 10).model
+            for document in (TURN, QUESTION):
+                sent = body(document, 200)[1]
+                self.assertEqual(serve.reply(helped, "tiny", sent), serve.reply(alone, "tiny", sent))
+
+    def test_with_a_helper_every_word_keeps_the_chance_that_the_model_gives_it(self):
+        models = []
+        for seed in (1, 2):
+            torch.manual_seed(seed)
+            # The helper knows one word more.
+            models.append(Qwen2ForCausalLM(Qwen2Config(
+                vocab_size=4 + seed, hidden_size=16, intermediate_size=16, num_hidden_layers=1, num_attention_heads=2,
+                num_key_value_heads=2, initializer_range=1.0)).eval())
+        speaker, times = serve.Speaker(models[0], None, 1.5, 7, models[1]), 3000
+        pairs, found = ({}, {}), Counter()
+        with torch.inference_mode():
+            after = lambda model, *more: speaker.chances(model(input_ids=torch.tensor([[1, 2, *more]])).logits[0, -1])
+            for model, chances in zip(models, pairs):
+                for one in range(5):
+                    for two in range(5):
+                        chances[one, two] = (after(model)[one] * after(model, one)[two]).item()
+            reading = serve.Reading(models[0])
+            for _ in range(times):
+                said = []
+                while len(said) < 2:
+                    reading.follow([1, 2, *said])
+                    said += speaker.words(reading)
+                found[tuple(said[:2])] += 1
+        of_model, of_helper = (sum(abs(found[pair] / times - chances[pair]) for pair in chances) / 2 for chances in pairs)
+        self.assertLess(of_model, 0.05)
+        # The helper alone would say something else.
+        self.assertGreater(of_helper, 0.15)
+
     def test_what_was_read_before_changes_no_answer(self):
         """The server goes on from an earlier reading. That must give the same as starting anew."""
         alone = []
@@ -124,10 +174,10 @@ class Large(unittest.TestCase):
         tokens = [int(n) for n in torch.randint(len(self.words), (40,))]
         right = self.file.last([tokens], positions=[[24, 31, 39]])[0]
         with torch.inference_mode():
-            reading, found = serve.Reading(self.model, [], serve.DynamicCache()), []
-            for begin, end in ((0, 25), (25, 32), (32, 40)):
-                reading.read(tokens[begin:end])
-                found.append(reading.scores)
+            reading, found = serve.Reading(self.model), []
+            for end in (25, 32, 40):
+                reading.follow(tokens[:end])
+                found.append(reading.look()[-1])
         self.assertLess((torch.stack(found) - right).abs().max(), 1e-3)
         self.assertGreater(right.std(), 0.01)
 

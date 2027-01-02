@@ -17,6 +17,7 @@ It prints `ready on http://127.0.0.1:8011`. That address is the `endpoint` in th
 
 | Option | Meaning |
 |---|---|
+| `--helper` | The directory of a small model with the same words. It guesses eight words ahead, and the large model checks them all in one go. Every word keeps exactly the chance that the large model gives it |
 | `--temperature` | 0 always takes the likeliest word. Above that, the words are drawn at random |
 | `--seed` | Starts the random draw |
 | `--threads` | As many as the processor has real cores is usually best |
@@ -27,7 +28,7 @@ It prints `ready on http://127.0.0.1:8011`. That address is the `endpoint` in th
 - **An answer that gets too long is no answer.** Then the gate counts a judge's vote as `hold`.
 - **The model doesn't think first.** A model that was trained to think is told that it has finished doing so. It is weaker that way.
 - **One request at a time.** Three judges wait for each other. The server remembers the last few conversations and goes on from there, so that only what is new has to be read.
-- **Speed.** Every number is kept in 16 bits. That needs 2 GB of memory for each billion numbers of the model. On a server from 2019 with 32 cores, each word of a model with 32 billion numbers takes about a second.
+- **Speed.** Every number is kept in 16 bits. That needs 2 GB of memory for each billion numbers of the model. For each word that the model writes, the processor has to fetch all of them from memory once. With 32 billion numbers that took one second on one of our servers and two and a half on another one, whatever the number of cores. Checking nine words takes hardly longer than writing one, which is why a helper can pay off. Such a model is ready to answer about two minutes after the start.
 
 ## Test it
 

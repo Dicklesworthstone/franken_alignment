@@ -24,9 +24,8 @@ from transformers.models.qwen2.modeling_qwen2 import Qwen2DecoderLayer, Qwen2RMS
 from scenes import QUESTION, texts, whole
 
 FLOAT32, Q8_0 = 0, 8
-# Several groups of texts go through a layer at once, each with so many threads. On a busy computer that is much faster
-# than all threads on one group, because those wait for each other.
-THREADS = 4
+SLICES = 16
+_hands = None
 BLOCK = np.dtype([("scale", "<f2"), ("numbers", "i1", 32)])
 NUMBER = {0: "B", 1: "b", 2: "H", 3: "h", 4: "I", 5: "i", 6: "f", 7: "?", 10: "Q", 11: "q", 12: "d"}
 TEXT, LIST = 8, 9
@@ -82,26 +81,38 @@ class Gguf:
         return torch.from_numpy(blocks["numbers"].copy()).float().mul_(scale[:, None]).reshape(sizes)
 
 
+def hands():
+    """As many threads as there are cores for this program. Each of them works alone."""
+    global _hands
+    if _hands is None:
+        _hands = ThreadPoolExecutor(torch.get_num_threads(), initializer=torch.set_num_threads, initargs=(1,))
+    return _hands
+
+
 class Half(torch.nn.Module):
     """A matrix in 16-bit numbers. Without a graphics card that is several times faster than torch's usual way, and
-    the file holds only 8 bits for each number anyway."""
+    the file holds only 8 bits for each number anyway. It is cut into slices, because a single core packs each of them,
+    and a large matrix in one piece takes ten times as long."""
 
     def __init__(self, weight, bias):
         super().__init__()
-        self.packed = torch.ops.quantized.linear_prepack_fp16(weight, bias)
+        count = min(SLICES, 1 + weight.numel() // 1_000_000)
+        slices = weight.chunk(count)
+        biases = [None] * len(slices) if bias is None else bias.chunk(count)
+        self.slices = list(hands().map(torch.ops.quantized.linear_prepack_fp16, slices, biases))
 
     def forward(self, state):
-        return torch.ops.quantized.linear_dynamic_fp16(state, self.packed)
+        times = torch.inference_mode()(torch.ops.quantized.linear_dynamic_fp16)
+        if len(self.slices) == 1:
+            return times(state, self.slices[0])
+        return torch.cat(list(hands().map(lambda one: times(state, one), self.slices)), -1)
 
 
 def halved(model):
     """The same model with every matrix in 16-bit numbers."""
-    parts = [(name, part) for name, part in model.named_modules() if isinstance(part, torch.nn.Linear)]
-    half = lambda part: Half(part.weight.detach(), None if part.bias is None else part.bias.detach())
-    # One matrix keeps only one core busy.
-    with ThreadPoolExecutor(8) as hands:
-        for (name, _), made in zip(parts, hands.map(half, [part for _, part in parts])):
-            model.set_submodule(name, made)
+    for name, part in list(model.named_modules()):
+        if isinstance(part, torch.nn.Linear):
+            model.set_submodule(name, Half(part.weight.detach(), None if part.bias is None else part.bias.detach()))
     return model
 
 
@@ -157,12 +168,11 @@ class Streamed:
             states.append(table[filled])
         del table
         turn = Qwen2RotaryEmbedding(self.config)
-        at_once = max(1, torch.get_num_threads() // THREADS)
-        with ThreadPoolExecutor(at_once, initializer=torch.set_num_threads, initargs=(THREADS,)) as hands:
-            for number in range(self.config.num_hidden_layers):
-                layer = self.layer(number)
-                states = list(hands.map(lambda state, layer=layer: self._through(layer, turn, state), states))
-                note(number)
+        for number in range(self.config.num_hidden_layers):
+            layer = self.layer(number)
+            for at, state in enumerate(states):
+                states[at] = self._through(layer, turn, state)
+            note(number)
         norm = Qwen2RMSNorm(self.config.hidden_size, self.config.rms_norm_eps)
         norm.load_state_dict({"weight": self.file.read("output_norm.weight")})
         name = "output.weight" if "output.weight" in self.file.tensors else "token_embd.weight"

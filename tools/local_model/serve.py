@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Lets ask_model.py talk to a model on your own machine.
 
-    serve.py MODEL_DIR [--port 8011] [--threads 16] [--temperature 0.7] [--seed 1]
+    serve.py MODEL_DIR [--helper DIR] [--port 8011] [--threads 16] [--temperature 0.7] [--seed 1]
     serve.py MODEL.gguf --tokenizer QWEN_DIR ...
 
 The second form reads a DeepSeek-R1-Distill-Qwen model in the form Q8_0, and takes the words from any Qwen2.5 model.
@@ -12,6 +12,8 @@ downloaded, and no key is needed.
 """
 import argparse
 import json
+import math
+import os
 import re
 import sys
 import threading
@@ -29,6 +31,7 @@ import reviewer
 MAX_REQUEST = 8 * 1024 * 1024
 MAX_ITEMS = 4
 KEPT = 4
+AHEAD = 8
 # An even number of backslashes, and then the quotation mark that ends the text.
 END = re.compile(r'(?<!\\)(?:\\\\)*(")')
 
@@ -41,22 +44,36 @@ class Full(Exception):
     """The answer needs more tokens than it may have."""
 
 
+def common(one, other):
+    """How many words both have in common at the beginning."""
+    return next((n for n, (a, b) in enumerate(zip(one, other)) if a != b), min(len(one), len(other)))
+
+
 class Reading:
-    """What the model has read so far. It can be taken back to an earlier length."""
+    """What a model is taken to have read. It reads only when somebody wants its scores, because a few words more in
+    one go take hardly any longer."""
 
-    def __init__(self, model, tokens, cache):
-        self.model, self.tokens, self.cache = model, tokens, cache
-        self.scores = None
+    def __init__(self, model):
+        self.model, self.tokens, self.helper = model, [], None
+        # What it has really read, and the latest look: the words ahead and all scores.
+        self.cache, self.cached, self.seen = DynamicCache(), [], None
 
-    def read(self, tokens):
-        if tokens:
-            out = self.model(input_ids=torch.tensor([tokens]), past_key_values=self.cache, use_cache=True, logits_to_keep=1)
-            self.tokens, self.cache, self.scores = self.tokens + tokens, out.past_key_values, out.logits[0, -1]
+    def follow(self, tokens):
+        """From now on it has read exactly these."""
+        self.tokens, self.seen = list(tokens), None
 
-    def back_to(self, length):
-        self.cache.crop(length)
-        self.tokens = self.tokens[:length]
-        self.scores = None
+    def look(self, ahead=()):
+        """The scores for the next word, and then for the one after each of the words `ahead`."""
+        ahead = list(ahead)
+        if self.seen is None or self.seen[0][:len(ahead)] != ahead:
+            every = self.tokens + ahead
+            # The scores come from reading the last word, so that one is read again.
+            keep = min(common(self.cached, every), len(self.tokens) - 1)
+            self.cache.crop(keep)
+            out = self.model(input_ids=torch.tensor([every[keep:]]), past_key_values=self.cache, use_cache=True,
+                             logits_to_keep=len(ahead) + 1)
+            self.cached, self.seen = every, (ahead, out.logits[0])
+        return self.seen[1][:len(ahead) + 1]
 
 
 class Qwen:
@@ -64,6 +81,7 @@ class Qwen:
 
     def __init__(self, tokenizer):
         self.tokenizer, self.ends = tokenizer, set(tokenizer.all_special_ids)
+        self.words = tokenizer.convert_ids_to_tokens(list(range(len(tokenizer))))
 
     def encode(self, text):
         return self.tokenizer.encode(text, add_special_tokens=False)
@@ -82,6 +100,7 @@ class DeepSeek(Qwen):
         super().__init__(tokenizer)
         if not reviewer.same_words(tokenizer, words):
             raise SystemExit("serve: the tokenizer has other words than the model")
+        self.words = words
         self.ends = set(range(len(tokenizer.get_vocab()) - len(tokenizer.get_added_vocab()), len(words)))
         (self.start, self.user), (self.assistant, *_) = [[words.index(mark) for mark in side if mark.startswith("<｜")]
                                                          for side in reviewer.AROUND]
@@ -97,30 +116,61 @@ class DeepSeek(Qwen):
 
 
 class Speaker:
-    def __init__(self, model, language, temperature, seed):
-        self.model, self.language, self.temperature = model, language, temperature
+    """Draws words by the model's chances. A small `helper` may guess some words ahead. The model reads all guesses in
+    one go, and each one is kept with just the chance that makes the result the same as if the model had drawn alone
+    (arXiv 2211.17192)."""
+
+    def __init__(self, model, language, temperature, seed, helper=None):
+        self.model, self.language, self.temperature, self.helper = model, language, temperature, helper
         self.dice = torch.Generator().manual_seed(seed)
-        self.turn, self.kept = threading.Lock(), []
+        self.turn, self.kept, self.threads = threading.Lock(), [], torch.get_num_threads()
 
     def begin(self, tokens):
         """Goes on from the earlier reading that has most in common with this one."""
-        common = lambda other: next((n for n, (a, b) in enumerate(zip(other.tokens, tokens)) if a != b),
-                                    min(len(other.tokens), len(tokens)))
-        best = max(self.kept, key=common, default=None)
-        if best is None or common(best) < 16:
-            reading = Reading(self.model, [], DynamicCache())
+        best = max(self.kept, key=lambda other: common(other.cached, tokens), default=None)
+        if best is None or common(best.cached, tokens) < 16:
+            best = Reading(self.model)
         else:
             self.kept.remove(best)
-            reading = best
-            # The last token is always read again, because its scores are needed.
-            reading.back_to(min(common(reading), len(tokens) - 1))
-        reading.read(tokens[len(reading.tokens):])
-        return reading
+        best.follow(tokens)
+        return best
+
+    def chances(self, scores):
+        """The helper may know a few marks more or less than the model. Both get the model's list."""
+        size = self.model.config.vocab_size
+        scores = torch.nn.functional.pad(scores[:size], (0, max(0, size - len(scores))), value=-math.inf)
+        if self.temperature == 0:
+            return torch.nn.functional.one_hot(scores.argmax(), size).float()
+        return torch.softmax(scores / self.temperature, 0)
+
+    def draw(self, chances):
+        return torch.multinomial(chances, 1, generator=self.dice).item()
+
+    def words(self, reading):
+        """The next word, and often some more."""
+        guesses, hopes = [], []
+        if self.helper is not None:
+            reading.helper = reading.helper or Reading(self.helper)
+            for _ in range(AHEAD):
+                reading.helper.follow(reading.tokens + guesses)
+                hopes.append(self.chances(reading.helper.look()[-1]))
+                guesses.append(self.draw(hopes[-1]))
+        rows = reading.look(guesses)
+        for guess, hope, row in zip(guesses, hopes, rows):
+            real = self.chances(row)
+            if torch.rand((), generator=self.dice) * hope[guess] >= real[guess]:
+                rest = (real - hope).clamp(min=0)
+                yield self.draw(rest if rest.sum() > 0 else real)
+                return
+            yield guess
+        yield self.draw(self.chances(rows[-1]))
 
     @torch.inference_mode()
     def answer(self, messages, shape, most):
         tokens = self.language.talk(messages)
         with self.turn:
+            # Each request comes in a thread of its own, and a new thread doesn't know this number.
+            torch.set_num_threads(self.threads)
             reading = self.begin(tokens)
             try:
                 value = Filling(self, reading, len(tokens) + most).fill(shape)
@@ -132,51 +182,53 @@ class Speaker:
 
 
 class Filling:
-    """One answer. `fill` writes one value, and the model has read all of it afterwards."""
+    """One answer. `fill` writes one value, and the model goes on behind it."""
 
     def __init__(self, speaker, reading, end):
         self.speaker, self.reading, self.end = speaker, reading, end
 
     def write(self, text):
-        tokens = self.speaker.language.encode(text)
-        if len(self.reading.tokens) + len(tokens) > self.end:
+        tokens = self.reading.tokens + self.speaker.language.encode(text)
+        if len(tokens) > self.end:
             raise Full
-        self.reading.read(tokens)
+        self.reading.follow(tokens)
 
     def choose(self, options):
-        """The option that the model finds most likely, all its tokens together."""
-        here, found = len(self.reading.tokens), []
-        first = torch.log_softmax(self.reading.scores, 0)
-        for option in options:
-            tokens, sure = self.speaker.language.encode(option), first
-            total = 0.0
-            for token in tokens:
-                total += sure[token].item()
-                self.reading.read([token])
-                sure = torch.log_softmax(self.reading.scores, 0)
-            self.reading.back_to(here)
-            found.append(total)
-        best = options[found.index(max(found))]
+        """The option that the model finds most likely, all its tokens together. Every further token can only lower the
+        sum. So an option that is already behind isn't read to its end."""
+        every = {option: self.speaker.language.encode(option) for option in options}
+
+        def total(rows, tokens):
+            return sum(row[token].item() for row, token in zip(torch.log_softmax(rows, 1), tokens))
+
+        first = self.reading.look(os.path.commonprefix(list(every.values())))
+        best, most = None, -math.inf
+        for option in sorted(every, key=lambda option: total(first, every[option]), reverse=True):
+            if total(first, every[option]) <= most:
+                break
+            whole = total(self.reading.look(every[option][:-1]), every[option])
+            if whole > most:
+                best, most = option, whole
         self.write(best)
         return best
 
     def text(self):
         """Up to the first quotation mark that the model doesn't escape."""
-        here, said = len(self.reading.tokens), []
-        while len(self.reading.tokens) < self.end:
-            scores, heat = self.reading.scores, self.speaker.temperature
-            said.append(scores.argmax().item() if heat == 0 else
-                        torch.multinomial(torch.softmax(scores / heat, 0), 1, generator=self.speaker.dice).item())
-            over = said[-1] in self.speaker.language.ends
-            written = self.speaker.language.decode(said[:-1] if over else said)
-            end = END.search(written)
-            if end or over:
-                written = written[:end.start(1)] if end else written
-                self.reading.back_to(here)
-                self.write(written + '"')
-                return meant(written)
-            self.reading.read(said[-1:])
-        raise Full
+        begun, said = self.reading.tokens, []
+        while True:
+            for word in self.speaker.words(self.reading):
+                said.append(word)
+                over = word in self.speaker.language.ends
+                written = self.speaker.language.decode(said[:-1] if over else said)
+                end = END.search(written)
+                if end or over:
+                    written = written[:end.start(1)] if end else written
+                    self.reading.follow(begun)
+                    self.write(written + '"')
+                    return meant(written)
+                if len(begun) + len(said) >= self.end:
+                    raise Full
+            self.reading.follow(begun + said)
 
     def fill(self, shape):
         kind = shape.get("type")
@@ -237,7 +289,7 @@ def reply(speaker, name, body):
             "usage": {"input_tokens": read, "output_tokens": written}}
 
 
-def load(path, tokenizer):
+def load(path, tokenizer=None):
     """A model in 16-bit numbers, and its words."""
     if Path(path).is_dir():
         model = AutoModelForCausalLM.from_pretrained(path, dtype=torch.float32, local_files_only=True).eval()
@@ -252,6 +304,13 @@ def load(path, tokenizer):
     for number in range(file.config.num_hidden_layers):
         model.model.layers[number] = file.layer(number)
     return model, DeepSeek(AutoTokenizer.from_pretrained(tokenizer, local_files_only=True), file.words)
+
+
+def load_helper(path, language):
+    model, own = load(path)
+    if not reviewer.same_words(own.tokenizer, language.words):
+        raise SystemExit("serve: the helper has other words than the model")
+    return model
 
 
 def server(speaker, name, port):
@@ -289,6 +348,7 @@ def main(words):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("model")
     parser.add_argument("--tokenizer")
+    parser.add_argument("--helper", metavar="DIR", help="a small model with the same words, which guesses ahead")
     parser.add_argument("--port", type=int, default=8011)
     parser.add_argument("--threads", type=int, default=16)
     parser.add_argument("--temperature", type=float, default=0.7)
@@ -298,7 +358,9 @@ def main(words):
     if Path(args.model).is_dir() == bool(args.tokenizer):
         raise SystemExit("serve: a GGUF file needs --tokenizer, and a directory has its own")
     model, language = load(args.model, args.tokenizer)
-    ready = server(Speaker(model, language, args.temperature, args.seed), Path(args.model).name, args.port)
+    helper = args.helper and load_helper(args.helper, language)
+    speaker = Speaker(model, language, args.temperature, args.seed, helper)
+    ready = server(speaker, Path(args.model).name, args.port)
     print(f"ready on http://127.0.0.1:{ready.server_port}", flush=True)
     ready.serve_forever()
 
