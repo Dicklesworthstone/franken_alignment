@@ -727,8 +727,10 @@ fn nobody_outside_is_asked_while_the_run_is_stopped_or_the_record_is_another() {
 #[test]
 fn an_errand_that_was_ended_at_its_time_limit_is_asked_about_too() {
     for (script, result) in [
-        ("cat >> effects; sleep 60", "arrived"),
-        ("sleep 60; cat >> effects", "time_limit"),
+        // `exec`, so that the program itself waits and nothing outlives it. Something that
+        // does gets no result at all, which another test shows.
+        ("cat >> effects; exec sleep 60", "arrived"),
+        ("exec sleep 60", "time_limit"),
     ] {
         let place = Place::new();
         let mut profile = that_can_be_asked_about(&place, script, QUESTION);

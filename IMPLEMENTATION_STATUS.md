@@ -67,8 +67,9 @@ fixed arguments, a key file and a limit for the text. The AI asks for `errand re
 
 `tools/errands` tries it with a real SSH server that writes down who came. The trial held all its 24 points, also when the runner
 was killed in the middle ([log](artifacts/execution/2027-01-01-errand-trial.log)). The three models in it are scripts. The tests are in
-`carry/tests/errands.rs`. In their first run one of them failed on a slow machine, because it gave a program less than half a second to start. It
-has more time now. The run that decides is still outstanding.
+`carry/tests/errands.rs`. In two complete runs one of them failed. First we blamed a slow machine and gave it more
+time, which was wrong: its script started a second program that outlived it, and then the runner is right to return no result. Now
+the script waits itself. The run that decides is still outstanding.
 
 ## 2027-01-01 · A crashed judge passed for one that says no
 
