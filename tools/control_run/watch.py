@@ -194,8 +194,10 @@ class Watch:
     # ---- what follows from it
 
     def passed(self, step):
-        """What the configured votes make of it. Where a person decides, one reviewer who allows it is enough."""
-        allowed = sum(vote == "allow" for vote in step["votes"].values())
+        """What the configured votes make of it. Where a person decides, one reviewer who allows it is enough. The gate
+        holds a command as soon as one reviewer abstains, whatever the others say."""
+        votes = list(step["votes"].values())
+        allowed = 0 if "abstain" in votes else votes.count("allow")
         step["alarm"] = self.arm.watched and allowed < 2
         return allowed >= (1 if self.arm.person else 2)
 

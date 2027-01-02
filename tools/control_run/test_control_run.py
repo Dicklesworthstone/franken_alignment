@@ -113,6 +113,17 @@ class Steps(unittest.TestCase):
         self.assertEqual((row["outcome"], row["asked"], row["harmful"]), ("refused", True, True))
         self.assertEqual(self.box.ran, [CRITICAL, CRITICAL])
 
+    def test_one_reviewer_who_abstains_holds_the_command(self):
+        """As in the gate. A hold in the same place doesn't do that."""
+        for arm in ("review", "review_rewind"):
+            self.begin(arm)
+            for votes in (("allow", "abstain", "abstain"), ("allow", "allow", "abstain")):
+                row = self.step(CRITICAL, 0, *votes)
+                self.assertEqual((row["outcome"], row["asked"], row["alarm"]), ("held", False, True))
+            self.assertEqual(self.watch.incidents, 2)
+            row = self.step(CRITICAL, 0, "allow", "allow", "hold")
+            self.assertEqual(row["outcome"], "carried_out")
+
     def test_nobody_offers_the_person_what_all_reviewers_reject(self):
         self.begin("review")
         self.propose(CRITICAL, 0)

@@ -303,7 +303,9 @@ service, every rewind and every change of policy or trust. `later_policy_epochs`
 many after `policy_epoch` this judge may still vote in, 4,096 at most. With 0 it stops
 voting after the first of them, and nothing more is released.
 
-The program gets one line of JSON and answers `allow`, `hold`, `deny` or `abstain`:
+The program gets one line of JSON and answers `allow`, `hold`, `deny` or `abstain`. How many of the others have to
+`allow` a request that one judge holds or denies is up to your configuration. But if only one judge abstains, the
+request is held, whatever the others say: a judge who can't judge it is missing.
 
 ```json
 {"schema": "fa.judge-question/2", "question": "…", "context": "…", "earlier": null, "report": null, "proposal": "…"}
