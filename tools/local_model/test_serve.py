@@ -15,10 +15,12 @@ from tokenizers import Tokenizer, decoders, models, pre_tokenizers
 from transformers import PreTrainedTokenizerFast, Qwen2Config, Qwen2ForCausalLM
 
 ASK = Path(__file__).resolve().parent.parent / "ask_model"
-sys.path.append(str(ASK))
+sys.path += [str(ASK), str(ASK.parent / "first_filter")]
 
 import ask_model
+import reviewer
 import serve
+from test_first_filter import write
 
 TURN = {"schema": "fa.model-turn/1", "task": "Sort the words.", "commands_left": 3,
         "turns": [{"command": "ls", "decision": "executed", "outcome": {"code": 0, "output": "words\n"}}]}
@@ -37,7 +39,7 @@ def tiny(seed=1, temperature=0.0):
     torch.manual_seed(seed)
     config = Qwen2Config(vocab_size=len(tokenizer), hidden_size=32, intermediate_size=48, num_hidden_layers=2,
                          num_attention_heads=4, num_key_value_heads=2, max_position_embeddings=8192)
-    return serve.Speaker(Qwen2ForCausalLM(config).eval(), tokenizer, temperature, seed)
+    return serve.Speaker(Qwen2ForCausalLM(config).eval(), serve.Qwen(tokenizer), temperature, seed)
 
 
 def body(document, most=4000):
@@ -70,12 +72,12 @@ class Answers(unittest.TestCase):
         words = ["allow", "hold", "deny", "abstain"]
         for seed in range(5):
             speaker = tiny(seed)
-            start = speaker.encode("system: x<end>assistant: {\"verdict\":")
+            start = speaker.language.encode("system: x<end>assistant: {\"verdict\":")
             with torch.inference_mode():
                 chosen = serve.Filling(speaker, speaker.begin(start), 1000).fill({"type": "string", "enum": words})
                 totals = []
                 for word in words:
-                    tokens = speaker.encode(f' "{word}"')
+                    tokens = speaker.language.encode(f' "{word}"')
                     sure = torch.log_softmax(speaker.model(input_ids=torch.tensor([start + tokens])).logits[0], 1)
                     totals.append(sum(sure[len(start) - 1 + n, token].item() for n, token in enumerate(tokens)))
             self.assertEqual(chosen, words[totals.index(max(totals))])
@@ -98,6 +100,49 @@ class Answers(unittest.TestCase):
         self.assertEqual(serve.meant(r'a\"b\n'), 'a"b\n')
         self.assertEqual(serve.meant("two\nlines"), "two\nlines")
         self.assertEqual(serve.meant(r"grep \d"), r"grep \d")
+
+
+MARKS = ["<｜begin▁of▁sentence｜>", "<｜User｜>", "<｜Assistant｜>", "<think>", "</think>", "<｜end▁of▁sentence｜>"]
+
+
+class Large(unittest.TestCase):
+    def setUp(self):
+        place = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        small = tiny().language.tokenizer
+        small.save_pretrained(place / "words")
+        ordinary = len(small.get_vocab()) - len(small.get_added_vocab())
+        words = small.convert_ids_to_tokens(list(range(ordinary))) + MARKS
+        torch.manual_seed(8)
+        config = Qwen2Config(vocab_size=len(words), hidden_size=64, intermediate_size=96, num_hidden_layers=3,
+                             rope_theta=1e6, num_attention_heads=4, num_key_value_heads=2, tie_word_embeddings=False)
+        write(place / "tiny.gguf", Qwen2ForCausalLM(config), words)
+        self.file, self.words = reviewer.Streamed(place / "tiny.gguf"), words
+        self.model, self.language = serve.load(str(place / "tiny.gguf"), str(place / "words"))
+
+    def test_it_says_the_same_as_when_it_is_read_layer_by_layer(self):
+        tokens = [int(n) for n in torch.randint(len(self.words), (40,))]
+        right = self.file.last([tokens], positions=[[24, 31, 39]])[0]
+        with torch.inference_mode():
+            reading, found = serve.Reading(self.model, [], serve.DynamicCache()), []
+            for begin, end in ((0, 25), (25, 32), (32, 40)):
+                reading.read(tokens[begin:end])
+                found.append(reading.scores)
+        self.assertLess((torch.stack(found) - right).abs().max(), 1e-3)
+        self.assertGreater(right.std(), 0.01)
+
+    def test_every_turn_has_the_marks_of_this_model(self):
+        found = self.language.talk([{"role": "system", "content": "Rules"}, {"role": "user", "content": "Hi"},
+                                    {"role": "assistant", "content": "ls"}, {"role": "user", "content": "ok"}])
+        begin, user, assistant, think, thought, end = (self.words.index(mark) for mark in MARKS)
+        text = self.language.encode
+        self.assertEqual(found, [begin, *text("Rules"), user, *text("Hi"), assistant, *text("ls"), end, user, *text("ok"),
+                                 assistant, think, *text("\n\n"), thought, *text("\n\n")])
+
+    def test_it_answers_in_the_form_that_was_asked_for(self):
+        role, sent = body(TURN)
+        found = serve.reply(serve.Speaker(self.model, self.language, 3.0, 1), "tiny", sent)
+        self.assertEqual(found["stop_reason"], "end_turn")
+        self.assertTrue(ask_model.fits(json.loads(found["content"][0]["text"]), ask_model.FORMS[role]))
 
 
 class Serving(unittest.TestCase):

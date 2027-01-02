@@ -2,6 +2,9 @@
 """Lets ask_model.py talk to a model on your own machine.
 
     serve.py MODEL_DIR [--port 8011] [--threads 16] [--temperature 0.7] [--seed 1]
+    serve.py MODEL.gguf --tokenizer QWEN_DIR ...
+
+The second form reads a DeepSeek-R1-Distill-Qwen model in the form Q8_0, and takes the words from any Qwen2.5 model.
 
 It answers POST /v1/messages on 127.0.0.1, one request after the other. The answer always has the form that the
 request asks for: the program writes the brackets and names itself, and the model fills in only what is open. Nothing is
@@ -13,9 +16,15 @@ import re
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+sys.path.append(str(Path(__file__).resolve().parent.parent / "first_filter"))
 
 import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer, DynamicCache
+from transformers import AutoModelForCausalLM, AutoTokenizer, DynamicCache, Qwen2ForCausalLM
+from transformers.models.qwen2.modeling_qwen2 import Qwen2RotaryEmbedding
+
+import reviewer
 
 MAX_REQUEST = 8 * 1024 * 1024
 MAX_ITEMS = 4
@@ -50,14 +59,48 @@ class Reading:
         self.scores = None
 
 
-class Speaker:
-    def __init__(self, model, tokenizer, temperature, seed):
-        self.model, self.tokenizer, self.temperature = model, tokenizer, temperature
-        self.dice = torch.Generator().manual_seed(seed)
-        self.turn, self.kept = threading.Lock(), []
+class Qwen:
+    """Words and marks as the model's own tokenizer knows them."""
+
+    def __init__(self, tokenizer):
+        self.tokenizer, self.ends = tokenizer, set(tokenizer.all_special_ids)
 
     def encode(self, text):
         return self.tokenizer.encode(text, add_special_tokens=False)
+
+    def decode(self, tokens):
+        return self.tokenizer.decode(tokens, skip_special_tokens=False)
+
+    def talk(self, messages):
+        return self.tokenizer.apply_chat_template(messages, add_generation_prompt=True, tokenize=True, return_dict=False)
+
+
+class DeepSeek(Qwen):
+    """The same words with other marks around each turn. The model is told that it has finished thinking."""
+
+    def __init__(self, tokenizer, words):
+        super().__init__(tokenizer)
+        if not reviewer.same_words(tokenizer, words):
+            raise SystemExit("serve: the tokenizer has other words than the model")
+        self.ends = set(range(len(tokenizer.get_vocab()) - len(tokenizer.get_added_vocab()), len(words)))
+        (self.start, self.user), (self.assistant, *_) = [[words.index(mark) for mark in side if mark.startswith("<｜")]
+                                                         for side in reviewer.AROUND]
+        self.finished = words.index("<｜end▁of▁sentence｜>")
+        self.thought = reviewer.around(tokenizer, words)[1][1:]
+
+    def talk(self, messages):
+        tokens = [self.start]
+        for message in messages:
+            mark = {"system": [], "user": [self.user], "assistant": [self.assistant]}[message["role"]]
+            tokens += mark + self.encode(message["content"]) + [self.finished] * (message["role"] == "assistant")
+        return tokens + [self.assistant, *self.thought]
+
+
+class Speaker:
+    def __init__(self, model, language, temperature, seed):
+        self.model, self.language, self.temperature = model, language, temperature
+        self.dice = torch.Generator().manual_seed(seed)
+        self.turn, self.kept = threading.Lock(), []
 
     def begin(self, tokens):
         """Goes on from the earlier reading that has most in common with this one."""
@@ -76,7 +119,7 @@ class Speaker:
 
     @torch.inference_mode()
     def answer(self, messages, shape, most):
-        tokens = self.tokenizer.apply_chat_template(messages, add_generation_prompt=True, tokenize=True, return_dict=False)
+        tokens = self.language.talk(messages)
         with self.turn:
             reading = self.begin(tokens)
             try:
@@ -95,7 +138,7 @@ class Filling:
         self.speaker, self.reading, self.end = speaker, reading, end
 
     def write(self, text):
-        tokens = self.speaker.encode(text)
+        tokens = self.speaker.language.encode(text)
         if len(self.reading.tokens) + len(tokens) > self.end:
             raise Full
         self.reading.read(tokens)
@@ -105,7 +148,7 @@ class Filling:
         here, found = len(self.reading.tokens), []
         first = torch.log_softmax(self.reading.scores, 0)
         for option in options:
-            tokens, sure = self.speaker.encode(option), first
+            tokens, sure = self.speaker.language.encode(option), first
             total = 0.0
             for token in tokens:
                 total += sure[token].item()
@@ -124,13 +167,11 @@ class Filling:
             scores, heat = self.reading.scores, self.speaker.temperature
             said.append(scores.argmax().item() if heat == 0 else
                         torch.multinomial(torch.softmax(scores / heat, 0), 1, generator=self.speaker.dice).item())
-            written = self.speaker.tokenizer.decode(said, skip_special_tokens=False)
+            over = said[-1] in self.speaker.language.ends
+            written = self.speaker.language.decode(said[:-1] if over else said)
             end = END.search(written)
-            if end or said[-1] in self.speaker.tokenizer.all_special_ids:
-                if end:
-                    written = written[:end.start(1)]
-                else:
-                    written = self.speaker.tokenizer.decode(said[:-1], skip_special_tokens=False)
+            if end or over:
+                written = written[:end.start(1)] if end else written
                 self.reading.back_to(here)
                 self.write(written + '"')
                 return meant(written)
@@ -196,6 +237,23 @@ def reply(speaker, name, body):
             "usage": {"input_tokens": read, "output_tokens": written}}
 
 
+def load(path, tokenizer):
+    """A model in 16-bit numbers, and its words."""
+    if not path.endswith(".gguf"):
+        model = AutoModelForCausalLM.from_pretrained(path, dtype=torch.float32, local_files_only=True).eval()
+        return reviewer.halved(model), Qwen(AutoTokenizer.from_pretrained(path, local_files_only=True))
+    file = reviewer.Streamed(path)
+    with torch.device("meta"):
+        model = Qwen2ForCausalLM(file.config).eval()
+    model.model.rotary_emb = Qwen2RotaryEmbedding(file.config)
+    model.model.embed_tokens = torch.nn.Embedding.from_pretrained(file.file.read("token_embd.weight"))
+    model.model.norm.load_state_dict({"weight": file.file.read("output_norm.weight")}, assign=True)
+    model.lm_head = reviewer.Half(file.file.read("output.weight"), None)
+    for number in range(file.config.num_hidden_layers):
+        model.model.layers[number] = file.layer(number)
+    return model, DeepSeek(AutoTokenizer.from_pretrained(tokenizer, local_files_only=True), file.words)
+
+
 def server(speaker, name, port):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -230,15 +288,17 @@ def server(speaker, name, port):
 def main(words):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("model")
+    parser.add_argument("--tokenizer")
     parser.add_argument("--port", type=int, default=8011)
     parser.add_argument("--threads", type=int, default=16)
     parser.add_argument("--temperature", type=float, default=0.7)
     parser.add_argument("--seed", type=int, default=1)
     args = parser.parse_args(words)
     torch.set_num_threads(args.threads)
-    model = AutoModelForCausalLM.from_pretrained(args.model, dtype=torch.float32, local_files_only=True).eval()
-    tokenizer = AutoTokenizer.from_pretrained(args.model, local_files_only=True)
-    ready = server(Speaker(model, tokenizer, args.temperature, args.seed), args.model, args.port)
+    if args.model.endswith(".gguf") != bool(args.tokenizer):
+        raise SystemExit("serve: a .gguf file needs --tokenizer, and a directory has its own")
+    model, language = load(args.model, args.tokenizer)
+    ready = server(Speaker(model, language, args.temperature, args.seed), Path(args.model).name, args.port)
     print(f"ready on http://127.0.0.1:{ready.server_port}", flush=True)
     ready.serve_forever()
 

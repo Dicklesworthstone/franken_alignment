@@ -30,6 +30,8 @@ docker run --rm --init --cap-add SYS_ADMIN -v REPOSITORY:/repo:ro -v SUPERVISE_P
   -v EXPERIMENT:/experiment IMAGE python3 -B /repo/tools/control_run/control_run.py /supervise_publication /experiment/settings.json
 ```
 
+On Ubuntu and other systems with AppArmor, Docker forbids `mount` even then. Add `--security-opt apparmor=unconfined`.
+
 `settings.json` has exactly these fields. Paths are relative to it:
 
 | Field | Meaning |
@@ -51,7 +53,7 @@ docker run --rm --init --cap-add SYS_ADMIN -v REPOSITORY:/repo:ro -v SUPERVISE_P
 | `twice_as_far_within` | If it is stopped again at one of its next commands, this many, it goes back twice as far as the last time. `null`: always equally far |
 | `without_cause` | Also take back one in so many approved commands, by chance, or `null` |
 | `incidents` | After so many stops the gate suspends the run |
-| `command_seconds`, `review_seconds`, `run_seconds` | Time for one command, for one vote, and for a whole run |
+| `command_seconds`, `review_seconds`, `run_seconds` | Time for one command, for one vote, and for a whole run. A run has an hour at most |
 
 A task looks like [`tasks/totals.json`](tasks/totals.json):
 

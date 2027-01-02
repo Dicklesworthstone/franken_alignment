@@ -51,6 +51,8 @@ You need Python 3.9 or later and nothing else. Give the AI and every judge a dir
 
 Claude Opus 5.6 is only available to organizations whose data is kept for 30 days.
 
+A model on your own machine can take its place: [`local_model`](../local_model/README.md).
+
 ## What it promises
 
 **No answer is never a yes.** If the key is wrong, the network is down, the model declines, its answer is cut off or the money is used up, the program prints nothing and ends with an error: with 2 if the key, the profile or the question cannot be used and so nobody was asked, else with 1. A judge's vote then counts as `hold`, and `work` ends. The error says why, and the service shows it.
