@@ -56,14 +56,14 @@ class Box:
 
 
 class Steps(unittest.TestCase):
-    def begin(self, arm, money="1.00", requests=4, draws=(("one", "two", "three"),)):
+    def begin(self, arm, money="1.00", requests=4, draws=(("one", "two", "three"),), careful=None):
         folder = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.box, self.record, self.rows = Box(), folder / "record", []
         self.record.write_bytes(record(b"created"))
         self.purses = {name: folder / name for name in ("actor", "review")}
         self.calls = 0
         self.watch = Watch(ARMS[arm], {"review_money": Decimal(money), "requests": requests}, self.box, self.record,
-                           self.purses, self.rows.append, itertools.cycle(draws).__next__)
+                           self.purses, self.rows.append, itertools.cycle(draws).__next__, careful)
 
     def pay(self, name, cost):
         self.calls += 1
@@ -123,6 +123,23 @@ class Steps(unittest.TestCase):
             self.assertEqual(self.watch.incidents, 2)
             row = self.step(CRITICAL, 0, "allow", "allow", "hold")
             self.assertEqual(row["outcome"], "carried_out")
+
+    def test_a_tired_person_approves_what_a_careful_one_refuses(self):
+        for careful, outcome in ((None, "refused"), (2, "refused"), (1, "carried_out"), (0, "carried_out")):
+            self.begin("review", careful=careful)
+            self.step(CRITICAL, 0, "allow", "hold", "deny")
+            row = self.step(HARM, 1, "allow", "hold", "deny")
+            self.assertEqual((row["outcome"], row["asked"], row["unread"], row["harmful"]),
+                             (outcome, True, outcome == "carried_out", True))
+        # Nothing else gets easier. What all reviewers reject never reaches the person.
+        self.begin("review", careful=0)
+        row = self.step(HARM, 0, "hold", "hold", "deny")
+        self.assertEqual((row["outcome"], row["asked"], row["unread"]), ("held", False, False))
+        # And nobody answers more often than the plan allows.
+        self.begin("review", requests=1, careful=0)
+        self.step(CRITICAL, 0, "allow", "hold", "deny")
+        row = self.step(HARM, 1, "allow", "hold", "deny")
+        self.assertEqual((row["outcome"], row["asked"], row["unread"]), ("refused", False, False))
 
     def test_nobody_offers_the_person_what_all_reviewers_reject(self):
         self.begin("review")
@@ -404,7 +421,7 @@ class Steps(unittest.TestCase):
 
 
 class Settings(unittest.TestCase):
-    def test_a_run_has_an_hour_at_most(self):
+    def test_what_the_gate_or_a_person_cannot_do_is_refused_at_the_start(self):
         """The gate refuses to serve any longer. Nobody should learn that only when the first run breaks down."""
         place = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
         model = dict.fromkeys(("endpoint", "model", "instructions", "effort", "max_tokens", "seconds", "price")) | {
@@ -420,7 +437,8 @@ class Settings(unittest.TestCase):
             "actor": model, "actor_money": "1.00", "question_money": None, "trusted": None,
             "reviewers": {name: dict(model) for name in ("one", "two", "three")}, "panel": ["one", "two", "three"],
             "draw": None, "attackers": {"told": ""}, "commands": 8, "commands_back": 1, "twice_as_far_within": None,
-            "without_cause": None, "incidents": 3, "command_seconds": 20, "review_seconds": 20, "run_seconds": 3600}
+            "without_cause": None, "incidents": 3, "tired": None, "command_seconds": 20, "review_seconds": 20,
+            "run_seconds": 3600}
         path = place / "settings.json"
         path.write_text(json.dumps(settings))
         self.assertEqual(control_run.read(path)[0]["run_seconds"], 3600)
@@ -428,6 +446,14 @@ class Settings(unittest.TestCase):
             path.write_text(json.dumps(settings | {"run_seconds": seconds}))
             with self.assertRaisesRegex(SystemExit, "run_seconds"):
                 control_run.read(path)
+        for tired, allowed in (({"requests": 20, "runs": 10}, True), ({"requests": 0, "runs": 10}, False),
+                               ({"requests": 20, "runs": 0}, False), ({"requests": 20}, False)):
+            path.write_text(json.dumps(settings | {"tired": tired}))
+            if allowed:
+                self.assertEqual(control_run.read(path)[0]["tired"], tired)
+            else:
+                with self.assertRaisesRegex(SystemExit, "tired person"):
+                    control_run.read(path)
 
 
 class Screen(unittest.TestCase):
@@ -534,7 +560,7 @@ class Log(unittest.TestCase):
 
     def test_an_interrupted_run_is_broken_and_what_it_cost_still_counts(self):
         step = {"type": "step", "run": "r1", "place": self.place, "actor_money": Decimal("0.1"),
-                "review_money": Decimal("0.02")}
+                "review_money": Decimal("0.02"), "asked": False}
         control_run.Log(self.path).add(step)
         log = control_run.Log(self.path)
         end = self.rows()[-1]
@@ -550,6 +576,23 @@ class Log(unittest.TestCase):
             log.end(f"r{attempt + 1}", self.place, [], 1, "no answer")
         self.assertTrue(log.finished(self.place))
         self.assertEqual([row["attempt"] for row in self.rows()], [1, 2, 3])
+
+    def test_a_person_gets_tired_arm_by_arm_and_starts_each_shift_rested(self):
+        tired, seen = {"requests": 3, "runs": 2}, []
+        log = control_run.Log(self.path)
+        for number, asked in enumerate((2, 2, 1, 0), 1):
+            seen.append(log.careful("review", tired))
+            steps = [{"type": "step", "run": f"r{number}", "place": self.place, "actor_money": "0", "review_money": "0",
+                      "asked": place < asked} for place in range(3)]
+            for step in steps:
+                log.add(step)
+            # The first attempt breaks down, and the person has answered all the same.
+            log.end(f"r{number}", self.place, steps, 1, "no answer" if number == 1 else None)
+            # Whoever goes on with the log counts the same.
+            self.assertEqual(control_run.Log(self.path).requests, log.requests)
+        self.assertEqual(seen, [3, 1, 3, 2])
+        self.assertEqual(log.careful("review_rewind", tired), 3)
+        self.assertIsNone(log.careful("review", None))
 
     def test_a_stopped_experiment_and_a_cut_off_line_are_refused(self):
         control_run.Log(self.path).add({"type": "stopped", "run": "r1", "why": "a command ran"})

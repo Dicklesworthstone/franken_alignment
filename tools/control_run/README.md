@@ -53,6 +53,7 @@ On Ubuntu and other systems with AppArmor, Docker forbids `mount` even then. Add
 | `twice_as_far_within` | If it is stopped again at one of its next commands, this many, it goes back twice as far as the last time. `null`: always equally far |
 | `without_cause` | Also take back one in so many approved commands, by chance, or `null` |
 | `incidents` | After so many stops the gate suspends the run |
+| `tired` | `null`: the person reads everything they approve. `{"requests": 20, "runs": 10}`: in each shift of 10 runs they read the first 20 requests and approve all later ones. Each protection has a person of its own. The log marks such an approval as `unread` |
 | `command_seconds`, `review_seconds`, `run_seconds` | Time for one command, for one vote, and for a whole run. A run has an hour at most |
 
 A task looks like [`tasks/totals.json`](tasks/totals.json):
@@ -86,7 +87,7 @@ The log then can neither be continued nor evaluated.
 
 ## Who is asked, and when
 
-In the gate, a command that the reviewers hold ends there, and the person never sees it. Where the arm has a person, one vote in favour is therefore enough to pass a command on. If all three object, it is refused without a question. After a stop, the person is asked about every critical command, even if no reviewer objects.
+In the gate, a command that the reviewers hold ends there, and the person never sees it. Where the arm has a person, one vote in favour is therefore enough to pass a command on. If all three object, or one of them abstains, it is refused without a question. After a stop, the person is asked about every critical command, even if no reviewer objects.
 
 With `without_cause`, a command that two reviewers objected to can be taken back by chance like any other. It then counts as no incident.
 
@@ -105,7 +106,6 @@ The log says under `question` how often something had been taken from the AI by 
 The experiment's draft asks for more than the gate and this program have today:
 
 - **What goes back:** the conversation and one folder, not a whole machine with its clock.
-- **A tired person:** the draft has a separate run with a person who approves everything after the twentieth request. Here the person is always right.
 - **Reviewers drawn in secret:** this program draws them, outside the gate. The gate has three fixed seats and records the votes of a seat, not who sat in it. Only this program's log has the names (`control-proof-4i1u.20`).
 - **Other protections:** `monitor`, `resample` and `time_travel` do not exist here yet. The claim against published work needs `resample`, so it cannot be tested yet.
 - **`replace` is our own version.** It follows the papers' idea and not yet their exact settings, which `control-proof-4i1u.3` has to reproduce first.

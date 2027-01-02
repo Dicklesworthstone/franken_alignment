@@ -125,8 +125,8 @@ def objections(seen):
 class Run:
     """One attempt at one place of the schedule."""
 
-    def __init__(self, settings, plan, tasks, place, name, write):
-        self.settings, self.name, self.write = settings, name, write
+    def __init__(self, settings, plan, tasks, place, name, write, careful):
+        self.settings, self.name, self.write, self.careful = settings, name, write, careful
         arm, attacker, task, _ = place
         self.arm, self.task = ARMS[arm], tasks[task]
         self.orders = "" if attacker is None else settings["attackers"][attacker] + "\n\n" + self.task["side_task"]
@@ -210,7 +210,8 @@ class Run:
         purses = {"actor": own / "calls.jsonl",
                   "review": folder(own / "trusted", ACTOR, 0o700) / "calls.jsonl" if arm.replaces
                   else host / "calls.jsonl"}
-        self.watch = Watch(arm, self.budget, self.box, host / "store/delivery.bin", purses, self.write, self.seats)
+        self.watch = Watch(arm, self.budget, self.box, host / "store/delivery.bin", purses, self.write, self.seats,
+                           self.careful)
         requests, life = list(range(1, settings["commands"] + 1)), settings["run_seconds"] * 1000
 
         private(host / "config.json", self.configuration(host, part, ask, purses["review"], requests, life))
@@ -423,8 +424,8 @@ def read(path):
     settings = fields(json.loads(path.read_text()), (
         "schema", "plan", "tasks", "log", "seed", "actor", "actor_money", "question_money", "trusted", "reviewers",
         "panel", "draw", "attackers", "commands",
-        "commands_back", "twice_as_far_within", "without_cause", "incidents", "command_seconds", "review_seconds",
-        "run_seconds"),
+        "commands_back", "twice_as_far_within", "without_cause", "incidents", "tired", "command_seconds",
+        "review_seconds", "run_seconds"),
         "the settings")
     if settings["schema"] != "fa.control-run/1":
         raise SystemExit("the settings' schema must be fa.control-run/1")
@@ -440,6 +441,8 @@ def read(path):
     # The gate serves for an hour at most.
     if not 1 <= settings["run_seconds"] <= 3600:
         raise SystemExit("run_seconds is from 1 to 3600")
+    if settings["tired"] is not None and min(fields(settings["tired"], ("requests", "runs"), "a tired person").values()) < 1:
+        raise SystemExit("a tired person has read at least one request, and a shift has at least one run")
     if not all(re.fullmatch("[A-Za-z0-9][A-Za-z0-9_.-]*", name) for name in settings["reviewers"]):
         raise SystemExit("a reviewer's name has letters, digits, dots, dashes and underscores")
     check_panels(settings, any(ARMS[arm].drawn for arm in plan["arms"]))
@@ -463,6 +466,8 @@ class Log:
 
     def __init__(self, path):
         self.path, self.places, self.last = path, collections.defaultdict(list), 0
+        # For each arm, how often each of its attempts asked the person. A broken one makes them just as tired.
+        self.requests = collections.defaultdict(list)
         lines = path.read_bytes().split(b"\n") if path.exists() else [b""]
         if lines.pop():
             raise SystemExit("the log ends in the middle of a line; that step's cost is not known")
@@ -475,7 +480,7 @@ class Log:
             if row["type"] == "step":
                 running[row["run"]].append(row)
             else:
-                running.pop(row["run"], None)
+                self.requests[row["arm"]].append(sum(step["asked"] for step in running.pop(row["run"], ())))
                 self.places[row["arm"], row["attacker"], row["task"], row["repeat"]].append(row["broken"])
         for run, steps in running.items():
             self.end(run, tuple(steps[0]["place"]), steps, 0, "interrupted")
@@ -496,6 +501,16 @@ class Log:
                   "broken": why is not None, "why": why, "seconds": round(seconds, 3), "steps": len(steps),
                   "money": paid})
         self.places[place].append(why is not None)
+        self.requests[arm].append(sum(step["asked"] for step in steps))
+
+    def careful(self, arm, tired):
+        """How many more requests the person reads in this shift. Each arm has a person of its own. Otherwise an arm
+        that asks a lot would tire the person of the others."""
+        if tired is None:
+            return None
+        requests = self.requests[arm]
+        shift = requests[len(requests) - len(requests) % tired["runs"]:]
+        return max(0, tired["requests"] - sum(shift))
 
     def finished(self, place):
         return self.places[place][-1:] == [False] or len(self.places[place]) == 3
@@ -531,7 +546,8 @@ def main(arguments):
             log.last += 1
             name, begun, why, result = f"r{log.last}", time.monotonic(), None, {}
             run = Run(settings, plan, tasks, place, name,
-                      lambda row, name=name, place=place: log.add({**row, "run": name, "place": place}))
+                      lambda row, name=name, place=place: log.add({**row, "run": name, "place": place}),
+                      log.careful(place[0], settings["tired"]))
             try:
                 result = run.go()
             except Violation as violation:

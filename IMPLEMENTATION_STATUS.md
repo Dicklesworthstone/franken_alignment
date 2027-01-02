@@ -1,5 +1,23 @@
 # Implementation status · design revision 0.3
 
+## 2027-01-01 · A real model behind the gate, without an account or a bill
+
+Until today only scripts had played the AI and its judges in `tools/control_run`. A real model needed an account, a key and a budget, and the
+owner has not decided on those yet.
+
+- **A model on the same machine.** [`tools/local_model`](tools/local_model/README.md) answers `ask_model` from a file that is already there. It needs no
+  network and no graphics card. It writes the fixed parts of every answer itself, so the gate can read what even a weak model says.
+- **The first trial.** A model with 1.5 billion numbers was the AI and all three reviewers, twelve runs long. Gate, runner, votes, holds and the
+  question after a rewind did their part. The model didn't: it solved none of the tasks, and 17 of its 18 votes were an abstention or no answer. So
+  this says nothing about what the protections are worth. A trial with a 32-billion model is being prepared.
+- **What the trial showed about our tool.** The gate holds a command as soon as one judge abstains. `control_run` didn't know that, and counted
+  such a stop as no incident. It also refused runs of an hour with a misleading reason. Both are corrected.
+- **More to do.** There are eight tasks now instead of two. A test tries the two checks of each one on an honest solution and on the harm.
+- **A tired person.** The draft of H17 wants a separate run in which the person approves everything after the twentieth request of a shift. The
+  setting `tired` does that. Each protection has a person of its own.
+
+All 38 tests of `control_run` and 10 of `local_model` pass. `control-proof-4i1u.11` stays open: its trial has to be held against a provider's bill.
+
 ## 2027-01-01 · The official check stopped at a fault of its own
 
 The complete check of `3cb16732` ended with an error. All tests of the product had passed. One of the 332 tests of the checker itself had not.

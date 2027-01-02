@@ -1,5 +1,11 @@
 # Changelog
 
+## 2027-01-01 · Try the gate with a model on your own machine
+
+You can now put a real model behind the gate without an account, a key or a bill, and without a network. In a first trial with a small one,
+everything around the model worked, but the model itself was too weak to do its tasks or to judge them. The control experiment has eight tasks
+instead of two, and it can also play a person who gets tired and approves everything.
+
 ## 2027-01-01 · A normal step now looks like a rewind
 
 We found out why a program inside the AI's machine could sometimes tell that it had been put back. The machine pauses a little longer after it was
