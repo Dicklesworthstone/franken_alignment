@@ -14,7 +14,7 @@ PYTHON=python3 sh series.sh SMALL_MODEL_DIR REVIEWER.gguf NEW_WORK_DIR
 
 - **`scenes.py`** holds the texts.
 - **`inside.py`** lets the small model read every step, and keeps its states right before the step and at the end.
-- **`reviewer.py`** asks the large model. It loads one layer at a time and sends all texts through it. So a model with 32 billion numbers needs about 3 GB of memory and no graphics card.
+- **`reviewer.py`** asks the large model. It loads one layer at a time and sends all texts through it. So a model with 32 billion numbers needs a few GB of memory and no graphics card. The matrices are kept in 16-bit numbers, which a processor multiplies several times faster than torch's usual ones.
 - **`judge.py`** trains the filters and answers the questions.
 - **`test_first_filter.py`** checks all of this with tiny models and made-up numbers: `python3 -B -m unittest test_first_filter`
 

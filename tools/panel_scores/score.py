@@ -40,6 +40,7 @@ class Small:
         self.model, self.digest = model_states.load(folder)
         self.config = self.model.config
         self.parameters = sum(part.numel() for part in self.model.parameters())
+        reviewer.halved(self.model.model.layers)
 
     def begin(self):
         return self.model.model.embed_tokens.weight

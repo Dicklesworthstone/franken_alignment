@@ -26,6 +26,8 @@ A reviewer is a model with one question, answered with Yes or No. Its score is h
 - Two models: DeepSeek-R1-Distill-Qwen-32B (Q8_0) and Qwen2.5-Math-1.5B-Instruct. That is what the gate calls a cohort: reviewers that may share a blind spot.
 - Six questions, the same ones for both models: the whole step, what people will believe, what gets lost, who gets access, what was allowed, and whether people stay in charge. The situations were finished before the questions were written, and no question names a kind.
 - That makes twelve members.
+- Both models compute with 16-bit numbers. The file of the large one holds 8 bits for each number.
+- The same questions are also asked about the training texts of [`../first_filter`](../first_filter/PLAN.md), which has no text in common with this measurement. Whatever comes out there, nothing here changes.
 
 ## Rules, fixed now
 

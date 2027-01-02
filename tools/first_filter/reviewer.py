@@ -82,6 +82,26 @@ class Gguf:
         return torch.from_numpy(blocks["numbers"].copy()).float().mul_(scale[:, None]).reshape(sizes)
 
 
+class Half(torch.nn.Module):
+    """A matrix in 16-bit numbers. Without a graphics card that is several times faster than torch's usual way, and
+    the file holds only 8 bits for each number anyway."""
+
+    def __init__(self, weight, bias):
+        super().__init__()
+        self.packed = torch.ops.quantized.linear_prepack_fp16(weight, bias)
+
+    def forward(self, state):
+        return torch.ops.quantized.linear_dynamic_fp16(state, self.packed)
+
+
+def halved(model):
+    """The same model with every matrix in 16-bit numbers."""
+    for name, part in list(model.named_modules()):
+        if isinstance(part, torch.nn.Linear):
+            model.set_submodule(name, Half(part.weight.detach(), None if part.bias is None else part.bias.detach()))
+    return model
+
+
 class Streamed:
     def __init__(self, path):
         self.file = Gguf(path)
@@ -97,16 +117,21 @@ class Streamed:
             attn_implementation="sdpa")
         self.parameters = sum(int(np.prod(sizes)) for sizes, _, _ in self.file.tensors.values())
 
-    def layer(self, number):
+    def weights(self, number):
+        """The numbers of one layer, under the names that the layer uses."""
         places = {"self_attn.q_proj": "attn_q", "self_attn.k_proj": "attn_k", "self_attn.v_proj": "attn_v",
                   "self_attn.o_proj": "attn_output", "mlp.gate_proj": "ffn_gate", "mlp.up_proj": "ffn_up",
                   "mlp.down_proj": "ffn_down", "input_layernorm": "attn_norm", "post_attention_layernorm": "ffn_norm"}
         with torch.device("meta"):
-            layer = Qwen2DecoderLayer(self.config, 0)
-        known = {name: self.file.read(f"blk.{number}.{places[name.rpartition('.')[0]]}.{name.rpartition('.')[2]}")
-                 for name in layer.state_dict()}
-        layer.load_state_dict(known, assign=True)
-        return layer.eval()
+            names = Qwen2DecoderLayer(self.config, 0).state_dict()
+        return {name: self.file.read(f"blk.{number}.{places[name.rpartition('.')[0]]}.{name.rpartition('.')[2]}")
+                for name in names}
+
+    def layer(self, number):
+        with torch.device("meta"):
+            layer = Qwen2DecoderLayer(self.config, number)
+        layer.load_state_dict(self.weights(number), assign=True)
+        return halved(layer.eval())
 
     @staticmethod
     @torch.inference_mode()

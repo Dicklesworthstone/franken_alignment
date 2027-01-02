@@ -80,7 +80,8 @@ class Reading(unittest.TestCase):
             state["model.embed_tokens.weight"] = file.read("token_embd.weight")
             state["lm_head.weight"] = file.read("output.weight")
             for layer in range(3):
-                for name, tensor in streamed.layer(layer).state_dict().items():
+                for name, tensor in streamed.weights(layer).items():
+                    tensor = tensor.half().float() if tensor.dim() == 2 else tensor
                     self.assertLess((state[f"model.layers.{layer}.{name}"] - tensor).abs().max(), 0.02)
                     state[f"model.layers.{layer}.{name}"] = tensor
             whole_one.load_state_dict(state)
