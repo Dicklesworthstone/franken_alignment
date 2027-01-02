@@ -76,6 +76,12 @@ impl Sandbox {
             &source.join("IMPLEMENTATION_STATUS.md"),
             &root.join("IMPLEMENTATION_STATUS.md"),
         );
+        // The folder of tools is large, and the roadmap names few files of it.
+        let roadmap = fs::read_to_string(source.join("registry/roadmap.json"))
+            .expect("read the roadmap whose references are copied");
+        for file in roadmap.split('"').filter(|text| text.starts_with("tools/")) {
+            copy_file(&source.join(file), &root.join(file));
+        }
         Self {
             base,
             root,

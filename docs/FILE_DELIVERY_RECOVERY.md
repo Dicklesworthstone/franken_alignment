@@ -165,8 +165,11 @@ outside and prints the times on the disk it runs on. It also lets the operating 
 write halfway, with a limit on the file size. The owner then reports `Write` with
 `FileTooLarge` and does nothing more. The last acknowledged history stays readable, and the
 charge of an action that was already sent stays until somebody settles it. A full disk fails
-at the same step, as `StorageFull`. The comment at `owner_with_a_file_size_limit` says how to try
-that by hand, because it needs a small file system of its own.
+at the same step, as `StorageFull`. That needs a small file system of its own, so it is tried by
+hand, as the comment at `owner_with_a_file_size_limit` says. On Linux with a disk of 16 KB, 564
+changes were stored before it was full. They could all be read again, and the charge was still
+there. With 1 MB the same program finds no limit, so the full disk is what stopped it
+([log](../artifacts/execution/2027-01-01-full-disk.log)).
 
 A history that the owner may not read is refused with `PermissionDenied`. Nothing is opened,
 created or changed, and after the permission is back the same file opens again.

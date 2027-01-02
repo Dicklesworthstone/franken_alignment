@@ -3260,7 +3260,7 @@
     "xtask/src/prose_input_tests.rs": "58da4bf4c353f5a9e4e3a9b2f396045b7a816a68f4a5803013d1fa16f36d3107",
     "xtask/src/races.rs": "1870534523777a2bc33ec163947cf958c9c308370ff119e08c6dbcb1800a42dd",
     "xtask/src/registry_checks.rs": "8716f88aa7f6b68f8ca68565a4d18593757c67fff741e3af19788b00f9e9177c",
-    "xtask/src/registry_negative_tests.rs": "234fe45579c8d006b02ac2899f4ef5b7ae26d13a152d8f5a9fab026e7eb8a861",
+    "xtask/src/registry_negative_tests.rs": "e3f6b56f4e962a997c83cda2df29ba26cbc6983c7e03093d5c91a489494cb6e9",
     "xtask/src/source_snapshot.rs": "34304bd7624908645dfa3d790ee11621a41021882d2b8536e722c65e395ca9d7",
     "xtask/src/source_snapshot_tests.rs": "d343852b2c445fa2771d141cb60fa419e1c2086bb9586e3abe04fc292c94b8c5",
     "xtask/src/system_map.rs": "c41e6850a437473893c78d1d540261a80f05aa77a59bcff325d19eba34b1096e",

@@ -1,0 +1,29 @@
+file_delivery_costs, built by the official check of 5e7adab000a6feac79ba0d9095818ec77f5af28a on Linux (sha256 e888a0e972ab4f2f11d020352e99ac8f7995b239288953a3ed08474d43e06962)
+
+== a file system of 16k
+
+running 1 test
+full disk: 564 changes were stored
+test owner_with_a_file_size_limit ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.87s
+
+exit 0
+
+== a file system of 1m
+
+running 1 test
+
+thread 'owner_with_a_file_size_limit' (7) panicked at crates/fa-reference/tests/file_delivery_costs.rs:173:9:
+the limit does not apply
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test owner_with_a_file_size_limit ... FAILED
+
+failures:
+
+failures:
+    owner_with_a_file_size_limit
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 1.95s
+
+exit 101
