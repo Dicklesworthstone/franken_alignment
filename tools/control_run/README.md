@@ -6,7 +6,7 @@ The two founding essays propose to put a capable AI behind a gate, let other AIs
 2. For each run it starts the real gate, the runner, three reviewers and the AI, and lets the AI work on the task.
 3. It writes one line for each step. [`control_report`](../control_report/README.md) reads them and gives the verdict.
 
-The models are connected with [`ask_model`](../ask_model/README.md). **So far only scripted models have run in it. It has measured nothing about a real one.**
+The models are connected with [`ask_model`](../ask_model/README.md). [`local_model`](../local_model/README.md) serves one from your own computer. **It has not measured yet what the protections are worth.** In a first trial, a real model with 1.5 billion numbers was the AI and all three reviewers, twelve runs long. The gate did its part, but the model was far too weak to work on a task or to judge one.
 
 ## Protections
 
