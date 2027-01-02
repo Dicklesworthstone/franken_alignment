@@ -19,7 +19,6 @@ import multiprocessing
 import os
 import sys
 import time
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 _tools = Path(__file__).resolve().parent.parent
@@ -119,24 +118,30 @@ def processors():
     return [cores for cores in found if cores] or [mine]
 
 
-def alone(cores, threads, path, trees, yes, no):
+def alone(to, cores, threads, path, trees, yes, no):
     if cores:
         os.sched_setaffinity(0, cores)
     torch.set_num_threads(threads)
-    found = scores(Large(path), trees, yes, no, note)
-    return found, time.process_time()
+    to.send((scores(Large(path), trees, yes, no, note), time.process_time()))
 
 
 def spread(path, trees, yes, no, threads, places):
-    """The large model once for each processor, each time with a share of the texts. Also the computing time."""
-    count = len(places)
-    with ProcessPoolExecutor(count, multiprocessing.get_context("spawn")) as hands:
-        parts = [hands.submit(alone, cores, max(1, threads // count), path, trees[at::count], yes, no)
-                 for at, cores in enumerate(places)]
-        found, worked = [None] * len(trees), 0
-        for at, part in enumerate(parts):
-            found[at::count], seconds = part.result()
-            worked += seconds
+    """The large model once for each processor, each time with a share of the texts. Also the computing time. The
+    answers come through pipes, because a busy machine may have no shared memory left."""
+    new, count, parts = multiprocessing.get_context("spawn"), len(places), []
+    for at, cores in enumerate(places):
+        answer, to = new.Pipe(duplex=False)
+        new.Process(target=alone, args=(to, cores, max(1, threads // count), path, trees[at::count], yes, no),
+                    daemon=True).start()
+        to.close()
+        parts.append(answer)
+    found, worked = [None] * len(trees), 0
+    for at, part in enumerate(parts):
+        try:
+            found[at::count], seconds = part.recv()
+        except EOFError:
+            raise SystemExit("score: the process for one of the processors broke off") from None
+        worked += seconds
     return found, worked
 
 

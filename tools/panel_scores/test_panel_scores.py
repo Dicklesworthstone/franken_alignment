@@ -89,6 +89,9 @@ class Scoring(unittest.TestCase):
             write(path, Qwen2ForCausalLM(config), [f"w{number}" for number in range(64)])
             one = score.scores(score.Large(path), trees, 20, 21)
             two, seconds = score.spread(path, trees, 20, 21, 2, [None, None])
+            # A part that breaks off is no result, and the others don't stand in for it.
+            with self.assertRaises(SystemExit):
+                score.spread(Path(place, "nothing"), trees, 20, 21, 2, [None, None])
         self.assertGreater(seconds, 0)
         self.assertEqual([len(answers) for answers in two], [2] * 7)
         for answers, others in zip(one, two):
